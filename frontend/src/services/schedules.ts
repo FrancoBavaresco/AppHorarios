@@ -27,6 +27,7 @@ export const schedulesApi = {
   stats: (id: number) => api<ScheduleStats>(`/schedules/${id}/stats`),
   /** Descarga el Excel del calendario. */
   exportExcel: (id: number) => download(`/schedules/${id}/export`),
+  exportPdf: (id: number) => download(`/schedules/${id}/export?format=pdf`),
   branchHistory: (branchId: number) => api<BranchHistoryEntry[]>(`/schedules/branch-history?branchId=${branchId}`),
 }
 

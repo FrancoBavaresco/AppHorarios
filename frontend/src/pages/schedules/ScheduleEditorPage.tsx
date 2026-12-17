@@ -13,6 +13,7 @@ import { addDays, daysOfMonth, mondayOf, monthLabel, shortDate } from '../../uti
 import { formatDateTime } from '../../utils/format'
 import { actionLabels, describeChange } from '../../utils/history'
 import { StatusPill } from '../branches/BranchSchedules'
+import DownloadButton from '../../components/DownloadButton'
 
 type Tab = 'issues' | 'changes' | 'versions'
 type Dialog =
@@ -119,6 +120,8 @@ export default function ScheduleEditorPage() {
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
             {exporting ? 'Exportando…' : 'Exportar Excel'}
           </button>
+          <DownloadButton label="Imprimir (PDF)" download={() => schedulesApi.exportPdf(id)}
+                          onError={() => setMessage({ ok: false, text: 'No se pudo exportar.' })} />
           <Button onClick={() => setDialog({ kind: 'publish' })}>{published ? 'Publicar nueva versión' : 'Publicar'}</Button>
         </div>
       </div>

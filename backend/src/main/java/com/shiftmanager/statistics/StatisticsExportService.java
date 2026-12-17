@@ -41,7 +41,7 @@ public class StatisticsExportService {
 
             XSSFSheet emp = wb.createSheet("Empleados");
             text(emp, 0, 0, "Informe mensual — " + s.periodLabel() + " — " + scope, title);
-            text(emp, 1, 0, "Horas programadas: calendarios publicados. Horas trabajadas: registradas manualmente (no es un control de asistencia).", null);
+            text(emp, 1, 0, "Horas programadas: calendarios publicados. Horas trabajadas: fichajes, importaciones y carga del encargado.", null);
             List<String> cols = List.of("Empleado", "Sucursal", "Hs esperadas", "Hs programadas", "Hs programadas a la fecha",
                     "Hs trabajadas registradas", "Diferencia", "Hs extras aprobadas", "Turnos", "Días programados",
                     "Días trabajados", "Francos", "Turnos sin registrar");

@@ -26,10 +26,12 @@ public class ScheduleController {
     private final ScheduleIssuesService issues;
     private final ScheduleStatsService stats;
     private final ScheduleExportService export;
+    private final SchedulePdfService pdf;
     private final CurrentUserProvider currentUser;
 
     public ScheduleController(ScheduleService schedules, ShiftService shifts, ScheduleIssuesService issues,
-                              ScheduleStatsService stats, ScheduleExportService export, CurrentUserProvider currentUser) {
+                              ScheduleStatsService stats, ScheduleExportService export, SchedulePdfService pdf, CurrentUserProvider currentUser) {
+        this.pdf = pdf;
         this.schedules = schedules;
         this.shifts = shifts;
         this.issues = issues;
@@ -106,9 +108,17 @@ public class ScheduleController {
         return stats.stats(currentUser.get(), id);
     }
 
-    /** Excel con la grilla del mes y el detalle de turnos. */
+    /** Excel con la grilla del mes y el detalle de turnos; con format=pdf, la grilla imprimible en PDF. */
     @GetMapping("/{id}/export")
-    public ResponseEntity<byte[]> export(@PathVariable Long id) {
+    public ResponseEntity<byte[]> export(@PathVariable Long id, @RequestParam(defaultValue = "xlsx") String format) {
+        if ("pdf".equalsIgnoreCase(format)) {
+            var file = pdf.export(currentUser.get(), id);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                            .filename(file.fileName(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .body(file.content());
+        }
         var file = export.export(currentUser.get(), id);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.fileName()).build().toString())

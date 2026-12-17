@@ -155,6 +155,17 @@ Reglas:
 - Importación: separador coma o punto y coma, fecha `AAAA-MM-DD` o `DD/MM/AAAA`, horas `HH:MM[:SS]`; cada fila se asocia al turno publicado de esa persona ese día que se superpone con la franja. Las filas inválidas o superpuestas con horas ya registradas se informan y se omiten (reimportar no duplica).
 - Planilla: cada turno trae `attendance` (`NO_RECORD`, `OPEN`, `ON_TIME`, `IRREGULAR`) con minutos de llegada tarde y salida anticipada; tolerancia de 5 min. Llegar antes o quedarse después no se marca (eso son horas extras).
 
+## API (Fase 6 — reportes PDF)
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| GET | `/api/schedules/{id}/export?format=pdf` | autenticado | Calendario mensual imprimible (grilla empleados × días, vacantes, cobertura y leyenda) en A4 apaisado |
+| GET | `/api/statistics/company/export?year&month&branchId&format=pdf` | MANAGER | Informe mensual: comparación por persona (incluye llegadas tarde y salidas anticipadas), tipos de turno y sucursales |
+| GET | `/api/statistics/me/export?year&month` | autenticado | Informe de horas propio con detalle por día y espacio para firmas |
+| GET | `/api/statistics/employees/{id}/export?year&month` | MANAGER | Informe de horas de una persona |
+
+Sin `format` (o `format=xlsx`) las exportaciones siguen devolviendo Excel. Los PDF se arman con OpenPDF sobre los mismos datos que la pantalla (`ScheduleService.detail`, `StatisticsService`, planilla de `WorkRecordService`).
+
 ## Despliegue
 
 Producción en un VPS con Docker Compose (Caddy con HTTPS automático, backend, PostgreSQL y copias de seguridad): ver [deploy/README.md](deploy/README.md) (MVP gratis en tu PC con Tailscale Funnel: [deploy/PC-LOCAL.md](deploy/PC-LOCAL.md); Oracle Cloud + DuckDNS: [deploy/ORACLE-CLOUD.md](deploy/ORACLE-CLOUD.md)).
@@ -162,4 +173,4 @@ CI en GitHub Actions: tests del backend y build del frontend en cada push; en `m
 
 ## Plan
 
-Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 5 completas (más sucursales); de la Fase 6, despliegue y fichajes. Pendiente de la Fase 6: notificaciones avanzadas y reportes PDF.
+Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 5 completas (más sucursales); de la Fase 6, despliegue, fichajes y reportes PDF. Pendiente de la Fase 6: notificaciones avanzadas (correo).
