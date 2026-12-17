@@ -1,5 +1,6 @@
 package com.shiftmanager.scheduling;
 
+import com.shiftmanager.branch.Branch;
 import com.shiftmanager.common.AuditedEntity;
 import jakarta.persistence.*;
 
@@ -7,7 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 
-/** Calendario mensual de una empresa. DRAFT hasta la primera publicación. */
+/** Calendario mensual de una sucursal. DRAFT hasta la primera publicación. */
 @Entity
 @Table(name = "schedules")
 public class Schedule extends AuditedEntity {
@@ -18,6 +19,10 @@ public class Schedule extends AuditedEntity {
 
     @Column(name = "company_id", nullable = false, updatable = false)
     private Long companyId;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "branch_id", updatable = false)
+    private Branch branch;
 
     @Column(nullable = false, updatable = false)
     private short year;
@@ -40,8 +45,9 @@ public class Schedule extends AuditedEntity {
 
     protected Schedule() {}
 
-    public Schedule(Long companyId, YearMonth period, Long createdBy) {
-        this.companyId = companyId;
+    public Schedule(Branch branch, YearMonth period, Long createdBy) {
+        this.companyId = branch.getCompanyId();
+        this.branch = branch;
         this.year = (short) period.getYear();
         this.month = (short) period.getMonthValue();
         this.createdBy = createdBy;
@@ -61,6 +67,7 @@ public class Schedule extends AuditedEntity {
 
     public Long getId() { return id; }
     public Long getCompanyId() { return companyId; }
+    public Branch getBranch() { return branch; }
     public Status getStatus() { return status; }
     public int getCurrentVersion() { return currentVersion; }
     public Instant getPublishedAt() { return publishedAt; }

@@ -76,6 +76,27 @@ Reglas de planificación:
 - Alertas (no bloquean): descanso menor a 12 h, más de 6 días seguidos, horas semanales por encima de las pactadas, días sin cobertura y empleados dados de baja con turnos.
 - En borrador los cambios son libres. Después de publicar, cada cambio queda auditado, el turno pasa a `MODIFIED` (o `CANCELLED` si se quita, sin borrado físico) y se notifica al empleado.
 
+## API — Sucursales
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| GET | `/api/branches`, `/api/branches/{id}` | autenticado | Sucursales con su cantidad de empleados |
+| POST / PUT | `/api/branches`, `/api/branches/{id}` | MANAGER | Alta y edición (nombre, dirección) |
+| POST | `/api/branches/{id}/deactivate`, `/activate` | MANAGER | Sin borrado físico; no se desactiva con personal asignado ni la última activa |
+| POST | `/api/employees/{id}/transfer` | MANAGER | Traslado (rotación) a otra sucursal desde una fecha |
+| GET | `/api/employees/{id}/branches` | MANAGER | Historial de sucursales del empleado |
+| GET | `/api/schedules?branchId=` | autenticado | Calendarios de una sucursal |
+| GET | `/api/schedules/branch-history?branchId=` | MANAGER | Historial de la sucursal: traslados y cambios de sus calendarios |
+| GET | `/api/schedules/{id}/stats` | MANAGER | Estadísticas de planificación del mes |
+| GET | `/api/schedules/{id}/export` | autenticado | Excel (.xlsx) con la grilla y el detalle de turnos |
+
+Reglas:
+- Cada empresa arranca con una «Sucursal principal». Cada empleado tiene una sucursal base con historial (`branch_assignments`); el alta pide la sucursal.
+- Un calendario es de una sucursal y un mes. Planifica al personal con base en la sucursal durante el mes, a los **franqueros** (marca en la ficha) y a quien ya tenga turnos ahí.
+- Las superposiciones y francos se validan por persona en todas las sucursales; la grilla muestra los turnos que la persona tiene en otras.
+- Copiar desde otra sucursal (`sourceBranchId` en `/copy`) crea **turnos vacantes** (sin empleado) para asignar; los francos no se copian. Las vacantes generan la alerta `VACANT_SHIFT`.
+- Al publicar se notifica al personal de la sucursal y a quien tenga turnos en ese calendario.
+
 ## Plan
 
 Ver SRS v1.0 — Fases 1 a 6. Fases 1, 2 y 3 completas; siguiente: Fase 4 (vistas del empleado e intercambios).

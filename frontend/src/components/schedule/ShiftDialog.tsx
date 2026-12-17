@@ -9,7 +9,8 @@ interface Props {
   shiftTypes: ShiftType[]
   /** Turno a editar, o valores iniciales para uno nuevo. */
   shift?: Shift
-  initial: { membershipId: number; workDate: string }
+  /** membershipId null = vacante */
+  initial: { membershipId: number | null; workDate: string }
   published: boolean
   onSave: (input: ShiftInput) => Promise<void>
   onDelete?: () => Promise<void>
@@ -18,9 +19,11 @@ interface Props {
 
 export default function ShiftDialog({ employees, shiftTypes, shift, initial, published, onSave, onDelete, onClose }: Props) {
   const usable = shiftTypes.filter((t) => t.active || t.id === shift?.shiftTypeId)
-  const [membershipId, setMembershipId] = useState(shift?.membershipId ?? initial.membershipId)
+  const [membershipId, setMembershipId] = useState<number | null>(shift ? shift.membershipId : initial.membershipId)
+  const vacant = membershipId == null
   const [workDate, setWorkDate] = useState(shift?.workDate ?? initial.workDate)
   const [typeId, setTypeId] = useState<number | null>(shift ? shift.shiftTypeId : usable.find((t) => !t.dayOff)?.id ?? null)
+  const pickable = vacant ? usable.filter((t) => !t.dayOff) : usable
   const firstType = usable.find((t) => t.id === typeId)
   const [start, setStart] = useState(shift ? hhmm(shift.startTime) : hhmm(firstType?.defaultStart ?? null))
   const [end, setEnd] = useState(shift ? hhmm(shift.endTime) : hhmm(firstType?.defaultEnd ?? null))
@@ -59,6 +62,7 @@ export default function ShiftDialog({ employees, shiftTypes, shift, initial, pub
     e.preventDefault()
     if (!dayOff && (!start || !end)) return setError('Indicá el horario de inicio y de fin.')
     if (!dayOff && start === end) return setError('El inicio y el fin no pueden ser iguales.')
+    if (dayOff && vacant) return setError('Un franco necesita un empleado asignado.')
     run(() => onSave({
       membershipId, workDate, shiftTypeId: typeId, dayOff,
       startTime: dayOff ? null : start, endTime: dayOff ? null : end,
@@ -67,7 +71,7 @@ export default function ShiftDialog({ employees, shiftTypes, shift, initial, pub
   }
 
   return (
-    <Modal title={shift ? 'Editar turno' : 'Nuevo turno'} onClose={onClose}>
+    <Modal title={shift ? (shift.membershipId == null ? 'Turno vacante' : 'Editar turno') : vacant ? 'Nueva vacante' : 'Nuevo turno'} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Alert>{error}</Alert>}
         {published && (
@@ -75,9 +79,13 @@ export default function ShiftDialog({ employees, shiftTypes, shift, initial, pub
             El calendario está publicado: el cambio queda registrado y se notifica al empleado.
           </p>
         )}
-        <SelectField label="Empleado" name="membershipId" value={membershipId} onChange={(e) => setMembershipId(Number(e.target.value))}>
+        <SelectField label="Empleado" name="membershipId" value={membershipId ?? ''}
+                     onChange={(e) => { const v = e.target.value ? Number(e.target.value) : null; setMembershipId(v); if (v == null) setDayOff(false) }}>
+          <option value="">— Vacante (sin asignar) —</option>
           {employees.filter((x) => x.active || x.membershipId === membershipId).map((x) => (
-            <option key={x.membershipId} value={x.membershipId}>{x.firstName} {x.lastName}</option>
+            <option key={x.membershipId} value={x.membershipId}>
+              {x.firstName} {x.lastName}{x.floater ? ' · franquero' : x.otherBranch ? ` · ${x.otherBranch}` : ''}
+            </option>
           ))}
         </SelectField>
         <Field label={`Fecha (${weekdayShort(workDate)} ${shortDate(workDate)})`} name="workDate" type="date"
@@ -85,14 +93,14 @@ export default function ShiftDialog({ employees, shiftTypes, shift, initial, pub
         <SelectField label="Tipo de turno" name="shiftTypeId" value={typeId ?? ''}
                      onChange={(e) => pickType(e.target.value ? Number(e.target.value) : null)}>
           <option value="">Personalizado</option>
-          {usable.map((t) => (
+          {pickable.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}{t.dayOff ? '' : ` (${hhmm(t.defaultStart)}–${hhmm(t.defaultEnd)})`}
             </option>
           ))}
         </SelectField>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={dayOff} onChange={(e) => setDayOff(e.target.checked)} />
+        <label className={`flex items-center gap-2 text-sm ${vacant ? 'text-slate-400' : ''}`}>
+          <input type="checkbox" checked={dayOff} disabled={vacant} onChange={(e) => setDayOff(e.target.checked)} />
           Franco (día libre)
         </label>
         {!dayOff && (

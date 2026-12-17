@@ -1,0 +1,92 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { Alert, Button, Card, Field } from '../../components/ui'
+import { ApiError } from '../../services/api'
+import { branchesApi } from '../../services/branches'
+import type { Branch } from '../../types/branch'
+
+/** Sucursales de la empresa: elegir una para ver sus horarios, personal, estadísticas e historial. */
+export default function BranchesPage() {
+  const [branches, setBranches] = useState<Branch[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+
+  const load = () => branchesApi.list().then(setBranches).catch(() => setError('No se pudieron cargar las sucursales.'))
+  useEffect(() => { load() }, [])
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Sucursales</h1>
+        {!adding && <Button onClick={() => setAdding(true)}>Nueva sucursal</Button>}
+      </div>
+      {error && <Alert>{error}</Alert>}
+
+      {adding && (
+        <Card>
+          <BranchForm submitLabel="Crear sucursal" onCancel={() => setAdding(false)}
+                      onSubmit={async (input) => { await branchesApi.create(input); setAdding(false); await load() }} />
+        </Card>
+      )}
+
+      {!branches ? <p className="text-slate-500">Cargando…</p> : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {branches.map((b) => (
+            <Link key={b.id} to={`/branches/${b.id}`}
+                  className={`rounded-xl border bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow ${b.active ? 'border-slate-200' : 'border-dashed border-slate-300 opacity-70'}`}>
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="text-lg font-semibold">{b.name}</h2>
+                {!b.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Inactiva</span>}
+              </div>
+              <p className="mt-1 text-sm text-slate-500">{b.address ?? 'Sin dirección'}</p>
+              <p className="mt-4 text-sm"><span className="text-2xl font-bold text-indigo-600">{b.employees}</span> empleados</p>
+            </Link>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-slate-500">
+        Los franqueros no pertenecen a una sola sucursal para planificar: aparecen en los calendarios de todas.
+        Las rotaciones se registran desde la ficha de cada empleado («Trasladar de sucursal»).
+      </p>
+    </div>
+  )
+}
+
+export function BranchForm({ initial, submitLabel, onSubmit, onCancel }: {
+  initial?: Branch
+  submitLabel: string
+  onSubmit: (input: { name: string; address: string | null }) => Promise<void>
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [address, setAddress] = useState(initial?.address ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return setError('Indicá el nombre de la sucursal.')
+    setBusy(true)
+    setError(null)
+    try {
+      await onSubmit({ name: name.trim(), address: address.trim() || null })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      {error && <Alert>{error}</Alert>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Nombre" name="name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+        <Field label="Dirección (opcional)" name="address" value={address} maxLength={255} onChange={(e) => setAddress(e.target.value)} />
+      </div>
+      <div className="flex items-center gap-3">
+        <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : submitLabel}</Button>
+        <button type="button" onClick={onCancel} className="text-sm text-slate-500 hover:underline">Cancelar</button>
+      </div>
+    </form>
+  )
+}

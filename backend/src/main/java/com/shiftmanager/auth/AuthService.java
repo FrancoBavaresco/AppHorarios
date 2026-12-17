@@ -14,6 +14,7 @@ import com.shiftmanager.employee.Membership;
 import com.shiftmanager.employee.MembershipRepository;
 import com.shiftmanager.employee.Role;
 import com.shiftmanager.scheduling.ShiftTypeService;
+import com.shiftmanager.branch.BranchService;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ public class AuthService {
     private final MembershipRepository memberships;
     private final EmployeeProfileRepository profiles;
     private final ShiftTypeService shiftTypes;
+    private final BranchService branches;
     private final PasswordEncoder encoder;
     private final JwtService jwt;
     private final AuditService audit;
@@ -39,12 +41,13 @@ public class AuthService {
 
     public AuthService(UserRepository users, CompanyRepository companies, MembershipRepository memberships,
                        EmployeeProfileRepository profiles, PasswordEncoder encoder, JwtService jwt, AuditService audit,
-                       ShiftTypeService shiftTypes) {
+                       ShiftTypeService shiftTypes, BranchService branches) {
         this.users = users;
         this.companies = companies;
         this.memberships = memberships;
         this.profiles = profiles;
         this.shiftTypes = shiftTypes;
+        this.branches = branches;
         this.encoder = encoder;
         this.jwt = jwt;
         this.audit = audit;
@@ -62,6 +65,7 @@ public class AuthService {
         Membership m = memberships.save(new Membership(company, user, Role.MANAGER));
         profiles.save(new EmployeeProfile(m));
         shiftTypes.createDefaults(company.getId());
+        branches.assignInitial(user.getId(), m, branches.createDefault(company.getId()), java.time.LocalDate.now());
 
         audit.record(company.getId(), user.getId(), "COMPANY_REGISTERED", "Company", company.getId(),
                 Map.of("name", company.getName(), "manager", user.getEmail()));

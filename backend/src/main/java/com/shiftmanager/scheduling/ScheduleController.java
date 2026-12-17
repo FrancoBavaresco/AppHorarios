@@ -4,7 +4,11 @@ import com.shiftmanager.audit.AuditService.AuditEntry;
 import com.shiftmanager.common.security.CurrentUserProvider;
 import com.shiftmanager.scheduling.SchedulingDtos.*;
 import jakarta.validation.Valid;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,19 +24,30 @@ public class ScheduleController {
     private final ScheduleService schedules;
     private final ShiftService shifts;
     private final ScheduleIssuesService issues;
+    private final ScheduleStatsService stats;
+    private final ScheduleExportService export;
     private final CurrentUserProvider currentUser;
 
     public ScheduleController(ScheduleService schedules, ShiftService shifts, ScheduleIssuesService issues,
-                              CurrentUserProvider currentUser) {
+                              ScheduleStatsService stats, ScheduleExportService export, CurrentUserProvider currentUser) {
         this.schedules = schedules;
         this.shifts = shifts;
         this.issues = issues;
+        this.stats = stats;
+        this.export = export;
         this.currentUser = currentUser;
     }
 
     @GetMapping
-    public List<ScheduleSummary> list() {
-        return schedules.list(currentUser.get());
+    public List<ScheduleSummary> list(@RequestParam(required = false) Long branchId) {
+        return schedules.list(currentUser.get(), branchId);
+    }
+
+    /** Historial de una sucursal: traslados y cambios de todos sus calendarios. */
+    @GetMapping("/branch-history")
+    @PreAuthorize("hasRole('MANAGER')")
+    public List<BranchHistoryEntry> branchHistory(@RequestParam Long branchId) {
+        return schedules.branchHistory(currentUser.get(), branchId);
     }
 
     @GetMapping("/{id}")
@@ -83,6 +98,22 @@ public class ScheduleController {
     @PreAuthorize("hasRole('MANAGER')")
     public List<Issue> issues(@PathVariable Long id) {
         return issues.issues(currentUser.get(), id);
+    }
+
+    @GetMapping("/{id}/stats")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ScheduleStatsService.ScheduleStats stats(@PathVariable Long id) {
+        return stats.stats(currentUser.get(), id);
+    }
+
+    /** Excel con la grilla del mes y el detalle de turnos. */
+    @GetMapping("/{id}/export")
+    public ResponseEntity<byte[]> export(@PathVariable Long id) {
+        var file = export.export(currentUser.get(), id);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(file.content());
     }
 
     @GetMapping("/{id}/versions")

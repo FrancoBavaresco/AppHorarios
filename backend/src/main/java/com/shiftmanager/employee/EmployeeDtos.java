@@ -15,7 +15,8 @@ public final class EmployeeDtos {
     public record EmployeeResponse(
             Long id, Long userId, String email, String firstName, String lastName, Role role, EmployeeStatus status,
             String employeeCode, String position, String phone, LocalDate hireDate, BigDecimal weeklyHours,
-            String notes, Instant createdAt, boolean namesEditable) {}
+            String notes, Instant createdAt, boolean namesEditable,
+            Long branchId, String branchName, boolean floater) {}
 
     public record WorkData(
             @Size(max = 40) String employeeCode,
@@ -25,14 +26,16 @@ public final class EmployeeDtos {
             @DecimalMin(value = "0", message = "No puede ser negativo")
             @DecimalMax(value = "168", message = "Una semana tiene 168 horas")
             @Digits(integer = 3, fraction = 2) BigDecimal weeklyHours,
-            @Size(max = 2000) String notes) {}
+            @Size(max = 2000) String notes,
+            Boolean floater) {}
 
     public record CreateEmployeeRequest(
             @NotBlank @Size(max = 100) String firstName,
             @NotBlank @Size(max = 100) String lastName,
             @NotBlank @Email @Size(max = 254) String email,
             Role role,
-            @jakarta.validation.Valid WorkData work) {}
+            @jakarta.validation.Valid WorkData work,
+            Long branchId) {}
 
     public record UpdateEmployeeRequest(
             @NotBlank @Size(max = 100) String firstName,

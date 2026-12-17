@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import type { EmployeeInput } from '../services/employees'
 import type { Role } from '../types/auth'
+import type { Branch } from '../types/branch'
 import type { WorkData } from '../types/employee'
-import { Alert, Button, Field } from './ui'
+import { Alert, Button, Field, SelectField } from './ui'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const emptyWork: WorkData = { employeeCode: null, position: null, phone: null, hireDate: null, weeklyHours: null, notes: null }
+const emptyWork: WorkData = { employeeCode: null, position: null, phone: null, hireDate: null, weeklyHours: null, notes: null, floater: false }
 
 interface Props {
   initial?: Partial<EmployeeInput>
@@ -16,11 +17,17 @@ interface Props {
   onSubmit: (input: EmployeeInput) => Promise<void>
   serverErrors?: Record<string, string>
   serverMessage?: string | null
+  /** Si se indica, se elige la sucursal base (alta de empleado). */
+  branches?: Branch[]
+  initialBranchId?: number
 }
 
 export default function EmployeeForm({
   initial, withEmail, namesEditable = true, roleEditable = true, submitLabel, onSubmit, serverErrors = {}, serverMessage,
+  branches, initialBranchId,
 }: Props) {
+  const activeBranches = branches?.filter((b) => b.active) ?? []
+  const [branchId, setBranchId] = useState<number | undefined>(initialBranchId ?? activeBranches[0]?.id)
   const [firstName, setFirstName] = useState(initial?.firstName ?? '')
   const [lastName, setLastName] = useState(initial?.lastName ?? '')
   const [email, setEmail] = useState(initial?.email ?? '')
@@ -50,7 +57,7 @@ export default function EmployeeForm({
     if (Object.keys(v).length) return
     setBusy(true)
     try {
-      await onSubmit({ firstName, lastName, role, work, ...(withEmail ? { email } : {}) })
+      await onSubmit({ firstName, lastName, role, work, ...(withEmail ? { email } : {}), ...(branches ? { branchId } : {}) })
     } finally {
       setBusy(false)
     }
@@ -80,6 +87,17 @@ export default function EmployeeForm({
           <option value="MANAGER">Encargado</option>
         </select>
       </div>
+      {branches && (
+        <SelectField label="Sucursal" name="branchId" value={branchId ?? ''} onChange={(e) => setBranchId(Number(e.target.value))}
+                     error={allErrors.branchId}>
+          {activeBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </SelectField>
+      )}
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5" checked={work.floater} onChange={(e) => setWork({ ...work, floater: e.target.checked })} />
+        <span><span className="font-medium">Franquero</span>
+          <span className="block text-xs text-slate-500">Cubre los francos del personal y aparece para planificar en todas las sucursales.</span></span>
+      </label>
       <fieldset className="space-y-4 border-t border-slate-200 pt-4">
         <legend className="pr-2 text-sm font-semibold text-slate-700">Datos laborales (opcionales)</legend>
         <div className="grid gap-4 sm:grid-cols-2">

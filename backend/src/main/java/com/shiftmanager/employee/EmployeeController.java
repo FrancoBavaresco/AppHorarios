@@ -58,6 +58,16 @@ public class EmployeeController {
         return service.resendInvitation(currentUser.get(), id);
     }
 
+    @PostMapping("/{id}/transfer")
+    public EmployeeResponse transfer(@PathVariable Long id, @Valid @RequestBody com.shiftmanager.branch.BranchDtos.TransferRequest req) {
+        return service.transfer(currentUser.get(), id, req);
+    }
+
+    @GetMapping("/{id}/branches")
+    public List<com.shiftmanager.branch.BranchDtos.AssignmentResponse> branches(@PathVariable Long id) {
+        return service.branchHistory(currentUser.get(), id);
+    }
+
     @GetMapping("/{id}/history")
     public List<HistoryEntry> history(@PathVariable Long id) {
         return service.history(currentUser.get(), id);
