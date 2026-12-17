@@ -6,6 +6,16 @@ import { useAuth } from '../hooks/useAuth'
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
 
+/** Menú del encargado: primero lo de planificación y personal, después el resto. */
+const MANAGER_MENU: [string, string][] = [
+  ['/', 'Inicio'], ['/branches', 'Sucursales'], ['/templates', 'Horarios'], ['/employees', 'Empleados'], ['/swaps', 'Intercambios'],
+  ['/team', 'Compañeros'], ['/hours', 'Horas'], ['/statistics', 'Estadísticas'], ['/settings', 'Empresa'],
+]
+const EMPLOYEE_MENU: [string, string][] = [
+  ['/', 'Inicio'], ['/my-schedule', 'Mi horario'], ['/team', 'Compañeros'], ['/swaps', 'Intercambios'],
+  ['/hours', 'Horas'], ['/statistics', 'Estadísticas'],
+]
+
 export default function AppLayout() {
   const { me, logout, switchCompany } = useAuth()
   if (!me) return null
@@ -39,16 +49,9 @@ export default function AppLayout() {
         </div>
         <div className="border-b border-slate-300 bg-surface">
           <nav className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 py-2">
-            <NavLink to="/" end className={linkCls}>Inicio</NavLink>
-            {me.role !== 'MANAGER' && <NavLink to="/my-schedule" className={linkCls}>Mi horario</NavLink>}
-            <NavLink to="/team" className={linkCls}>Compañeros</NavLink>
-            <NavLink to="/swaps" className={linkCls}>Intercambios</NavLink>
-            <NavLink to="/hours" className={linkCls}>Horas</NavLink>
-            <NavLink to="/statistics" className={linkCls}>Estadísticas</NavLink>
-            {me.role === 'MANAGER' && <NavLink to="/branches" className={linkCls}>Sucursales</NavLink>}
-            {me.role === 'MANAGER' && <NavLink to="/templates" className={linkCls}>Horarios</NavLink>}
-            {me.role === 'MANAGER' && <NavLink to="/employees" className={linkCls}>Empleados</NavLink>}
-            {me.role === 'MANAGER' && <NavLink to="/settings" className={linkCls}>Empresa</NavLink>}
+            {(me.role === 'MANAGER' ? MANAGER_MENU : EMPLOYEE_MENU).map(([to, label]) => (
+              <NavLink key={to} to={to} end={to === '/'} className={linkCls}>{label}</NavLink>
+            ))}
           </nav>
         </div>
       </header>
