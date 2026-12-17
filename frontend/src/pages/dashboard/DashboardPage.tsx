@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import ManagerPanel from './ManagerPanel'
@@ -17,7 +18,9 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card>
           <h2 className="font-semibold">Horarios</h2>
-          <p className="mt-1 text-sm text-slate-500">Calendarios mensuales y semanales — disponible en la Fase 3.</p>
+          {isManager
+            ? <p className="mt-1 text-sm text-slate-500">Planificá y publicá los calendarios mensuales. <Link to="/schedules" className="font-medium text-indigo-600 hover:underline">Ir a horarios</Link></p>
+            : <p className="mt-1 text-sm text-slate-500">Tu calendario mensual y semanal — disponible en la Fase 4.</p>}
         </Card>
         <Card>
           <h2 className="font-semibold">Intercambios</h2>

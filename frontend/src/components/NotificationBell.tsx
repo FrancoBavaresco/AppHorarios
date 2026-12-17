@@ -1,0 +1,91 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../hooks/useAuth'
+import { notificationsApi } from '../services/schedules'
+import type { AppNotification } from '../types/schedule'
+import { formatDateTime } from '../utils/format'
+
+const POLL_MS = 60_000
+
+/** Notificaciones dentro de la app (RF-09). Consulta el contador cada minuto. */
+export default function NotificationBell() {
+  const { me } = useAuth()
+  const navigate = useNavigate()
+  const [count, setCount] = useState(0)
+  const [open, setOpen] = useState(false)
+  const [items, setItems] = useState<AppNotification[] | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+
+  const refresh = useCallback(() => {
+    notificationsApi.unreadCount().then((r) => setCount(r.count)).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    refresh()
+    const t = setInterval(refresh, POLL_MS)
+    return () => clearInterval(t)
+  }, [refresh, me?.companyId])
+
+  useEffect(() => {
+    if (!open) return
+    notificationsApi.list().then(setItems).catch(() => setItems([]))
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  async function openItem(n: AppNotification) {
+    if (!n.read) await notificationsApi.markRead(n.id).catch(() => {})
+    setOpen(false)
+    refresh()
+    if (n.entityType === 'Schedule' && n.entityId && me?.role === 'MANAGER') navigate(`/schedules/${n.entityId}`)
+  }
+
+  async function readAll() {
+    await notificationsApi.markAllRead().catch(() => {})
+    setItems((list) => list?.map((n) => ({ ...n, read: true })) ?? null)
+    setCount(0)
+  }
+
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen(!open)} aria-label={`Notificaciones${count ? ` (${count} sin leer)` : ''}`} aria-expanded={open}
+              className="relative rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {count > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white">
+            {count > 9 ? '9+' : count}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] rounded-xl border border-slate-200 bg-white shadow-lg">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2">
+            <span className="text-sm font-semibold">Notificaciones</span>
+            {count > 0 && <button className="text-xs text-indigo-600 hover:underline" onClick={readAll}>Marcar todas como leídas</button>}
+          </div>
+          <ul className="max-h-96 overflow-y-auto">
+            {!items ? <li className="px-4 py-3 text-sm text-slate-500">Cargando…</li> : items.length === 0 ? (
+              <li className="px-4 py-3 text-sm text-slate-500">No tenés notificaciones.</li>
+            ) : items.map((n) => (
+              <li key={n.id}>
+                <button onClick={() => openItem(n)} className={`block w-full px-4 py-2 text-left text-sm hover:bg-slate-50 ${n.read ? 'text-slate-500' : ''}`}>
+                  <span className="flex items-start gap-2">
+                    {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-indigo-600" aria-label="Sin leer" />}
+                    <span>
+                      <span className="block font-medium">{n.title}</span>
+                      {n.body && <span className="block text-xs text-slate-600">{n.body}</span>}
+                      <span className="block text-xs text-slate-400">{formatDateTime(n.createdAt)}</span>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}

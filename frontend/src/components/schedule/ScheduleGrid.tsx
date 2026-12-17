@@ -1,0 +1,112 @@
+import type { Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
+import { dayNum, hhmm, isWeekend, weekdayShort } from '../../utils/dates'
+
+interface Props {
+  days: string[]
+  employees: PlanEmployee[]
+  shifts: Shift[]
+  shiftTypes: ShiftType[]
+  issues: Issue[]
+  editable: boolean
+  onCellClick?: (membershipId: number, date: string) => void
+  onShiftClick?: (shift: Shift) => void
+}
+
+const FALLBACK = '#64748b'
+
+/** Grilla empleados × días con cobertura diaria y total de horas del período visible. */
+export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, onCellClick, onShiftClick }: Props) {
+  const types = new Map(shiftTypes.map((t) => [t.id, t]))
+  const cell = new Map<string, Shift[]>()
+  for (const s of shifts) {
+    const k = `${s.membershipId}|${s.workDate}`
+    cell.set(k, [...(cell.get(k) ?? []), s])
+  }
+  const issueAt = new Map<string, Issue[]>()
+  for (const i of issues) {
+    if (i.membershipId == null || !i.date) continue
+    const k = `${i.membershipId}|${i.date}`
+    issueAt.set(k, [...(issueAt.get(k) ?? []), i])
+  }
+  const daySet = new Set(days)
+  const coverage = days.map((d) => new Set(shifts.filter((s) => s.workDate === d && !s.dayOff).map((s) => s.membershipId)).size)
+  const hoursOf = (m: number) => shifts.filter((s) => s.membershipId === m && daySet.has(s.workDate)).reduce((a, s) => a + s.hours, 0)
+
+  return (
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table className="border-separate border-spacing-0 text-xs">
+        <thead>
+          <tr>
+            <th scope="col" className="sticky left-0 z-20 min-w-36 border-b border-r border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold">
+              Empleado
+            </th>
+            {days.map((d) => (
+              <th key={d} scope="col" className={`min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isWeekend(d) ? 'bg-slate-100' : 'bg-slate-50'}`}>
+                <div className="uppercase text-slate-400">{weekdayShort(d)}</div>
+                <div className="text-sm">{dayNum(d)}</div>
+              </th>
+            ))}
+            <th scope="col" className="border-b border-l border-slate-200 bg-slate-50 px-2 text-right font-semibold">Hs</th>
+          </tr>
+        </thead>
+        <tbody>
+          {employees.map((e) => (
+            <tr key={e.membershipId}>
+              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-3 py-1 text-left font-medium">
+                <div className="truncate">{e.firstName} {e.lastName}</div>
+                <div className="truncate font-normal text-slate-400">{e.active ? (e.position ?? '') : 'De baja'}</div>
+              </th>
+              {days.map((d) => {
+                const list = cell.get(`${e.membershipId}|${d}`) ?? []
+                const warn = issueAt.get(`${e.membershipId}|${d}`)
+                return (
+                  <td key={d} className={`relative h-12 border-b border-slate-100 p-0.5 align-top ${isWeekend(d) ? 'bg-slate-50' : ''}`}>
+                    {warn && (
+                      <span title={warn.map((w) => w.message).join('\n')} aria-label="Alerta de planificación"
+                            className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-amber-500" />
+                    )}
+                    <div className="flex h-full flex-col gap-0.5">
+                      {list.map((s) => {
+                        const t = s.shiftTypeId ? types.get(s.shiftTypeId) : undefined
+                        const color = t?.color ?? FALLBACK
+                        return (
+                          <button key={s.id} type="button" disabled={!editable && !onShiftClick}
+                                  onClick={() => onShiftClick?.(s)}
+                                  title={`${s.employeeName}: ${s.dayOff ? 'Franco' : `${hhmm(s.startTime)}–${hhmm(s.endTime)}`}${t ? ` · ${t.name}` : ''}${s.notes ? ` · ${s.notes}` : ''}${s.status === 'MODIFIED' ? ' · modificado' : ''}`}
+                                  style={{ backgroundColor: `${color}22`, borderColor: color }}
+                                  className="w-full rounded border-l-4 px-1 py-0.5 text-left leading-tight hover:brightness-95">
+                            {s.dayOff ? <span className="font-semibold text-slate-500">F</span> : (
+                              <>
+                                <span className="block font-semibold">{hhmm(s.startTime)}</span>
+                                <span className="block text-slate-600">{hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
+                              </>
+                            )}
+                          </button>
+                        )
+                      })}
+                      {editable && e.active && (
+                        <button type="button" onClick={() => onCellClick?.(e.membershipId, d)}
+                                aria-label={`Agregar turno a ${e.firstName} el ${d}`}
+                                className={`w-full flex-1 rounded text-slate-300 hover:bg-indigo-50 hover:text-indigo-600 ${list.length ? 'min-h-3 text-[10px]' : 'min-h-10 text-base'}`}>
+                          +
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                )
+              })}
+              <td className="border-b border-l border-slate-200 px-2 text-right tabular-nums">{hoursOf(e.membershipId)}</td>
+            </tr>
+          ))}
+          <tr>
+            <th scope="row" className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-3 py-2 text-left">Cobertura</th>
+            {coverage.map((c, i) => (
+              <td key={days[i]} className={`py-2 text-center font-semibold tabular-nums ${c === 0 ? 'bg-red-50 text-red-600' : 'bg-slate-50'}`}>{c}</td>
+            ))}
+            <td className="border-l border-slate-200 bg-slate-50" />
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )
+}
