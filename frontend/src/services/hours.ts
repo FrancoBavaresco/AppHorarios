@@ -53,4 +53,8 @@ export const statisticsApi = {
   employee: (id: number, year: number, month: number) => api<IndividualStats>(`/statistics/employees/${id}?${qs({ year, month })}`),
   company: (year: number, month: number, branchId?: number) => api<CompanyStats>(`/statistics/company?${qs({ year, month, branchId })}`),
   exportCompany: (year: number, month: number, branchId?: number) => download(`/statistics/company/export?${qs({ year, month, branchId })}`),
+  exportCompanyPdf: (year: number, month: number, branchId?: number) =>
+    download(`/statistics/company/export?${qs({ year, month, branchId, format: 'pdf' })}`),
+  exportMePdf: (year: number, month: number) => download(`/statistics/me/export?${qs({ year, month })}`),
+  exportEmployeePdf: (id: number, year: number, month: number) => download(`/statistics/employees/${id}/export?${qs({ year, month })}`),
 }

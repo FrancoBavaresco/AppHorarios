@@ -7,6 +7,7 @@ import { schedulesApi } from '../../services/schedules'
 import type { ScheduleSummary } from '../../types/schedule'
 import { monthLabel, monthName } from '../../utils/dates'
 import { formatDateTime } from '../../utils/format'
+import DownloadButton from '../../components/DownloadButton'
 
 export function StatusPill({ s }: { s: ScheduleSummary }) {
   return s.status === 'PUBLISHED'
@@ -97,6 +98,9 @@ export default function BranchSchedules({ branch }: { branch: Branch }) {
                         className="mr-3 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50">
                   {exporting === s.id ? '…' : 'Excel'}
                 </button>
+                <DownloadButton label="PDF" ariaLabel={`Exportar ${monthLabel(s.year, s.month)} a PDF`}
+                                download={() => schedulesApi.exportPdf(s.id)} onError={() => setError('No se pudo exportar.')}
+                                className="mr-3 -ml-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50" />
               </li>
             ))}
           </ul>
