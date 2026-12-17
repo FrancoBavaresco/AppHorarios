@@ -21,6 +21,7 @@ import TeamPage from './pages/team/TeamPage'
 import BranchesPage from './pages/branches/BranchesPage'
 import ScheduleEditorPage from './pages/schedules/ScheduleEditorPage'
 import CompanySettingsPage from './pages/settings/CompanySettingsPage'
+import ShiftTemplatesPage from './pages/templates/ShiftTemplatesPage'
 import type { Role } from './types/auth'
 
 function RequireAuth({ children, role }: { children: ReactNode; role?: Role }) {
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="schedules" element={<Navigate to="/branches" replace />} />
             <Route path="schedules/:id" element={<RequireAuth role="MANAGER"><ScheduleEditorPage /></RequireAuth>} />
             <Route path="settings" element={<RequireAuth role="MANAGER"><CompanySettingsPage /></RequireAuth>} />
+            <Route path="templates" element={<RequireAuth role="MANAGER"><ShiftTemplatesPage /></RequireAuth>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

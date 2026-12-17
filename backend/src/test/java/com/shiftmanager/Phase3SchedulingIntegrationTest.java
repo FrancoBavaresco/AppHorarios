@@ -203,6 +203,43 @@ class Phase3SchedulingIntegrationTest {
     }
 
     @Test
+    void batchPastesShiftsAndNotifiesOncePerPerson() throws Exception {
+        long s = schedule(2026, 12, false);
+        long first = body(addShift(s, byType(empMember, "2026-12-01", morning))).get("id").asLong();
+        call(post("/api/schedules/" + s + "/publish"), mgr, null).andExpect(status().isOk());
+        call(post("/api/notifications/read-all"), emp, null).andExpect(status().isNoContent());
+
+        // Pegar el turno de la mañana en tres días, cambiar el primero a noche y una franja inválida (se informa y se omite)
+        String pasted = """
+            {"items":[
+              {"shift":{"membershipId":%1$d,"workDate":"2026-12-02","shiftTypeId":%2$d}},
+              {"shift":{"membershipId":%1$d,"workDate":"2026-12-03","shiftTypeId":%2$d}},
+              {"shift":{"membershipId":%1$d,"workDate":"2026-12-04","shiftTypeId":%2$d,"breakStart":"10:00"}},
+              {"shiftId":%3$d,"shift":{"membershipId":%1$d,"workDate":"2026-12-01","shiftTypeId":%4$d}}
+            ]}""".formatted(empMember, morning, first, night);
+        call(post("/api/schedules/" + s + "/shifts/batch"), mgr, pasted).andExpect(status().isOk())
+                .andExpect(jsonPath("$.applied").value(3))
+                .andExpect(jsonPath("$.skipped").value(1))
+                .andExpect(jsonPath("$.skippedReasons[0]").value(org.hamcrest.Matchers.startsWith("Juan Pérez (04/12)")));
+        JsonNode detail = body(call(get("/api/schedules/" + s), mgr, null));
+        assertThat(detail.get("shifts").size()).isEqualTo(3);
+        // Una sola notificación para el empleado por todo el lote; cada cambio queda en el historial
+        call(get("/api/notifications/unread-count"), emp, null).andExpect(jsonPath("$.count").value(1));
+        JsonNode changes = body(call(get("/api/schedules/" + s + "/changes"), mgr, null));
+        assertThat(changes.findValuesAsString("action").stream().filter(a -> a.equals("SHIFT_CREATED")).count()).isEqualTo(2);
+
+        // Borrar una selección
+        List<String> ids = new ArrayList<>();
+        detail.get("shifts").forEach(x -> ids.add("{\"shiftId\":" + x.get("id").asLong() + ",\"delete\":true}"));
+        call(post("/api/schedules/" + s + "/shifts/batch"), mgr, "{\"items\":[" + String.join(",", ids) + "]}")
+                .andExpect(jsonPath("$.applied").value(3));
+        call(get("/api/schedules/" + s), mgr, null).andExpect(jsonPath("$.shifts.length()").value(0));
+        // Solo encargados y con al menos un cambio
+        call(post("/api/schedules/" + s + "/shifts/batch"), emp, pasted).andExpect(status().isForbidden());
+        call(post("/api/schedules/" + s + "/shifts/batch"), mgr, "{\"items\":[]}").andExpect(status().isBadRequest());
+    }
+
+    @Test
     void draftShiftsAreDeletedPhysically() throws Exception {
         long s = schedule(2026, 12, false);
         long shiftId = body(addShift(s, byType(empMember, "2026-12-01", morning))).get("id").asLong();

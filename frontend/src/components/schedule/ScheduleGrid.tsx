@@ -1,4 +1,6 @@
+import type React from 'react'
 import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
+import { cellKey, inSelection, type Row, type Selection } from './gridEditing'
 import { dayNum, hhmm, timeRange, isWeekend, weekdayShort } from '../../utils/dates'
 
 interface Props {
@@ -13,12 +15,22 @@ interface Props {
   /** membershipId null = nueva vacante */
   onCellClick?: (membershipId: number | null, date: string) => void
   onShiftClick?: (shift: Shift) => void
+  /** Edición tipo planilla (editor de calendarios): selección, copiado y apertura del editor. */
+  editing?: GridEditing
+}
+
+export interface GridEditing {
+  selection: Selection | null
+  /** Celdas copiadas (se marcan con borde punteado). */
+  copied: Set<string>
+  onPointer: (row: Row, date: string, opts: { extend: boolean; shift?: Shift }) => void
+  onOpen: (row: Row, date: string, shift?: Shift, addNew?: boolean) => void
 }
 
 const FALLBACK = '#64748b'
 
 /** Grilla empleados × días con cobertura diaria y total de horas del período visible. */
-export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = [], onCellClick, onShiftClick }: Props) {
+export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = [], onCellClick, onShiftClick, editing }: Props) {
   const types = new Map(shiftTypes.map((t) => [t.id, t]))
   const cell = new Map<string, Shift[]>()
   for (const s of shifts) {
@@ -39,6 +51,29 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
     const k = `${i.membershipId}|${i.date}`
     issueAt.set(k, [...(issueAt.get(k) ?? []), i])
   }
+  const rowIndex = new Map<Row, number>(employees.map((e, i) => [e.membershipId, i]))
+  if (showVacants) rowIndex.set(null, employees.length)
+  const sel = editing?.selection ?? null
+  /** Clases y eventos de una celda en modo edición (selección, cursor y celdas copiadas). */
+  const cellProps = (row: Row, d: string, c: number, base: string) => {
+    if (!editing) return { className: base }
+    const r = rowIndex.get(row) ?? -1
+    const selected = inSelection(sel, r, c)
+    const cursor = sel?.focus.r === r && sel?.focus.c === c
+    const copied = editing.copied.has(cellKey(row, d))
+    return {
+      className: `${selected ? base.replace(/ bg-\S+/g, '') + ' bg-indigo-50' : base} cursor-pointer select-none ${cursor ? 'outline outline-2 -outline-offset-2 outline-indigo-600' : copied ? 'outline-dashed outline-2 -outline-offset-2 outline-indigo-400' : ''}`,
+      'aria-selected': selected,
+      'data-cell': cellKey(row, d),
+      onClick: (ev: React.MouseEvent) => editing.onPointer(row, d, { extend: ev.shiftKey }),
+      onDoubleClick: () => editing.onOpen(row, d),
+    }
+  }
+  const chipEvents = (row: Row, d: string, s: Shift) => editing ? {
+    onClick: (ev: React.MouseEvent) => { ev.stopPropagation(); editing.onPointer(row, d, { extend: ev.shiftKey, shift: s }) },
+    onDoubleClick: (ev: React.MouseEvent) => { ev.stopPropagation(); editing.onOpen(row, d, s) },
+  } : { onClick: () => onShiftClick?.(s) }
+  const isCursor = (row: Row, c: number) => sel?.focus.r === rowIndex.get(row) && sel?.focus.c === c
   const daySet = new Set(days)
   const coverage = days.map((d) => new Set(shifts.filter((s) => s.workDate === d && !s.dayOff && s.membershipId != null).map((s) => s.membershipId)).size)
   const hoursOf = (m: number) => shifts.filter((s) => s.membershipId === m && daySet.has(s.workDate)).reduce((a, s) => a + s.hours, 0)
@@ -71,12 +106,12 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                   <span className="truncate">{e.active ? (e.position ?? '') : 'De baja'}</span>
                 </div>
               </th>
-              {days.map((d) => {
+              {days.map((d, ci) => {
                 const list = cell.get(`${e.membershipId}|${d}`) ?? []
                 const warn = issueAt.get(`${e.membershipId}|${d}`)
                 const away = external.get(`${e.membershipId}|${d}`) ?? []
                 return (
-                  <td key={d} className={`relative h-12 border-b border-slate-100 p-0.5 align-top ${isWeekend(d) ? 'bg-slate-50' : ''}`}>
+                  <td key={d} {...cellProps(e.membershipId, d, ci, `relative h-12 border-b border-slate-100 p-0.5 align-top ${isWeekend(d) ? 'bg-slate-50' : ''}`)}>
                     {warn && (
                       <span title={warn.map((w) => w.message).join('\n')} aria-label="Alerta de planificación"
                             className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-amber-500" />
@@ -87,7 +122,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                         const color = t?.color ?? FALLBACK
                         return (
                           <button key={s.id} type="button" disabled={!editable && !onShiftClick}
-                                  onClick={() => onShiftClick?.(s)}
+                                  {...chipEvents(e.membershipId, d, s)}
                                   title={`${s.employeeName}: ${s.dayOff ? 'Franco' : timeRange(s, '')}${s.breakStart ? ' · cortado' : ''}${t ? ` · ${t.name}` : ''}${s.notes ? ` · ${s.notes}` : ''}${s.status === 'MODIFIED' ? ' · modificado' : ''}`}
                                   style={{ backgroundColor: `${color}22`, borderColor: color }}
                                   className="w-full rounded border-l-4 px-1 py-0.5 text-left leading-tight hover:brightness-95">
@@ -112,7 +147,13 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                           <span className="block">{x.dayOff ? 'F' : hhmm(x.startTime)}</span>
                         </div>
                       ))}
-                      {editable && e.active && (
+                      {editing ? (e.active && (list.length === 0
+                        ? <span aria-hidden="true" className="flex min-h-10 flex-1 items-center justify-center text-base text-slate-300">+</span>
+                        : isCursor(e.membershipId, ci) && (
+                          <button type="button" onClick={(ev) => { ev.stopPropagation(); editing.onOpen(e.membershipId, d, undefined, true) }}
+                                  aria-label={`Agregar otro turno a ${e.firstName} el ${d}`}
+                                  className="min-h-3 w-full rounded text-[10px] text-slate-400 hover:bg-indigo-100 hover:text-indigo-700">+</button>
+                        ))) : editable && e.active && (
                         <button type="button" onClick={() => onCellClick?.(e.membershipId, d)}
                                 aria-label={`Agregar turno a ${e.firstName} el ${d}`}
                                 className={`w-full flex-1 rounded text-slate-300 hover:bg-indigo-50 hover:text-indigo-600 ${list.length ? 'min-h-3 text-[10px]' : 'min-h-10 text-base'}`}>
@@ -132,20 +173,25 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                 <div>Vacantes</div>
                 <div className="font-normal text-red-400">Sin asignar</div>
               </th>
-              {days.map((d) => {
+              {days.map((d, ci) => {
                 const list = vacantsByDay.get(d) ?? []
                 return (
-                  <td key={d} className="h-12 border-b border-slate-100 bg-red-50/30 p-0.5 align-top">
+                  <td key={d} {...cellProps(null, d, ci, 'h-12 border-b border-slate-100 bg-red-50/30 p-0.5 align-top')}>
                     <div className="flex h-full flex-col gap-0.5">
                       {list.map((s) => (
-                        <button key={s.id} type="button" disabled={!editable && !onShiftClick} onClick={() => onShiftClick?.(s)}
+                        <button key={s.id} type="button" disabled={!editable && !onShiftClick} {...chipEvents(null, d, s)}
                                 title={`Vacante: ${timeRange(s, '')}${s.notes ? ` · ${s.notes}` : ''}`}
                                 className="w-full rounded border border-dashed border-red-400 bg-surface px-1 py-0.5 text-left leading-tight text-red-700 hover:bg-red-50">
                           <span className="block font-semibold">{s.breakStart ? `${hhmm(s.startTime)}–${hhmm(s.breakStart)}` : hhmm(s.startTime)}</span>
                           <span className="block">{s.breakStart ? `${hhmm(s.breakEnd)}–${hhmm(s.endTime)}` : hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
                         </button>
                       ))}
-                      {editable && (
+                      {editing ? (list.length === 0
+                        ? <span aria-hidden="true" className="flex min-h-10 flex-1 items-center justify-center text-base text-red-200">+</span>
+                        : isCursor(null, ci) && (
+                          <button type="button" onClick={(ev) => { ev.stopPropagation(); editing.onOpen(null, d, undefined, true) }} aria-label={`Agregar otra vacante el ${d}`}
+                                  className="min-h-3 w-full rounded text-[10px] text-red-300 hover:bg-red-50 hover:text-red-600">+</button>
+                        )) : editable && (
                         <button type="button" onClick={() => onCellClick?.(null, d)} aria-label={`Agregar vacante el ${d}`}
                                 className={`w-full flex-1 rounded text-red-200 hover:bg-red-50 hover:text-red-600 ${list.length ? 'min-h-3 text-[10px]' : 'min-h-10 text-base'}`}>
                           +

@@ -195,6 +195,12 @@ Sin `format` (o `format=xlsx`) las exportaciones siguen devolviendo Excel. Los P
 - Un pedido avisa a los encargados (`JOIN_REQUESTED`); al aprobarlo, la persona recibe `JOIN_APPROVED`. Mientras está pendiente, el inicio de sesión responde 403 con ese motivo.
 - Configurar Google: [deploy/GOOGLE.md](deploy/GOOGLE.md).
 
+## Cargar horarios rápido
+
+- **Horarios** (menú del encargado): plantillas con nombre propio, horario corrido o cortado y color; se pueden duplicar y desactivar.
+- En la grilla: tocar una celda la selecciona y tocarla otra vez (o doble clic / Enter) la edita. Ctrl+C / Ctrl+X / Ctrl+V copian, cortan y pegan (una celda copiada se repite en toda la selección; un bloque se pega desde la esquina), Mayús + flechas o «Seleccionar varias» amplían la selección, 1–9 asignan la plantilla con ese número y Supr quita los turnos. En el celular, «Pegar al tocar» pega en cada celda que se toque.
+- API: `POST /api/schedules/{id}/shifts/batch` con `items` (`{shift}` alta, `{shiftId, shift}` cambio, `{shiftId, delete: true}` baja); responde `applied`, `skipped` y `skippedReasons`.
+
 ## Horario cortado
 
 - En el editor de turnos, la casilla **Horario cortado** muestra dos tramos con entrada y salida cada uno (p. ej. 09–13 y 17–21). En la API: `breakStart` (salida del 1.er tramo) y `breakEnd` (entrada del 2.º) en `ShiftRequest`/`ShiftResponse`; sin ellos el turno es corrido.

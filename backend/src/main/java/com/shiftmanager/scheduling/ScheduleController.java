@@ -84,6 +84,13 @@ public class ScheduleController {
         shifts.delete(currentUser.get(), id, shiftId);
     }
 
+    /** Varios altas, cambios o bajas de turnos de una vez (copiar y pegar en la grilla, plantillas en varias celdas). */
+    @PostMapping("/{id}/shifts/batch")
+    @PreAuthorize("hasRole('MANAGER')")
+    public BatchResult batch(@PathVariable Long id, @Valid @RequestBody BatchRequest req) {
+        return shifts.batch(currentUser.get(), id, req);
+    }
+
     @PostMapping("/{id}/copy")
     @PreAuthorize("hasRole('MANAGER')")
     public CopyResult copy(@PathVariable Long id, @Valid @RequestBody CopyRequest req) {

@@ -1,5 +1,5 @@
 import type {
-  AppNotification, AuditEntry, BranchHistoryEntry, ScheduleStats, CopyResult, Issue, ScheduleDetail, ScheduleSummary, Shift, ShiftInput, ShiftType, VersionSummary,
+  AppNotification, AuditEntry, BatchItem, BatchResult, BranchHistoryEntry, ScheduleStats, CopyResult, Issue, ScheduleDetail, ScheduleSummary, Shift, ShiftInput, ShiftType, VersionSummary,
 } from '../types/schedule'
 import { api, download } from './api'
 
@@ -16,6 +16,8 @@ export const schedulesApi = {
   updateShift: (id: number, shiftId: number, input: ShiftInput) =>
     api<Shift>(`/schedules/${id}/shifts/${shiftId}`, { method: 'PUT', body: json(input) }),
   deleteShift: (id: number, shiftId: number) => api<void>(`/schedules/${id}/shifts/${shiftId}`, { method: 'DELETE' }),
+  /** Varios cambios de una vez (pegar, plantillas en varias celdas, borrar una selección). */
+  batch: (id: number, items: BatchItem[]) => api<BatchResult>(`/schedules/${id}/shifts/batch`, { method: 'POST', body: json({ items }) }),
   copy: (id: number, sourceFrom: string, sourceTo: string, targetFrom: string, sourceBranchId?: number) =>
     api<CopyResult>(`/schedules/${id}/copy`, { method: 'POST', body: json({ sourceFrom, sourceTo, targetFrom, sourceBranchId }) }),
   publish: (id: number, summary: string) =>
