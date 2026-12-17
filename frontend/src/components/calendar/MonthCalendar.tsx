@@ -21,7 +21,7 @@ export default function MonthCalendar({ year, month, shifts, shiftTypes, showBra
   const prefix = `${year}-${String(month).padStart(2, '0')}`
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
       <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-medium uppercase text-slate-500">
         {WEEKDAY_HEADERS.map((d) => <div key={d} className="py-2">{d}</div>)}
       </div>

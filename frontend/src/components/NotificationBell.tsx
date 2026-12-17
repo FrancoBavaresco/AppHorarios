@@ -61,13 +61,13 @@ export default function NotificationBell({ onDark = false }: { onDark?: boolean 
           <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {count > 0 && (
-          <span className={`absolute -right-0.5 -top-0.5 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 ${onDark ? 'bg-white text-indigo-700' : 'bg-red-600 text-white'}`}>
+          <span className={`absolute -right-0.5 -top-0.5 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 ${onDark ? 'bg-white text-[#991b1b]' : 'bg-red-600 text-white'}`}>
             {count > 9 ? '9+' : count}
           </span>
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] rounded-xl border border-slate-200 bg-white shadow-lg">
+        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] rounded-xl border border-slate-200 bg-surface shadow-lg">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2">
             <span className="text-sm font-semibold">Notificaciones</span>
             {count > 0 && <button className="text-xs text-indigo-600 hover:underline" onClick={readAll}>Marcar todas como leídas</button>}

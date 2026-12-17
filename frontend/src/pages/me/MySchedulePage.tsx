@@ -49,7 +49,7 @@ export default function MySchedulePage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm" role="tablist" aria-label="Vista">
+        <div className="flex rounded-lg border border-slate-300 bg-surface p-0.5 text-sm" role="tablist" aria-label="Vista">
           {(['month', 'week'] as const).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
                     className={`rounded-md px-3 py-1 ${view === v ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
@@ -58,11 +58,11 @@ export default function MySchedulePage() {
           ))}
         </div>
         <div className="flex items-center gap-1 text-sm">
-          <button className="rounded-md border border-slate-300 bg-white px-2 py-1" aria-label="Anterior" onClick={() => move(-1)}>‹</button>
+          <button className="rounded-md border border-slate-300 bg-surface px-2 py-1" aria-label="Anterior" onClick={() => move(-1)}>‹</button>
           <span className="min-w-36 px-1 text-center font-medium">
             {view === 'month' ? monthLabel(ym.year, ym.month) : `${shortDate(week)} – ${shortDate(addDays(week, 6))}`}
           </span>
-          <button className="rounded-md border border-slate-300 bg-white px-2 py-1" aria-label="Siguiente" onClick={() => move(1)}>›</button>
+          <button className="rounded-md border border-slate-300 bg-surface px-2 py-1" aria-label="Siguiente" onClick={() => move(1)}>›</button>
           <button className="ml-1 text-xs text-indigo-600 hover:underline"
                   onClick={() => { setYm({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }); setWeek(mondayOf(today)) }}>
             Hoy

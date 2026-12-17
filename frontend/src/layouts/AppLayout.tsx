@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import NotificationBell from '../components/NotificationBell'
+import ThemeToggle from '../components/ThemeToggle'
 import { useAuth } from '../hooks/useAuth'
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
@@ -21,7 +22,7 @@ export default function AppLayout() {
                 aria-label="Empresa activa"
                 value={me.companyId}
                 onChange={(e) => switchCompany(Number(e.target.value))}
-                className="rounded-md border border-white/40 bg-white px-2 py-1 text-sm text-slate-900"
+                className="rounded-md border border-white/40 bg-surface px-2 py-1 text-sm text-slate-900"
               >
                 {me.companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.name}</option>)}
               </select>
@@ -29,13 +30,14 @@ export default function AppLayout() {
               <span className="text-sm text-white/80">{me.companyName}</span>
             )}
             <div className="ml-auto flex items-center gap-3 text-sm">
+              <ThemeToggle />
               <NotificationBell onDark />
               <span className="hidden text-white/90 sm:inline">{me.firstName} {me.lastName}</span>
               <button onClick={logout} className="rounded-md px-2 py-1 text-white/90 hover:bg-white/15 hover:text-white">Salir</button>
             </div>
           </div>
         </div>
-        <div className="border-b border-slate-300 bg-white">
+        <div className="border-b border-slate-300 bg-surface">
           <nav className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 py-2">
             <NavLink to="/" end className={linkCls}>Inicio</NavLink>
             {me.role !== 'MANAGER' && <NavLink to="/my-schedule" className={linkCls}>Mi horario</NavLink>}

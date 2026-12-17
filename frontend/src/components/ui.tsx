@@ -10,7 +10,7 @@ export function Field({ label, error, ...props }: InputHTMLAttributes<HTMLInputE
         id={id}
         {...props}
         aria-invalid={!!error}
-        className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 aria-[invalid=true]:border-red-400"
+        className="block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 aria-[invalid=true]:border-red-400"
       />
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
@@ -33,7 +33,7 @@ export function Alert({ children }: { children: ReactNode }) {
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-slate-200 bg-white p-6 shadow-sm ${className}`}>{children}</div>
+  return <div className={`rounded-xl border border-slate-200 bg-surface p-6 shadow-sm ${className}`}>{children}</div>
 }
 
 /** Diálogo modal accesible (cierra con Escape o clic fuera). */
@@ -45,7 +45,7 @@ export function Modal({ title, onClose, children, wide = false }: {
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
          onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
       <div role="dialog" aria-modal="true" aria-label={title}
-           className={`max-h-[92svh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
+           className={`max-h-[92svh] w-full overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-xl sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-md px-2 text-xl leading-none text-slate-400 hover:text-slate-700">×</button>
@@ -63,7 +63,7 @@ export function SelectField({ label, error, children, ...props }:
     <div className="space-y-1">
       <label htmlFor={id} className="block text-sm font-medium text-slate-700">{label}</label>
       <select id={id} {...props}
-              className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100">
+              className="block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm disabled:bg-slate-100">
         {children}
       </select>
       {error && <p className="text-xs text-red-600">{error}</p>}

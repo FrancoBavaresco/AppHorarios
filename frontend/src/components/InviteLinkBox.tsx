@@ -22,7 +22,7 @@ export default function InviteLinkBox({ link }: { link: InvitationLink }) {
       </p>
       <div className="flex gap-2">
         <input readOnly value={link.inviteUrl} onFocus={(e) => e.target.select()} aria-label="Enlace de invitación"
-               className="min-w-0 flex-1 rounded-md border border-indigo-200 bg-white px-2 py-1 font-mono text-xs" />
+               className="min-w-0 flex-1 rounded-md border border-indigo-200 bg-surface px-2 py-1 font-mono text-xs" />
         <button type="button" onClick={copy}
                 className="rounded-md bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-500">
           {copied ? 'Copiado' : 'Copiar'}

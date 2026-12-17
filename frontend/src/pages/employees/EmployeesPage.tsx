@@ -52,9 +52,9 @@ export default function EmployeesPage() {
       <div className="flex flex-wrap items-center gap-3">
         <input type="search" placeholder="Buscar por nombre, correo, puesto o código" value={query}
                onChange={(e) => setQuery(e.target.value)} aria-label="Buscar empleados"
-               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:w-80" />
+               className="w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm sm:w-80" />
         <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Filtrar por estado"
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                className="rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm">
           <option value="ALL">Todos los estados</option>
           <option value="ACTIVE">Activos</option>
           <option value="INVITED">Invitados</option>
@@ -63,7 +63,7 @@ export default function EmployeesPage() {
         {branches.length > 1 && (
           <select value={branchFilter} aria-label="Filtrar por sucursal"
                   onChange={(e) => setParams(e.target.value ? { branchId: e.target.value } : {})}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  className="rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm">
             <option value="">Todas las sucursales</option>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             <option value="floaters">Solo franqueros</option>

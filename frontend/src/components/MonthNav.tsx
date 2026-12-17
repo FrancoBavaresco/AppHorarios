@@ -9,7 +9,7 @@ export const currentMonth = (): YearMonth => {
 
 /** Navegación por meses: ‹ Mes año › y «Este mes». */
 export default function MonthNav({ value, onChange }: { value: YearMonth; onChange: (v: YearMonth) => void }) {
-  const btn = 'rounded-md border border-slate-300 bg-white px-2 py-1.5'
+  const btn = 'rounded-md border border-slate-300 bg-surface px-2 py-1.5'
   return (
     <div className="flex items-center gap-1 text-sm">
       <button className={btn} aria-label="Mes anterior" onClick={() => onChange(shiftMonth(value.year, value.month, -1))}>‹</button>
