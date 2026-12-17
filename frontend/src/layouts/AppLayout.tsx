@@ -28,7 +28,7 @@ export default function AppLayout() {
           )}
           <nav className="flex gap-1">
             <NavLink to="/" end className={linkCls}>Inicio</NavLink>
-            {me.role === 'MANAGER' && <NavLink to="/schedules" className={linkCls}>Horarios</NavLink>}
+            {me.role === 'MANAGER' && <NavLink to="/branches" className={linkCls}>Sucursales</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/employees" className={linkCls}>Empleados</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/settings" className={linkCls}>Empresa</NavLink>}
           </nav>

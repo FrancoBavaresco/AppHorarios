@@ -245,6 +245,20 @@ class BranchesIntegrationTest {
         byte[] bytes = res.getContentAsByteArray();
         assertThat(bytes.length).isGreaterThan(1000);
         assertThat(new String(bytes, 0, 2)).isEqualTo("PK"); // zip (xlsx)
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(bytes))) {
+            var grid = wb.getSheet("Grilla");
+            assertThat(wb.getSheet("Turnos").getLastRowNum()).isEqualTo(2 + 4); // título, encabezado y 4 turnos
+            assertThat(grid.getRow(0).getCell(0).getStringCellValue()).startsWith("Sucursal principal — Mayo 2027");
+            boolean found = false;
+            for (var row : grid) {
+                if (row.getCell(0) != null && row.getCell(0).getStringCellValue().equals("Test, Ana")) {
+                    assertThat(row.getCell(3).getStringCellValue()).isEqualTo("06:00-14:00");
+                    assertThat(row.getCell(5).getStringCellValue()).isEqualTo("Franco");
+                    found = true;
+                }
+            }
+            assertThat(found).isTrue();
+        }
         // Un empleado no ve borradores
         call(get("/api/schedules/" + s + "/export"), anaToken, null).andExpect(status().isNotFound());
     }

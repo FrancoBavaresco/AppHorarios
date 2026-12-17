@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { roleLabel, StatusBadge } from '../../components/EmployeeBadges'
 import { Alert, Card } from '../../components/ui'
+import { branchesApi } from '../../services/branches'
 import { employeesApi } from '../../services/employees'
+import type { Branch } from '../../types/branch'
 import type { Employee, EmployeeStatus } from '../../types/employee'
 import { fullName } from '../../utils/format'
 
@@ -14,6 +16,11 @@ export default function EmployeesPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('ALL')
   const [showInactive, setShowInactive] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const branchFilter = params.get('branchId') ?? ''
+  const [branches, setBranches] = useState<Branch[]>([])
+
+  useEffect(() => { branchesApi.list().then(setBranches).catch(() => {}) }, [])
 
   useEffect(() => {
     employeesApi.list(showInactive).then(setEmployees).catch(() => setError('No se pudieron cargar los empleados.'))
@@ -23,8 +30,9 @@ export default function EmployeesPage() {
     const q = query.trim().toLowerCase()
     return (employees ?? []).filter((e) =>
       (filter === 'ALL' || e.status === filter) &&
+      (!branchFilter || String(e.branchId) === branchFilter || (branchFilter === 'floaters' && e.floater)) &&
       (!q || `${e.firstName} ${e.lastName} ${e.email} ${e.position ?? ''} ${e.employeeCode ?? ''}`.toLowerCase().includes(q)))
-  }, [employees, query, filter])
+  }, [employees, query, filter, branchFilter])
 
   return (
     <div className="space-y-4">
@@ -46,6 +54,15 @@ export default function EmployeesPage() {
           <option value="INVITED">Invitados</option>
           {showInactive && <option value="INACTIVE">De baja</option>}
         </select>
+        {branches.length > 1 && (
+          <select value={branchFilter} aria-label="Filtrar por sucursal"
+                  onChange={(e) => setParams(e.target.value ? { branchId: e.target.value } : {})}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Todas las sucursales</option>
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            <option value="floaters">Solo franqueros</option>
+          </select>
+        )}
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
           Incluir dados de baja
@@ -66,6 +83,7 @@ export default function EmployeesPage() {
                 <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Nombre</th>
+                    <th className="px-4 py-3">Sucursal</th>
                     <th className="px-4 py-3">Puesto</th>
                     <th className="px-4 py-3">Rol</th>
                     <th className="px-4 py-3">Estado</th>
@@ -79,6 +97,7 @@ export default function EmployeesPage() {
                         <Link to={`/employees/${e.id}`} className="font-medium text-indigo-700 hover:underline">{fullName(e)}</Link>
                         <div className="text-xs text-slate-500">{e.email}</div>
                       </td>
+                      <td className="px-4 py-3">{e.branchName ?? '—'}{e.floater && <span className="ml-1 rounded bg-violet-50 px-1.5 py-0.5 text-xs text-violet-700 ring-1 ring-violet-200">Franquero</span>}</td>
                       <td className="px-4 py-3">{e.position ?? '—'}{e.employeeCode && <span className="ml-1 text-xs text-slate-400">#{e.employeeCode}</span>}</td>
                       <td className="px-4 py-3">{roleLabel(e.role)}</td>
                       <td className="px-4 py-3"><StatusBadge status={e.status} /></td>
@@ -94,7 +113,7 @@ export default function EmployeesPage() {
                     <Link to={`/employees/${e.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
                         <p className="truncate font-medium">{fullName(e)}</p>
-                        <p className="truncate text-xs text-slate-500">{e.position ?? roleLabel(e.role)}</p>
+                        <p className="truncate text-xs text-slate-500">{[e.branchName, e.floater ? 'Franquero' : null, e.position ?? roleLabel(e.role)].filter(Boolean).join(' · ')}</p>
                       </div>
                       <StatusBadge status={e.status} />
                     </Link>

@@ -8,6 +8,8 @@ export interface EmployeeInput {
   email?: string
   role: Role
   work: WorkData
+  /** Solo en el alta: sucursal base. */
+  branchId?: number
 }
 
 export const employeesApi = {

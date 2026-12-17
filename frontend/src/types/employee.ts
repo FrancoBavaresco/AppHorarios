@@ -9,6 +9,8 @@ export interface WorkData {
   hireDate: string | null
   weeklyHours: number | null
   notes: string | null
+  /** Franquero: cubre francos en distintas sucursales. */
+  floater: boolean
 }
 
 export interface Employee extends WorkData {
@@ -21,6 +23,8 @@ export interface Employee extends WorkData {
   status: EmployeeStatus
   createdAt: string
   namesEditable: boolean
+  branchId: number | null
+  branchName: string | null
 }
 
 export interface InvitationLink {

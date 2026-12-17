@@ -1,10 +1,12 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import EmployeeForm from '../../components/EmployeeForm'
 import InviteLinkBox from '../../components/InviteLinkBox'
 import { Card } from '../../components/ui'
 import { ApiError } from '../../services/api'
+import { branchesApi } from '../../services/branches'
 import { employeesApi, type EmployeeInput } from '../../services/employees'
+import type { Branch } from '../../types/branch'
 import type { CreateEmployeeResponse } from '../../types/employee'
 import { fullName } from '../../utils/format'
 
@@ -13,6 +15,12 @@ export default function NewEmployeePage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState<string | null>(null)
   const [formKey, setFormKey] = useState(0)
+  const [branches, setBranches] = useState<Branch[] | null>(null)
+  const preselected = Number(useSearchParams()[0].get('branchId')) || undefined
+
+  useEffect(() => {
+    branchesApi.list().then(setBranches).catch(() => setMessage('No se pudieron cargar las sucursales.'))
+  }, [])
 
   async function create(input: EmployeeInput) {
     setMessage(null)
@@ -46,9 +54,9 @@ export default function NewEmployeePage() {
               </button>
             </div>
           </div>
-        ) : (
+        ) : !branches ? <p className="text-slate-500">Cargando…</p> : (
           <EmployeeForm key={formKey} withEmail submitLabel="Agregar e invitar" onSubmit={create}
-                        serverErrors={errors} serverMessage={message} />
+                        serverErrors={errors} serverMessage={message} branches={branches} initialBranchId={preselected} />
         )}
       </Card>
     </div>
