@@ -46,6 +46,7 @@ export default function AppLayout() {
             <NavLink to="/hours" className={linkCls}>Horas</NavLink>
             <NavLink to="/statistics" className={linkCls}>Estadísticas</NavLink>
             {me.role === 'MANAGER' && <NavLink to="/branches" className={linkCls}>Sucursales</NavLink>}
+            {me.role === 'MANAGER' && <NavLink to="/templates" className={linkCls}>Horarios</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/employees" className={linkCls}>Empleados</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/settings" className={linkCls}>Empresa</NavLink>}
           </nav>
