@@ -1,0 +1,48 @@
+import type { Role } from './auth'
+
+export type EmployeeStatus = 'ACTIVE' | 'INVITED' | 'INACTIVE'
+
+export interface WorkData {
+  employeeCode: string | null
+  position: string | null
+  phone: string | null
+  hireDate: string | null
+  weeklyHours: number | null
+  notes: string | null
+}
+
+export interface Employee extends WorkData {
+  id: number
+  userId: number
+  email: string
+  firstName: string
+  lastName: string
+  role: Role
+  status: EmployeeStatus
+  createdAt: string
+  namesEditable: boolean
+}
+
+export interface InvitationLink {
+  inviteUrl: string
+  expiresAt: string
+}
+
+export interface CreateEmployeeResponse {
+  employee: Employee
+  invitation: InvitationLink | null
+}
+
+export interface HistoryEntry {
+  at: string
+  action: string
+  actorName: string | null
+  details: string | null
+}
+
+export interface InvitationInfo {
+  companyName: string
+  email: string
+  firstName: string
+  lastName: string
+}

@@ -1,0 +1,71 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { api, setUnauthorizedHandler, tokenStore } from '../services/api'
+import type { Me, TokenResponse } from '../types/auth'
+
+interface RegisterInput {
+  companyName: string
+  timeZone: string
+  firstName: string
+  lastName: string
+  email: string
+  password: string
+}
+
+interface AuthState {
+  me: Me | null
+  loading: boolean
+  login: (email: string, password: string) => Promise<void>
+  register: (input: RegisterInput) => Promise<void>
+  switchCompany: (companyId: number) => Promise<void>
+  /** Adopta una sesión emitida por otro flujo (p. ej. aceptar invitación). */
+  adopt: (r: TokenResponse) => void
+  logout: () => void
+}
+
+const AuthContext = createContext<AuthState | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [me, setMe] = useState<Me | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const logout = useCallback(() => {
+    tokenStore.clear()
+    setMe(null)
+  }, [])
+
+  const accept = useCallback((r: TokenResponse) => {
+    tokenStore.set(r.accessToken)
+    setMe(r.me)
+  }, [])
+
+  useEffect(() => {
+    setUnauthorizedHandler(logout)
+    if (!tokenStore.get()) {
+      setLoading(false)
+      return
+    }
+    api<Me>('/me').then(setMe).catch(logout).finally(() => setLoading(false))
+  }, [logout])
+
+  const value = useMemo<AuthState>(() => ({
+    me,
+    loading,
+    logout,
+    adopt: accept,
+    login: async (email, password) =>
+      accept(await api<TokenResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })),
+    register: async (input) =>
+      accept(await api<TokenResponse>('/auth/register', { method: 'POST', body: JSON.stringify(input) })),
+    switchCompany: async (companyId) =>
+      accept(await api<TokenResponse>(`/auth/switch-company/${companyId}`, { method: 'POST' })),
+  }), [me, loading, logout, accept])
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAuth() {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth debe usarse dentro de AuthProvider')
+  return ctx
+}
