@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import ShiftTypesCard from '../../components/schedule/ShiftTypesCard'
 import { Alert, Button, Card, Field } from '../../components/ui'
 import { api, ApiError } from '../../services/api'
 import type { Company } from '../../types/auth'
@@ -39,7 +40,7 @@ export default function CompanySettingsPage() {
 
   return (
     <div className="max-w-2xl space-y-4">
-      <h1 className="text-2xl font-bold">Datos de la empresa</h1>
+      <h1 className="text-2xl font-bold">Empresa</h1>
       <Card>
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           {message && (message.ok
@@ -62,6 +63,7 @@ export default function CompanySettingsPage() {
           <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button>
         </form>
       </Card>
+      <ShiftTypesCard />
     </div>
   )
 }

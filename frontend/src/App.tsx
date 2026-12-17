@@ -9,6 +9,8 @@ import DashboardPage from './pages/dashboard/DashboardPage'
 import EmployeeDetailPage from './pages/employees/EmployeeDetailPage'
 import EmployeesPage from './pages/employees/EmployeesPage'
 import NewEmployeePage from './pages/employees/NewEmployeePage'
+import ScheduleEditorPage from './pages/schedules/ScheduleEditorPage'
+import SchedulesPage from './pages/schedules/SchedulesPage'
 import CompanySettingsPage from './pages/settings/CompanySettingsPage'
 import type { Role } from './types/auth'
 
@@ -39,6 +41,8 @@ export default function App() {
             <Route path="employees" element={<RequireAuth role="MANAGER"><EmployeesPage /></RequireAuth>} />
             <Route path="employees/new" element={<RequireAuth role="MANAGER"><NewEmployeePage /></RequireAuth>} />
             <Route path="employees/:id" element={<RequireAuth role="MANAGER"><EmployeeDetailPage /></RequireAuth>} />
+            <Route path="schedules" element={<RequireAuth role="MANAGER"><SchedulesPage /></RequireAuth>} />
+            <Route path="schedules/:id" element={<RequireAuth role="MANAGER"><ScheduleEditorPage /></RequireAuth>} />
             <Route path="settings" element={<RequireAuth role="MANAGER"><CompanySettingsPage /></RequireAuth>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

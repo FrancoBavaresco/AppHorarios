@@ -1,0 +1,258 @@
+package com.shiftmanager.scheduling;
+
+import com.shiftmanager.audit.AuditService;
+import com.shiftmanager.common.error.ConflictException;
+import com.shiftmanager.common.error.InvalidRequestException;
+import com.shiftmanager.common.error.NotFoundException;
+import com.shiftmanager.common.security.CurrentUser;
+import com.shiftmanager.employee.Membership;
+import com.shiftmanager.employee.MembershipRepository;
+import com.shiftmanager.notification.NotificationService;
+import com.shiftmanager.notification.NotificationType;
+import com.shiftmanager.scheduling.SchedulingDtos.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.function.Function;
+
+/**
+ * RF-03: asignación, modificación, eliminación y copia de turnos.
+ * Antes de la primera publicación los cambios son libres; después quedan auditados, el turno pasa a
+ * MODIFIED y se notifica a los empleados afectados (RF-04).
+ */
+@Service
+public class ShiftService {
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM");
+    private static final int MAX_REASONS = 20;
+
+    private final ShiftRepository shifts;
+    private final MembershipRepository memberships;
+    private final ShiftTypeService shiftTypes;
+    private final SchedulingSupport support;
+    private final AuditService audit;
+    private final NotificationService notifications;
+
+    public ShiftService(ShiftRepository shifts, MembershipRepository memberships, ShiftTypeService shiftTypes,
+                        SchedulingSupport support, AuditService audit, NotificationService notifications) {
+        this.shifts = shifts;
+        this.memberships = memberships;
+        this.shiftTypes = shiftTypes;
+        this.support = support;
+        this.audit = audit;
+        this.notifications = notifications;
+    }
+
+    // ------------------------------------------------------------------ alta / modificación / baja
+
+    @Transactional
+    public ShiftResponse create(CurrentUser cu, Long scheduleId, ShiftRequest req) {
+        Schedule s = support.schedule(cu, scheduleId);
+        ZoneId zone = support.zone(cu.companyId());
+        Membership m = member(cu, req.membershipId());
+        Shift shift = new Shift(s, m, cu.userId());
+        apply(cu, s, shift, req, zone);
+        shifts.save(shift);
+
+        if (s.isPublished()) {
+            String desc = describe(shift, zone);
+            audit.record(cu.companyId(), cu.userId(), "SHIFT_CREATED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
+                    Map.of("shiftId", shift.getId(), "after", desc));
+            notifyChange(cu, s, List.of(m), "Se agregó un turno a tu horario", desc);
+        }
+        return ShiftResponse.from(shift, zone);
+    }
+
+    @Transactional
+    public ShiftResponse update(CurrentUser cu, Long scheduleId, Long shiftId, ShiftRequest req) {
+        Schedule s = support.schedule(cu, scheduleId);
+        ZoneId zone = support.zone(cu.companyId());
+        Shift shift = live(s, shiftId);
+        Membership before = shift.getMembership();
+        String beforeDesc = describe(shift, zone);
+
+        apply(cu, s, shift, req, zone);
+
+        String afterDesc = describe(shift, zone);
+        if (s.isPublished() && !beforeDesc.equals(afterDesc)) {
+            shift.markModified();
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("shiftId", shift.getId());
+            details.put("before", beforeDesc);
+            details.put("after", afterDesc);
+            audit.record(cu.companyId(), cu.userId(), "SHIFT_UPDATED", SchedulingSupport.AUDIT_ENTITY, s.getId(), details);
+            notifyChange(cu, s, List.of(before, shift.getMembership()), "Se modificó tu turno",
+                    beforeDesc + " → " + afterDesc);
+        }
+        return ShiftResponse.from(shift, zone);
+    }
+
+    @Transactional
+    public void delete(CurrentUser cu, Long scheduleId, Long shiftId) {
+        Schedule s = support.schedule(cu, scheduleId);
+        ZoneId zone = support.zone(cu.companyId());
+        Shift shift = live(s, shiftId);
+        if (s.neverPublished()) {
+            shifts.delete(shift);
+            return;
+        }
+        // Publicado: se conserva el registro para el historial.
+        String desc = describe(shift, zone);
+        shift.cancel(cu.userId());
+        audit.record(cu.companyId(), cu.userId(), "SHIFT_DELETED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
+                Map.of("shiftId", shift.getId(), "before", desc));
+        notifyChange(cu, s, List.of(shift.getMembership()), "Se quitó un turno de tu horario", desc);
+    }
+
+    // ------------------------------------------------------------------ copias
+
+    /** Copia días o semanas (de este mes o de otro) conservando el desplazamiento entre fechas. */
+    @Transactional
+    public CopyResult copy(CurrentUser cu, Long scheduleId, CopyRequest req) {
+        if (req.sourceTo().isBefore(req.sourceFrom())) throw new InvalidRequestException("El rango de origen es inválido.");
+        if (ChronoUnit.DAYS.between(req.sourceFrom(), req.sourceTo()) > 30) {
+            throw new InvalidRequestException("Se pueden copiar como máximo 31 días por vez.");
+        }
+        long offset = ChronoUnit.DAYS.between(req.sourceFrom(), req.targetFrom());
+        if (offset == 0) throw new InvalidRequestException("El destino debe ser distinto del origen.");
+
+        Schedule s = support.schedule(cu, scheduleId);
+        List<Shift> source = shifts.findLiveByCompanyAndDates(cu.companyId(), req.sourceFrom(), req.sourceTo());
+        CopyResult result = copyShifts(cu, s, source, d -> List.of(d.plusDays(offset)));
+        if (s.isPublished() && result.created() > 0) {
+            audit.record(cu.companyId(), cu.userId(), "SHIFTS_COPIED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
+                    Map.of("from", req.sourceFrom().toString(), "to", req.sourceTo().toString(),
+                            "target", req.targetFrom().toString(), "created", result.created()));
+        }
+        return result;
+    }
+
+    /**
+     * Duplica el mes anterior respetando el día de la semana: cada fecha toma los turnos de 4 semanas antes
+     * (o 5, si 4 semanas antes todavía cae en el mes nuevo).
+     */
+    @Transactional
+    public CopyResult copyPreviousMonth(CurrentUser cu, Schedule target, Schedule previous) {
+        YearMonth next = target.period();
+        List<Shift> source = shifts.findLiveBySchedule(previous.getId());
+        return copyShifts(cu, target, source, d -> {
+            List<LocalDate> out = new ArrayList<>(2);
+            if (YearMonth.from(d.plusDays(28)).equals(next)) out.add(d.plusDays(28));
+            if (YearMonth.from(d.plusDays(35)).equals(next) && YearMonth.from(d.plusDays(7)).equals(next)) out.add(d.plusDays(35));
+            return out;
+        });
+    }
+
+    private CopyResult copyShifts(CurrentUser cu, Schedule s, List<Shift> source,
+                                  Function<LocalDate, List<LocalDate>> targets) {
+        ZoneId zone = support.zone(cu.companyId());
+        int created = 0, skipped = 0;
+        List<String> reasons = new ArrayList<>();
+        Map<Long, Membership> affected = new LinkedHashMap<>();
+
+        for (Shift src : source) {
+            for (LocalDate date : targets.apply(src.getWorkDate())) {
+                if (!s.contains(date)) continue; // fuera del mes del calendario: no aplica
+                Membership m = src.getMembership();
+                String who = m.getUser().getFirstName() + " " + m.getUser().getLastName();
+                LocalTime st = src.isDayOff() ? null : src.getStartsAt().atZone(zone).toLocalTime();
+                LocalTime et = src.isDayOff() ? null : src.getEndsAt().atZone(zone).toLocalTime();
+                ShiftRequest req = new ShiftRequest(m.getId(), date,
+                        src.getShiftType() == null ? null : src.getShiftType().getId(), st, et, src.isDayOff(), src.getNotes());
+                try {
+                    if (!m.isActive()) throw new ConflictException("está dado de baja");
+                    Shift copy = new Shift(s, m, cu.userId());
+                    apply(cu, s, copy, req, zone);
+                    shifts.save(copy);
+                    created++;
+                    affected.put(m.getId(), m);
+                } catch (ConflictException | InvalidRequestException | NotFoundException e) {
+                    skipped++;
+                    if (reasons.size() < MAX_REASONS) reasons.add(who + " (" + date.format(DAY) + "): " + e.getMessage());
+                }
+            }
+        }
+        if (s.isPublished() && created > 0) {
+            notifyChange(cu, s, affected.values(), "Se agregaron turnos a tu horario",
+                    "Revisá el horario de " + SchedulingSupport.monthLabel(s.period()) + ".");
+        }
+        return new CopyResult(created, skipped, reasons);
+    }
+
+    // ------------------------------------------------------------------ reglas
+
+    /** Valida la solicitud contra las reglas de planificación y la aplica al turno. */
+    private void apply(CurrentUser cu, Schedule s, Shift shift, ShiftRequest req, ZoneId zone) {
+        LocalDate date = req.workDate();
+        if (!s.contains(date)) throw new InvalidRequestException("La fecha no pertenece al mes del calendario.");
+        Membership m = member(cu, req.membershipId());
+        if (!m.isActive() && !m.equals(shift.getMembership())) {
+            throw new ConflictException("El empleado está dado de baja.");
+        }
+        ShiftType type = req.shiftTypeId() == null ? null : shiftTypes.find(cu.companyId(), req.shiftTypeId());
+        if (type != null && !type.isActive() && !type.equals(shift.getShiftType())) {
+            throw new ConflictException("El tipo de turno \"" + type.getName() + "\" está desactivado.");
+        }
+        boolean dayOff = req.dayOff() || (type != null && type.isDayOff());
+        Long excludeId = shift.getId();
+        String who = m.getUser().getFirstName() + " " + m.getUser().getLastName();
+
+        Instant start = null, end = null;
+        if (!dayOff) {
+            LocalTime st = req.startTime() != null ? req.startTime() : type == null ? null : type.getDefaultStart();
+            LocalTime et = req.endTime() != null ? req.endTime() : type == null ? null : type.getDefaultEnd();
+            if (st == null || et == null) throw new InvalidRequestException("Indicá el horario de inicio y de fin.");
+            if (st.equals(et)) throw new InvalidRequestException("El inicio y el fin no pueden ser iguales.");
+            LocalDate endDate = et.isAfter(st) ? date : date.plusDays(1); // turno nocturno
+            start = ZonedDateTime.of(date, st, zone).toInstant();
+            end = ZonedDateTime.of(endDate, et, zone).toInstant();
+            if (shifts.overlaps(m.getId(), start, end, excludeId)) {
+                throw new ConflictException(who + " ya tiene un turno que se superpone con ese horario.");
+            }
+        }
+        List<Shift> sameDay = shifts.findOthersOnDate(m.getId(), date, excludeId);
+        if (dayOff && !sameDay.isEmpty()) {
+            throw new ConflictException(who + " ya tiene turnos asignados ese día.");
+        }
+        if (!dayOff && sameDay.stream().anyMatch(Shift::isDayOff)) {
+            throw new ConflictException(who + " tiene franco ese día.");
+        }
+        String notes = req.notes() == null || req.notes().isBlank() ? null : req.notes().trim();
+        shift.assign(m, type, date, start, end, dayOff, notes, cu.userId());
+    }
+
+    private Membership member(CurrentUser cu, Long membershipId) {
+        return memberships.findInCompany(membershipId, cu.companyId())
+                .orElseThrow(() -> new NotFoundException("Empleado no encontrado"));
+    }
+
+    private Shift live(Schedule s, Long shiftId) {
+        return shifts.findInSchedule(shiftId, s.getId())
+                .filter(x -> x.getStatus() != Shift.Status.CANCELLED)
+                .orElseThrow(() -> new NotFoundException("Turno no encontrado"));
+    }
+
+    /** Texto legible del turno para historial y notificaciones. */
+    static String describe(Shift s, ZoneId zone) {
+        var u = s.getMembership().getUser();
+        String who = u.getFirstName() + " " + u.getLastName();
+        String what = s.isDayOff() ? "Franco"
+                : s.getStartsAt().atZone(zone).toLocalTime() + "–" + s.getEndsAt().atZone(zone).toLocalTime()
+                  + (s.getShiftType() == null ? "" : " (" + s.getShiftType().getName() + ")");
+        return who + " · " + s.getWorkDate().format(DAY) + " · " + what + noteMarker(s);
+    }
+
+    private static String noteMarker(Shift s) {
+        return s.getNotes() == null ? "" : " · " + s.getNotes();
+    }
+
+    private void notifyChange(CurrentUser cu, Schedule s, Collection<Membership> members, String title, String body) {
+        List<Long> userIds = members.stream().filter(Membership::isActive)
+                .map(m -> m.getUser().getId()).filter(id -> !id.equals(cu.userId())).toList();
+        notifications.notify(cu.companyId(), userIds, NotificationType.SHIFT_CHANGED,
+                title + " (" + SchedulingSupport.monthLabel(s.period()) + ")", body, SchedulingSupport.AUDIT_ENTITY, s.getId());
+    }
+}

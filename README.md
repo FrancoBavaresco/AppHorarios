@@ -52,6 +52,30 @@ Variables de entorno del backend (con valores por defecto para desarrollo):
 
 Las invitaciones todavía no se envían por correo: el encargado copia el enlace y lo comparte. Vencen a los `INVITATION_TTL_DAYS` días (7 por defecto) y el token se guarda solo como hash SHA-256.
 
+## API (Fase 3 — calendarios)
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| GET | `/api/shift-types` | autenticado | Tipos de turno de la empresa |
+| POST / PUT | `/api/shift-types`, `/api/shift-types/{id}` | MANAGER | Alta / edición / desactivación (`active`) |
+| GET | `/api/schedules` | autenticado | Calendarios (los empleados solo ven los publicados) |
+| POST | `/api/schedules` | MANAGER | Crea un mes en borrador; `copyPreviousMonth` duplica el anterior por día de la semana |
+| GET | `/api/schedules/{id}` | autenticado | Turnos, empleados y tipos del mes |
+| POST / PUT / DELETE | `/api/schedules/{id}/shifts[/{shiftId}]` | MANAGER | Asignar, modificar y quitar turnos |
+| POST | `/api/schedules/{id}/copy` | MANAGER | Copia un rango de días (día o semana) a otra fecha |
+| POST | `/api/schedules/{id}/publish` | MANAGER | Publica una nueva versión y notifica al personal |
+| GET | `/api/schedules/{id}/issues` | MANAGER | Alertas de planificación |
+| GET | `/api/schedules/{id}/versions[/{n}]` | MANAGER | Versiones publicadas e instantánea de cada una |
+| GET | `/api/schedules/{id}/changes` | MANAGER | Historial: creación, publicaciones y cambios posteriores |
+| GET | `/api/notifications`, `/unread-count` | autenticado | Notificaciones del usuario |
+| POST | `/api/notifications/{id}/read`, `/read-all` | autenticado | Marcar como leídas |
+
+Reglas de planificación:
+- Horas en la zona horaria de la empresa; si la salida es anterior o igual a la entrada, el turno termina al día siguiente.
+- Se bloquean superposiciones, francos en días con turno (y al revés) y fechas fuera del mes.
+- Alertas (no bloquean): descanso menor a 12 h, más de 6 días seguidos, horas semanales por encima de las pactadas, días sin cobertura y empleados dados de baja con turnos.
+- En borrador los cambios son libres. Después de publicar, cada cambio queda auditado, el turno pasa a `MODIFIED` (o `CANCELLED` si se quita, sin borrado físico) y se notifica al empleado.
+
 ## Plan
 
-Ver SRS v1.0 — Fases 1 a 6. Fases 1 y 2 completas; siguiente: Fase 3 (calendarios).
+Ver SRS v1.0 — Fases 1 a 6. Fases 1, 2 y 3 completas; siguiente: Fase 4 (vistas del empleado e intercambios).

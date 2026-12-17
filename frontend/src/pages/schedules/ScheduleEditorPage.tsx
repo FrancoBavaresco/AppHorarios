@@ -1,0 +1,284 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import CopyDialog from '../../components/schedule/CopyDialog'
+import ScheduleGrid from '../../components/schedule/ScheduleGrid'
+import ShiftDialog from '../../components/schedule/ShiftDialog'
+import { Alert, Button, Card, Modal, Notice } from '../../components/ui'
+import { ApiError } from '../../services/api'
+import { schedulesApi } from '../../services/schedules'
+import type { AuditEntry, Issue, ScheduleDetail, Shift, ShiftInput, VersionSummary } from '../../types/schedule'
+import { addDays, daysOfMonth, mondayOf, monthLabel, shortDate } from '../../utils/dates'
+import { formatDateTime } from '../../utils/format'
+import { StatusPill } from './SchedulesPage'
+
+type Tab = 'issues' | 'changes' | 'versions'
+type Dialog =
+  | { kind: 'shift'; shift?: Shift; membershipId: number; workDate: string }
+  | { kind: 'copy' }
+  | { kind: 'publish' }
+  | { kind: 'version'; n: number }
+  | null
+
+const actionLabels: Record<string, string> = {
+  SCHEDULE_CREATED: 'Calendario creado',
+  SCHEDULE_PUBLISHED: 'Publicado',
+  SHIFT_CREATED: 'Turno agregado',
+  SHIFT_UPDATED: 'Turno modificado',
+  SHIFT_DELETED: 'Turno quitado',
+  SHIFTS_COPIED: 'Turnos copiados',
+}
+
+const severityStyle = { ERROR: 'border-red-200 bg-red-50 text-red-800', WARNING: 'border-amber-200 bg-amber-50 text-amber-900', INFO: 'border-slate-200 bg-slate-50 text-slate-600' }
+
+function describeChange(e: AuditEntry) {
+  if (!e.details) return null
+  try {
+    const d = JSON.parse(e.details) as Record<string, unknown>
+    if (d.before && d.after) return `${d.before} → ${d.after}`
+    if (d.after) return String(d.after)
+    if (d.before) return String(d.before)
+    if (d.version) return `Versión ${d.version} · ${d.shifts} turnos`
+    if (d.created) return `${d.created} turnos (${d.from} a ${d.to} → ${d.target})`
+    return null
+  } catch { return null }
+}
+
+export default function ScheduleEditorPage() {
+  const id = Number(useParams().id)
+  const [params] = useSearchParams()
+  const [data, setData] = useState<ScheduleDetail | null>(null)
+  const [issues, setIssues] = useState<Issue[]>([])
+  const [changes, setChanges] = useState<AuditEntry[]>([])
+  const [versions, setVersions] = useState<VersionSummary[]>([])
+  const [view, setView] = useState<'month' | 'week'>('month')
+  const [weekStart, setWeekStart] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('issues')
+  const [dialog, setDialog] = useState<Dialog>(null)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
+    params.get('copied') ? { ok: true, text: `Calendario creado con ${params.get('copied')} turnos copiados del mes anterior.` } : null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const reload = useCallback(async () => {
+    const [d, i, c, v] = await Promise.all([
+      schedulesApi.get(id), schedulesApi.issues(id), schedulesApi.changes(id), schedulesApi.versions(id),
+    ])
+    setData(d)
+    setIssues(i)
+    setChanges(c)
+    setVersions(v)
+  }, [id])
+
+  useEffect(() => {
+    reload().catch(() => setLoadError('Calendario no encontrado.'))
+  }, [reload])
+
+  const monthDays = useMemo(() => (data ? daysOfMonth(data.schedule.year, data.schedule.month) : []), [data])
+  const week = weekStart ?? (monthDays[0] ? mondayOf(monthDays[0]) : '')
+  const visibleDays = view === 'month' ? monthDays : Array.from({ length: 7 }, (_, i) => addDays(week, i))
+
+  if (loadError) return <Alert>{loadError}</Alert>
+  if (!data) return <p className="text-slate-500">Cargando…</p>
+
+  const { schedule } = data
+  const published = schedule.status === 'PUBLISHED'
+  const first = monthDays[0]
+  const last = monthDays[monthDays.length - 1]
+  const counts = { ERROR: 0, WARNING: 0, INFO: 0 }
+  issues.forEach((i) => counts[i.severity]++)
+
+  async function saveShift(input: ShiftInput, shift?: Shift) {
+    if (shift) await schedulesApi.updateShift(id, shift.id, input)
+    else await schedulesApi.createShift(id, input)
+    await reload()
+  }
+
+  return (
+    <div className="space-y-4">
+      <Link to="/schedules" className="text-sm text-indigo-600 hover:underline">← Horarios</Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold">{monthLabel(schedule.year, schedule.month)}</h1>
+        <StatusPill s={schedule} />
+        <span className="text-xs text-slate-500">Zona horaria: {data.timeZone}</span>
+      </div>
+
+      {message && <Notice ok={message.ok}>{message.text}</Notice>}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm" role="tablist" aria-label="Vista">
+          {(['month', 'week'] as const).map((v) => (
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
+                    className={`rounded-md px-3 py-1 ${view === v ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
+              {v === 'month' ? 'Mes' : 'Semana'}
+            </button>
+          ))}
+        </div>
+        {view === 'week' && (
+          <div className="flex items-center gap-1 text-sm">
+            <button className="rounded-md border border-slate-300 bg-white px-2 py-1 disabled:opacity-40" aria-label="Semana anterior"
+                    disabled={week <= first} onClick={() => setWeekStart(addDays(week, -7))}>‹</button>
+            <span className="px-1">{shortDate(week)} – {shortDate(addDays(week, 6))}</span>
+            <button className="rounded-md border border-slate-300 bg-white px-2 py-1 disabled:opacity-40" aria-label="Semana siguiente"
+                    disabled={addDays(week, 7) > last} onClick={() => setWeekStart(addDays(week, 7))}>›</button>
+          </div>
+        )}
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button onClick={() => setDialog({ kind: 'copy' })}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
+            Copiar día / semana
+          </button>
+          <Button onClick={() => setDialog({ kind: 'publish' })}>{published ? 'Publicar nueva versión' : 'Publicar'}</Button>
+        </div>
+      </div>
+
+      {data.employees.length === 0 ? (
+        <Card><p className="text-sm text-slate-500">No hay empleados activos. <Link to="/employees/new" className="text-indigo-600 hover:underline">Agregá uno</Link> para planificar.</p></Card>
+      ) : (
+        <ScheduleGrid days={visibleDays.filter((d) => d >= first && d <= last)} employees={data.employees}
+                      shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable
+                      onCellClick={(membershipId, workDate) => setDialog({ kind: 'shift', membershipId, workDate })}
+                      onShiftClick={(s) => setDialog({ kind: 'shift', shift: s, membershipId: s.membershipId, workDate: s.workDate })} />
+      )}
+
+      <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+        {data.shiftTypes.filter((t) => t.active).map((t) => (
+          <span key={t.id} className="flex items-center gap-1">
+            <span className="h-3 w-3 rounded" style={{ backgroundColor: t.color }} />{t.name}
+          </span>
+        ))}
+        <span>⁺ termina al día siguiente · <span className="inline-block h-2 w-2 rounded-full bg-amber-500" /> alerta</span>
+      </div>
+
+      <Card className="p-0">
+        <div className="flex border-b border-slate-200 text-sm" role="tablist">
+          {([
+            ['issues', `Alertas (${issues.length})`],
+            ['changes', `Historial (${changes.length})`],
+            ['versions', `Versiones (${versions.length})`],
+          ] as const).map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                    className={`px-4 py-3 font-medium ${tab === k ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-500'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="p-4">
+          {tab === 'issues' && (issues.length === 0 ? <p className="text-sm text-slate-500">Sin alertas de planificación.</p> : (
+            <>
+              <p className="mb-3 text-xs text-slate-500">{counts.ERROR} errores · {counts.WARNING} advertencias · {counts.INFO} avisos</p>
+              <ul className="space-y-2">
+                {issues.map((i, k) => (
+                  <li key={k} className={`rounded-lg border px-3 py-2 text-sm ${severityStyle[i.severity]}`}>{i.message}</li>
+                ))}
+              </ul>
+            </>
+          ))}
+          {tab === 'changes' && (changes.length === 0 ? <p className="text-sm text-slate-500">Sin movimientos.</p> : (
+            <>
+              {!published && <p className="mb-3 text-xs text-slate-500">Los cambios en borrador son libres; se registran a partir de la primera publicación.</p>}
+              <ol className="space-y-3 border-l border-slate-200 pl-4">
+                {changes.map((c, k) => (
+                  <li key={k} className="text-sm">
+                    <p><span className="font-medium">{actionLabels[c.action] ?? c.action}</span>
+                      {c.actorName && <span className="text-slate-500"> · por {c.actorName}</span>}</p>
+                    {describeChange(c) && <p className="text-slate-600">{describeChange(c)}</p>}
+                    <p className="text-xs text-slate-400">{formatDateTime(c.at)}</p>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ))}
+          {tab === 'versions' && (versions.length === 0 ? <p className="text-sm text-slate-500">Todavía no se publicó.</p> : (
+            <ul className="divide-y divide-slate-100 text-sm">
+              {versions.map((v) => (
+                <li key={v.versionNumber} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div>
+                    <p className="font-medium">Versión {v.versionNumber}{v.changeSummary && <span className="font-normal text-slate-600"> — {v.changeSummary}</span>}</p>
+                    <p className="text-xs text-slate-500">{formatDateTime(v.publishedAt)}{v.publishedBy && ` · ${v.publishedBy}`}</p>
+                  </div>
+                  <button className="text-sm font-medium text-indigo-600 hover:underline" onClick={() => setDialog({ kind: 'version', n: v.versionNumber })}>Ver</button>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </div>
+      </Card>
+
+      {dialog?.kind === 'shift' && (
+        <ShiftDialog employees={data.employees} shiftTypes={data.shiftTypes} shift={dialog.shift} published={published}
+                     initial={{ membershipId: dialog.membershipId, workDate: dialog.workDate }}
+                     onSave={(input) => saveShift(input, dialog.shift)}
+                     onDelete={dialog.shift ? async () => { await schedulesApi.deleteShift(id, dialog.shift!.id); await reload() } : undefined}
+                     onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'copy' && (
+        <CopyDialog defaultDate={view === 'week' ? week : first}
+                    onCopy={async (a, b, c) => { const r = await schedulesApi.copy(id, a, b, c); await reload(); return r }}
+                    onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'publish' && (
+        <PublishDialog published={published} errors={counts.ERROR} warnings={counts.WARNING}
+                       onPublish={async (summary) => {
+                         const v = await schedulesApi.publish(id, summary)
+                         await reload()
+                         setMessage({ ok: true, text: `Versión ${v.versionNumber} publicada. Se notificó al personal.` })
+                       }}
+                       onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'version' && <VersionDialog scheduleId={id} n={dialog.n} data={data} onClose={() => setDialog(null)} />}
+    </div>
+  )
+}
+
+function PublishDialog({ published, errors, warnings, onPublish, onClose }: {
+  published: boolean; errors: number; warnings: number; onPublish: (summary: string) => Promise<void>; onClose: () => void
+}) {
+  const [summary, setSummary] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function go() {
+    setBusy(true)
+    try {
+      await onPublish(summary)
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={published ? 'Publicar nueva versión' : 'Publicar calendario'} onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        {error && <Alert>{error}</Alert>}
+        <p>Todo el personal podrá ver el calendario y recibirá una notificación. Se guarda una copia de esta versión en el historial.</p>
+        {(errors > 0 || warnings > 0) && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">Hay {errors} errores y {warnings} advertencias de planificación. Podés publicar igual.</p>
+        )}
+        <div className="space-y-1">
+          <label htmlFor="summary" className="block font-medium text-slate-700">Nota para el personal (opcional)</label>
+          <textarea id="summary" rows={2} maxLength={500} value={summary} onChange={(e) => setSummary(e.target.value)}
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2" />
+        </div>
+        <Button onClick={go} disabled={busy}>{busy ? 'Publicando…' : 'Publicar'}</Button>
+      </div>
+    </Modal>
+  )
+}
+
+function VersionDialog({ scheduleId, n, data, onClose }: { scheduleId: number; n: number; data: ScheduleDetail; onClose: () => void }) {
+  const [shifts, setShifts] = useState<Shift[] | null>(null)
+  useEffect(() => {
+    schedulesApi.version(scheduleId, n).then((v) => setShifts(v.shifts)).catch(() => setShifts([]))
+  }, [scheduleId, n])
+  const days = daysOfMonth(data.schedule.year, data.schedule.month)
+  const members = new Set(shifts?.map((s) => s.membershipId))
+  return (
+    <Modal title={`Versión ${n}`} onClose={onClose} wide>
+      {!shifts ? <p className="text-slate-500">Cargando…</p> : (
+        <ScheduleGrid days={days} shifts={shifts} shiftTypes={data.shiftTypes} issues={[]} editable={false}
+                      employees={data.employees.filter((e) => members.has(e.membershipId))} />
+      )}
+    </Modal>
+  )
+}

@@ -1,3 +1,4 @@
+import type React from 'react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
 export function Field({ label, error, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
@@ -33,4 +34,45 @@ export function Alert({ children }: { children: ReactNode }) {
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-xl border border-slate-200 bg-white p-6 shadow-sm ${className}`}>{children}</div>
+}
+
+/** Diálogo modal accesible (cierra con Escape o clic fuera). */
+export function Modal({ title, onClose, children, wide = false }: {
+  title: string; onClose: () => void; children: ReactNode; wide?: boolean
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4"
+         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
+         onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+      <div role="dialog" aria-modal="true" aria-label={title}
+           className={`max-h-[92svh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-md px-2 text-xl leading-none text-slate-400 hover:text-slate-700">×</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function SelectField({ label, error, children, ...props }:
+  React.SelectHTMLAttributes<HTMLSelectElement> & { label: string; error?: string }) {
+  const id = props.id ?? props.name
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-sm font-medium text-slate-700">{label}</label>
+      <select id={id} {...props}
+              className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100">
+        {children}
+      </select>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
+  )
+}
+
+export function Notice({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return ok
+    ? <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{children}</div>
+    : <Alert>{children}</Alert>
 }

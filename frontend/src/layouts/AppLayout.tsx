@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import NotificationBell from '../components/NotificationBell'
 import { useAuth } from '../hooks/useAuth'
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
@@ -27,10 +28,12 @@ export default function AppLayout() {
           )}
           <nav className="flex gap-1">
             <NavLink to="/" end className={linkCls}>Inicio</NavLink>
+            {me.role === 'MANAGER' && <NavLink to="/schedules" className={linkCls}>Horarios</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/employees" className={linkCls}>Empleados</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/settings" className={linkCls}>Empresa</NavLink>}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
+            <NotificationBell />
             <span className="hidden text-slate-600 sm:inline">{me.firstName} {me.lastName}</span>
             <button onClick={logout} className="text-slate-500 hover:text-slate-900">Salir</button>
           </div>

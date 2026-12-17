@@ -1,0 +1,105 @@
+package com.shiftmanager.scheduling;
+
+import com.shiftmanager.audit.AuditService.AuditEntry;
+import com.shiftmanager.common.security.CurrentUserProvider;
+import com.shiftmanager.scheduling.SchedulingDtos.*;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * Calendarios mensuales y sus turnos. Consulta: cualquier miembro (los empleados solo ven calendarios publicados).
+ * Planificación, publicación e historial: solo encargados.
+ */
+@RestController
+@RequestMapping("/api/schedules")
+public class ScheduleController {
+    private final ScheduleService schedules;
+    private final ShiftService shifts;
+    private final ScheduleIssuesService issues;
+    private final CurrentUserProvider currentUser;
+
+    public ScheduleController(ScheduleService schedules, ShiftService shifts, ScheduleIssuesService issues,
+                              CurrentUserProvider currentUser) {
+        this.schedules = schedules;
+        this.shifts = shifts;
+        this.issues = issues;
+        this.currentUser = currentUser;
+    }
+
+    @GetMapping
+    public List<ScheduleSummary> list() {
+        return schedules.list(currentUser.get());
+    }
+
+    @GetMapping("/{id}")
+    public ScheduleDetail detail(@PathVariable Long id) {
+        return schedules.detail(currentUser.get(), id);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('MANAGER')")
+    public CreateScheduleResponse create(@Valid @RequestBody CreateScheduleRequest req) {
+        return schedules.create(currentUser.get(), req);
+    }
+
+    @PostMapping("/{id}/shifts")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('MANAGER')")
+    public ShiftResponse createShift(@PathVariable Long id, @Valid @RequestBody ShiftRequest req) {
+        return shifts.create(currentUser.get(), id, req);
+    }
+
+    @PutMapping("/{id}/shifts/{shiftId}")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ShiftResponse updateShift(@PathVariable Long id, @PathVariable Long shiftId, @Valid @RequestBody ShiftRequest req) {
+        return shifts.update(currentUser.get(), id, shiftId, req);
+    }
+
+    @DeleteMapping("/{id}/shifts/{shiftId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('MANAGER')")
+    public void deleteShift(@PathVariable Long id, @PathVariable Long shiftId) {
+        shifts.delete(currentUser.get(), id, shiftId);
+    }
+
+    @PostMapping("/{id}/copy")
+    @PreAuthorize("hasRole('MANAGER')")
+    public CopyResult copy(@PathVariable Long id, @Valid @RequestBody CopyRequest req) {
+        return shifts.copy(currentUser.get(), id, req);
+    }
+
+    @PostMapping("/{id}/publish")
+    @PreAuthorize("hasRole('MANAGER')")
+    public VersionSummary publish(@PathVariable Long id, @Valid @RequestBody(required = false) PublishRequest req) {
+        return schedules.publish(currentUser.get(), id, req);
+    }
+
+    @GetMapping("/{id}/issues")
+    @PreAuthorize("hasRole('MANAGER')")
+    public List<Issue> issues(@PathVariable Long id) {
+        return issues.issues(currentUser.get(), id);
+    }
+
+    @GetMapping("/{id}/versions")
+    @PreAuthorize("hasRole('MANAGER')")
+    public List<VersionSummary> versions(@PathVariable Long id) {
+        return schedules.versions(currentUser.get(), id);
+    }
+
+    @GetMapping("/{id}/versions/{number}")
+    @PreAuthorize("hasRole('MANAGER')")
+    public VersionDetail version(@PathVariable Long id, @PathVariable int number) {
+        return schedules.version(currentUser.get(), id, number);
+    }
+
+    @GetMapping("/{id}/changes")
+    @PreAuthorize("hasRole('MANAGER')")
+    public List<AuditEntry> changes(@PathVariable Long id) {
+        return schedules.changes(currentUser.get(), id);
+    }
+}

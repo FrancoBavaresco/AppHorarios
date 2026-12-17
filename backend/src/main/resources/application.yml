@@ -9,10 +9,12 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate.jdbc.time_zone: UTC
   flyway:
     enabled: true
+  jackson:
+    deserialization:
+      # Un booleano omitido en el JSON vale false (Jackson 3 lo rechaza por defecto)
+      fail-on-null-for-primitives: false
 
 app:
   jwt:
