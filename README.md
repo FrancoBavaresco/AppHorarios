@@ -142,7 +142,7 @@ Reglas:
 
 ## Despliegue
 
-Producción en un VPS con Docker Compose (Caddy con HTTPS automático, backend, PostgreSQL y copias de seguridad): ver [deploy/README.md](deploy/README.md) (instalación gratuita en Oracle Cloud + DuckDNS: [deploy/ORACLE-CLOUD.md](deploy/ORACLE-CLOUD.md)).
+Producción en un VPS con Docker Compose (Caddy con HTTPS automático, backend, PostgreSQL y copias de seguridad): ver [deploy/README.md](deploy/README.md) (MVP gratis en tu PC con Tailscale Funnel: [deploy/PC-LOCAL.md](deploy/PC-LOCAL.md); Oracle Cloud + DuckDNS: [deploy/ORACLE-CLOUD.md](deploy/ORACLE-CLOUD.md)).
 CI en GitHub Actions: tests del backend y build del frontend en cada push; en `main` publica las imágenes en `ghcr.io`.
 
 ## Plan

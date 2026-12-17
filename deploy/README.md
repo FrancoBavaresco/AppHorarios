@@ -11,6 +11,8 @@ Un solo servidor corre todo con Docker Compose:
 
 Actuator (`/actuator/health`) y Swagger quedan internos: Caddy solo publica `/api/*`.
 
+**MVP gratis sin tarjeta, en tu PC:** Docker + Tailscale Funnel (dirección fija `.ts.net` con HTTPS) → [PC-LOCAL.md](PC-LOCAL.md).
+
 **Opción gratuita paso a paso:** Oracle Cloud Always Free + subdominio de DuckDNS, con un script que prepara el servidor → [ORACLE-CLOUD.md](ORACLE-CLOUD.md).
 
 ## Requisitos
