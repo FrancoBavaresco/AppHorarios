@@ -29,6 +29,8 @@ export interface Employee extends WorkData {
 
 export interface InvitationLink {
   inviteUrl: string
+  /** Además se envió por correo (el servidor tiene el correo configurado). */
+  emailed: boolean
   expiresAt: string
 }
 

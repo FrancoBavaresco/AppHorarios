@@ -1,7 +1,10 @@
 package com.shiftmanager.notification;
 
+import com.shiftmanager.auth.User;
+import com.shiftmanager.auth.UserRepository;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.CurrentUser;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -12,14 +15,23 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-/** Notificaciones dentro de la aplicación (RF-09, primera versión). */
+/** Notificaciones (RF-09): se guardan en la app y {@link EmailNotifier} las copia por correo a quien lo eligió. */
 @Service
 public class NotificationService {
     private final NotificationRepository repo;
+    private final ApplicationEventPublisher events;
+    private final UserRepository users;
+    private final Mailer mailer;
 
-    public NotificationService(NotificationRepository repo) {
+    public NotificationService(NotificationRepository repo, ApplicationEventPublisher events, UserRepository users, Mailer mailer) {
         this.repo = repo;
+        this.events = events;
+        this.users = users;
+        this.mailer = mailer;
     }
+
+    /** mailEnabled: si el servidor tiene el correo configurado (si no, la preferencia no tiene efecto). */
+    public record Preferences(boolean emailNotifications, boolean mailEnabled) {}
 
     public record NotificationResponse(Long id, String type, String title, String body, String entityType,
                                        Long entityId, Instant createdAt, boolean read) {
@@ -33,8 +45,24 @@ public class NotificationService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void notify(Long companyId, Collection<Long> userIds, NotificationType type, String title, String body,
                        String entityType, Long entityId) {
-        userIds.stream().filter(Objects::nonNull).distinct()
-                .forEach(uid -> repo.save(new Notification(companyId, uid, type, title, body, entityType, entityId)));
+        List<Long> ids = userIds.stream().filter(Objects::nonNull).distinct().toList();
+        ids.forEach(uid -> repo.save(new Notification(companyId, uid, type, title, body, entityType, entityId)));
+        if (!ids.isEmpty()) events.publishEvent(new EmailNotifier.NotificationsCreated(companyId, ids, type, title, body, entityType, entityId));
+    }
+
+    @Transactional(readOnly = true)
+    public Preferences preferences(CurrentUser cu) {
+        return new Preferences(user(cu).isEmailNotifications(), mailer.enabled());
+    }
+
+    @Transactional
+    public Preferences updatePreferences(CurrentUser cu, boolean emailNotifications) {
+        user(cu).setEmailNotifications(emailNotifications);
+        return new Preferences(emailNotifications, mailer.enabled());
+    }
+
+    private User user(CurrentUser cu) {
+        return users.findById(cu.userId()).orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
     }
 
     @Transactional(readOnly = true)

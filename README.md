@@ -166,6 +166,17 @@ Reglas:
 
 Sin `format` (o `format=xlsx`) las exportaciones siguen devolviendo Excel. Los PDF se arman con OpenPDF sobre los mismos datos que la pantalla (`ScheduleService.detail`, `StatisticsService`, planilla de `WorkRecordService`).
 
+## API (Fase 6 — notificaciones por correo)
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| GET / PUT | `/api/notifications/preferences` | autenticado | `emailNotifications` (preferencia propia) y `mailEnabled` (si el servidor tiene SMTP) |
+
+- Toda notificación de la app (`NotificationService.notify`) se copia por correo, al confirmarse la transacción, a quien tiene la preferencia activa, cuenta creada y membresía activa. Envío en segundo plano; un fallo de SMTP solo queda en el log.
+- Invitaciones: además del enlace, se envían por correo (`invitation.emailed`).
+- Recordatorio de turno (`SHIFT_REMINDER`): una vez por turno publicado, `REMINDER_LEAD_HOURS` (12) antes; si el turno cambia o se intercambia, se vuelve a avisar.
+- Configuración por variables `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`: ver [deploy/CORREO.md](deploy/CORREO.md).
+
 ## Despliegue
 
 Producción en un VPS con Docker Compose (Caddy con HTTPS automático, backend, PostgreSQL y copias de seguridad): ver [deploy/README.md](deploy/README.md) (MVP gratis en tu PC con Tailscale Funnel: [deploy/PC-LOCAL.md](deploy/PC-LOCAL.md); Oracle Cloud + DuckDNS: [deploy/ORACLE-CLOUD.md](deploy/ORACLE-CLOUD.md)).
@@ -173,4 +184,4 @@ CI en GitHub Actions: tests del backend y build del frontend en cada push; en `m
 
 ## Plan
 
-Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 5 completas (más sucursales); de la Fase 6, despliegue, fichajes y reportes PDF. Pendiente de la Fase 6: notificaciones avanzadas (correo).
+Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 5 completas (más sucursales); Fase 6 completa: despliegue, fichajes, reportes PDF y notificaciones por correo.

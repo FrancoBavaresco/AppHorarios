@@ -25,6 +25,19 @@ public class NotificationController {
         return service.latest(currentUser.get());
     }
 
+    /** Preferencia de avisos por correo del usuario (vale para todas sus empresas). */
+    @GetMapping("/preferences")
+    public NotificationService.Preferences preferences() {
+        return service.preferences(currentUser.get());
+    }
+
+    public record PreferencesRequest(boolean emailNotifications) {}
+
+    @PutMapping("/preferences")
+    public NotificationService.Preferences updatePreferences(@RequestBody PreferencesRequest req) {
+        return service.updatePreferences(currentUser.get(), req.emailNotifications());
+    }
+
     @GetMapping("/unread-count")
     public Map<String, Long> unreadCount() {
         return Map.of("count", service.unreadCount(currentUser.get()));

@@ -58,6 +58,17 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             """)
     List<Shift> findForCalendar(Long companyId, LocalDate from, LocalDate to, boolean publishedOnly, Long branchId);
 
+    /** Turnos publicados de personas activas que empiezan en (from, to] y todavía no se recordaron. */
+    @Query("""
+            select s from Shift s join fetch s.membership m join fetch m.user u
+            where s.dayOff = false and s.reminderSentAt is null
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+              and s.startsAt > :from and s.startsAt <= :to and m.active = true and u.active = true
+              and s.scheduleId in (select sc.id from Schedule sc where sc.status = com.shiftmanager.scheduling.Schedule.Status.PUBLISHED)
+            order by s.startsAt
+            """)
+    List<Shift> findDueForReminder(java.time.Instant from, java.time.Instant to);
+
     @Query("""
             select s from Shift s left join fetch s.membership m left join fetch m.user left join fetch s.shiftType
             where s.id = :id and s.companyId = :companyId
