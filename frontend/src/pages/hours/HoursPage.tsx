@@ -39,7 +39,7 @@ export default function HoursPage() {
   useEffect(() => { refreshCount() }, [refreshCount])
 
   const tabs: [Tab, string][] = isManager
-    ? [['approve', `Para aprobar (${pendingCount})`], ['overtime', 'Horas extras'], ['worked', 'Horas trabajadas'], ['mine', 'Mis horas']]
+    ? [['approve', `Para aprobar (${pendingCount})`], ['overtime', 'Horas extras'], ['worked', 'Horas trabajadas']]
     : [['mine', 'Horas extras'], ['worked', 'Horas registradas']]
 
   return (
