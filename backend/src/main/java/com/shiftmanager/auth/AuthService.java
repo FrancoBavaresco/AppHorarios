@@ -13,6 +13,7 @@ import com.shiftmanager.employee.EmployeeProfileRepository;
 import com.shiftmanager.employee.Membership;
 import com.shiftmanager.employee.MembershipRepository;
 import com.shiftmanager.employee.Role;
+import com.shiftmanager.scheduling.ShiftTypeService;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class AuthService {
     private final CompanyRepository companies;
     private final MembershipRepository memberships;
     private final EmployeeProfileRepository profiles;
+    private final ShiftTypeService shiftTypes;
     private final PasswordEncoder encoder;
     private final JwtService jwt;
     private final AuditService audit;
@@ -36,11 +38,13 @@ public class AuthService {
     private final String dummyHash;
 
     public AuthService(UserRepository users, CompanyRepository companies, MembershipRepository memberships,
-                       EmployeeProfileRepository profiles, PasswordEncoder encoder, JwtService jwt, AuditService audit) {
+                       EmployeeProfileRepository profiles, PasswordEncoder encoder, JwtService jwt, AuditService audit,
+                       ShiftTypeService shiftTypes) {
         this.users = users;
         this.companies = companies;
         this.memberships = memberships;
         this.profiles = profiles;
+        this.shiftTypes = shiftTypes;
         this.encoder = encoder;
         this.jwt = jwt;
         this.audit = audit;
@@ -57,6 +61,7 @@ public class AuthService {
         Company company = companies.save(new Company(req.companyName(), req.timeZone()));
         Membership m = memberships.save(new Membership(company, user, Role.MANAGER));
         profiles.save(new EmployeeProfile(m));
+        shiftTypes.createDefaults(company.getId());
 
         audit.record(company.getId(), user.getId(), "COMPANY_REGISTERED", "Company", company.getId(),
                 Map.of("name", company.getName(), "manager", user.getEmail()));

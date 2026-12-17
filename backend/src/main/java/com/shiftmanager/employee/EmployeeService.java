@@ -1,7 +1,5 @@
 package com.shiftmanager.employee;
 
-import com.shiftmanager.audit.AuditLog;
-import com.shiftmanager.audit.AuditLogRepository;
 import com.shiftmanager.audit.AuditService;
 import com.shiftmanager.auth.User;
 import com.shiftmanager.auth.UserRepository;
@@ -35,19 +33,17 @@ public class EmployeeService {
     private final UserRepository users;
     private final CompanyRepository companies;
     private final AuditService audit;
-    private final AuditLogRepository auditLogs;
     private final AppProperties props;
 
     public EmployeeService(MembershipRepository memberships, EmployeeProfileRepository profiles,
                            InvitationRepository invitations, UserRepository users, CompanyRepository companies,
-                           AuditService audit, AuditLogRepository auditLogs, AppProperties props) {
+                           AuditService audit, AppProperties props) {
         this.memberships = memberships;
         this.profiles = profiles;
         this.invitations = invitations;
         this.users = users;
         this.companies = companies;
         this.audit = audit;
-        this.auditLogs = auditLogs;
         this.props = props;
     }
 
@@ -72,12 +68,8 @@ public class EmployeeService {
     @Transactional(readOnly = true)
     public List<HistoryEntry> history(CurrentUser cu, Long id) {
         find(cu, id);
-        List<AuditLog> logs = auditLogs.findByCompanyIdAndEntityTypeAndEntityIdOrderByCreatedAtDesc(cu.companyId(), ENTITY, id);
-        Set<Long> actorIds = logs.stream().map(AuditLog::getActorUserId).filter(Objects::nonNull).collect(Collectors.toSet());
-        Map<Long, String> names = users.findAllById(actorIds).stream()
-                .collect(Collectors.toMap(User::getId, u -> u.getFirstName() + " " + u.getLastName()));
-        return logs.stream()
-                .map(l -> new HistoryEntry(l.getCreatedAt(), l.getAction(), names.get(l.getActorUserId()), l.getDetails()))
+        return audit.history(cu.companyId(), ENTITY, id).stream()
+                .map(e -> new HistoryEntry(e.at(), e.action(), e.actorName(), e.details()))
                 .toList();
     }
 

@@ -1,0 +1,52 @@
+package com.shiftmanager.scheduling;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+public interface ShiftRepository extends JpaRepository<Shift, Long> {
+
+    @Query("""
+            select s from Shift s join fetch s.membership m join fetch m.user left join fetch s.shiftType
+            where s.scheduleId = :scheduleId and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+            order by s.workDate, s.startsAt
+            """)
+    List<Shift> findLiveBySchedule(Long scheduleId);
+
+    @Query("""
+            select s from Shift s join fetch s.membership m join fetch m.user left join fetch s.shiftType
+            where s.companyId = :companyId and s.workDate between :from and :to
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+            order by s.workDate, s.startsAt
+            """)
+    List<Shift> findLiveByCompanyAndDates(Long companyId, LocalDate from, LocalDate to);
+
+    @Query("""
+            select s from Shift s join fetch s.membership left join fetch s.shiftType
+            where s.id = :id and s.scheduleId = :scheduleId
+            """)
+    Optional<Shift> findInSchedule(Long id, Long scheduleId);
+
+    /** Turnos de trabajo del empleado que se superponen con [start, end). */
+    @Query("""
+            select count(s) > 0 from Shift s
+            where s.membership.id = :membershipId and s.dayOff = false
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+              and s.startsAt < :end and s.endsAt > :start
+              and (:excludeId is null or s.id <> :excludeId)
+            """)
+    boolean overlaps(Long membershipId, Instant start, Instant end, Long excludeId);
+
+    /** Algún turno (trabajo o franco) del empleado en ese día. */
+    @Query("""
+            select s from Shift s
+            where s.membership.id = :membershipId and s.workDate = :date
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+              and (:excludeId is null or s.id <> :excludeId)
+            """)
+    List<Shift> findOthersOnDate(Long membershipId, LocalDate date, Long excludeId);
+}
