@@ -1,0 +1,39 @@
+# CLAUDE.md — Shift Manager
+
+SaaS multiempresa de gestión de horarios laborales. Fuente de verdad funcional: SRS v1.0 (ver README).
+
+## Stack
+- `backend/`: Java 21, Spring Boot 4, Spring Security (JWT HS256 vía oauth2-resource-server), Spring Data JPA, PostgreSQL, Flyway, springdoc (Swagger en `/swagger-ui.html`).
+- `frontend/`: React + TypeScript + Vite + Tailwind. (shadcn/ui, FullCalendar y Recharts se incorporan en las fases que los necesitan.)
+- `docker-compose.yml`: PostgreSQL local.
+
+## Comandos
+- DB: `docker compose up -d db`
+- Backend: `cd backend && ./mvnw spring-boot:run` (puerto 8080)
+- Tests backend: `cd backend && ./mvnw test` (usa Testcontainers: requiere Docker)
+- Frontend: `cd frontend && npm install && npm run dev` (puerto 5173, proxy `/api` → 8080)
+
+## Flujo de Git (repo: github.com/FrancoBavaresco/AppHorarios)
+- `main` = producción. Solo recibe merges desde `dev` cuando el usuario lo aprueba.
+- `dev` = integración. Toda rama de trabajo sale de `dev` y vuelve a `dev` con `git merge --no-ff`.
+- Una rama por requisito: `feature/RF-XX-descripcion` (p. ej. `feature/RF-03-gestion-horarios`); correcciones en `fix/descripcion`.
+- Toda modificación se commitea y se pushea (`git push -u origin <rama>`), luego se integra en `dev` y se pushea `dev`.
+- Antes de integrar: `./mvnw test` en backend y `npm run build` en frontend deben pasar.
+- Modificar lo existente antes que crear desde cero: reutilizar entidades, servicios, componentes (`components/ui.tsx`, `EmployeeForm`, etc.) y extender migraciones con una `V{n}` nueva.
+
+## Reglas de arquitectura (no negociables)
+- Monolito modular: un paquete por módulo (`auth`, `company`, `employee`, `scheduling`, `shiftswap`, `overtime`, `statistics`, `notification`, `audit`, `common`). Sin microservicios.
+- **Multiempresa:** la empresa activa sale SIEMPRE de la identidad autenticada (`CurrentUser` vía `CurrentUserProvider`), nunca de un `company_id` enviado por el cliente. Toda consulta de datos de empresa filtra por `companyId`.
+- La membresía se revalida en cada request (cuenta o membresía desactivada ⇒ 401/403 aunque el JWT siga vigente).
+- Roles: `MANAGER` (encargado) y `EMPLOYEE`. Proteger endpoints de encargado con `@PreAuthorize("hasRole('MANAGER')")`.
+- Cambios de esquema solo con migraciones Flyway nuevas (`V{n}__desc.sql`); nunca editar una migración ya aplicada.
+- No borrar físicamente datos con historial (empleados, turnos publicados): desactivar / versionar.
+- Operaciones importantes ⇒ `AuditService.record(...)`.
+- Horarios: `timestamptz` para inicio/fin de turno (admite turnos nocturnos); `date` para el día de planificación; zona horaria por empresa.
+- Validar en backend (Bean Validation) además del frontend. Errores como `ProblemDetail` (RFC 9457).
+
+## Estado
+- Fase 1 (fundamentos) implementada: registro de empresa + encargado, login, cambio de empresa, `/api/me`, datos de empresa, listado de membresías, auditoría.
+- Fase 2 (administración) implementada: alta por invitación (enlace con token de un solo uso, guardado como SHA-256), edición de datos laborales y rol, baja/reactivación sin borrado físico, historial por empleado desde `audit_logs`, panel del encargado.
+- Reglas de empleados: siempre queda al menos un encargado activo; nadie se da de baja ni cambia su propio rol; el nombre de un usuario que pertenece a varias empresas no lo edita un encargado.
+- El esquema V1 ya incluye las tablas de fases siguientes (turnos, intercambios, horas extras, notificaciones).
