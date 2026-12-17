@@ -11,6 +11,8 @@ Un solo servidor corre todo con Docker Compose:
 
 Actuator (`/actuator/health`) y Swagger quedan internos: Caddy solo publica `/api/*`.
 
+**Opción gratuita paso a paso:** Oracle Cloud Always Free + subdominio de DuckDNS, con un script que prepara el servidor → [ORACLE-CLOUD.md](ORACLE-CLOUD.md).
+
 ## Requisitos
 
 - VPS Linux con Docker Engine y el plugin Compose (2 GB de RAM alcanzan para empezar).
