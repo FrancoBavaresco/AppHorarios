@@ -140,6 +140,11 @@ Reglas:
 - Un registro por turno; solo turnos de trabajo publicados, asignados y ya ocurridos. Las correcciones y bajas quedan en la auditoría (`WorkRecord`).
 - Las horas extras y los registros guardan la sucursal (la del turno o la base de ese día) para filtrar por sucursal.
 
+## Despliegue
+
+Producción en un VPS con Docker Compose (Caddy con HTTPS automático, backend, PostgreSQL y copias de seguridad): ver [deploy/README.md](deploy/README.md).
+CI en GitHub Actions: tests del backend y build del frontend en cada push; en `main` publica las imágenes en `ghcr.io`.
+
 ## Plan
 
-Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 5 completas (más sucursales); siguiente: Fase 6 (mejoras: notificaciones avanzadas, reportes, fichajes, despliegue).
+Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 5 completas (más sucursales) y despliegue de la Fase 6. Pendiente de la Fase 6: notificaciones avanzadas, reportes PDF e integración de fichajes.

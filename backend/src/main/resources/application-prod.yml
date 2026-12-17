@@ -1,0 +1,33 @@
+# Perfil de producción (SPRING_PROFILES_ACTIVE=prod). Los secretos no tienen valor por defecto:
+# si falta alguno, la aplicación no arranca.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+  # Detrás de Caddy: respeta X-Forwarded-Proto/Host para armar URLs con https
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+  error:
+    include-stacktrace: never
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+  cors:
+    allowed-origins: ${CORS_ORIGINS}
+  frontend-url: ${FRONTEND_URL}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
