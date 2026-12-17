@@ -48,7 +48,7 @@ export default function App() {
           <Route path="/join/:code" element={<JoinPage />} />
           <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
             <Route index element={<DashboardPage />} />
-            <Route path="my-schedule" element={<MySchedulePage />} />
+            <Route path="my-schedule" element={<RequireAuth role="EMPLOYEE"><MySchedulePage /></RequireAuth>} />
             <Route path="team" element={<TeamPage />} />
             <Route path="swaps" element={<SwapsPage />} />
             <Route path="hours" element={<HoursPage />} />
