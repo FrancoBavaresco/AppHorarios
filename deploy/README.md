@@ -15,6 +15,8 @@ Actuator (`/actuator/health`) y Swagger quedan internos: Caddy solo publica `/ap
 
 **Opción gratuita paso a paso:** Oracle Cloud Always Free + subdominio de DuckDNS, con un script que prepara el servidor → [ORACLE-CLOUD.md](ORACLE-CLOUD.md).
 
+> Correo (invitaciones, avisos y recordatorios de turno): ver [CORREO.md](CORREO.md).
+
 ## Requisitos
 
 - VPS Linux con Docker Engine y el plugin Compose (2 GB de RAM alcanzan para empezar).

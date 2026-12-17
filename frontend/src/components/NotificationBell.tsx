@@ -7,13 +7,14 @@ import { formatDateTime } from '../utils/format'
 
 const POLL_MS = 60_000
 
-/** Notificaciones dentro de la app (RF-09). Consulta el contador cada minuto. */
+/** Notificaciones (RF-09): lista, contador (cada minuto) y preferencia de recibirlas también por correo. */
 export default function NotificationBell() {
   const { me } = useAuth()
   const navigate = useNavigate()
   const [count, setCount] = useState(0)
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<AppNotification[] | null>(null)
+  const [prefs, setPrefs] = useState<{ emailNotifications: boolean; mailEnabled: boolean } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
 
   const refresh = useCallback(() => {
@@ -29,6 +30,7 @@ export default function NotificationBell() {
   useEffect(() => {
     if (!open) return
     notificationsApi.list().then(setItems).catch(() => setItems([]))
+    notificationsApi.preferences().then(setPrefs).catch(() => {})
     const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
@@ -41,6 +43,7 @@ export default function NotificationBell() {
     if (n.entityType === 'ShiftSwap') navigate('/swaps')
     else if (n.entityType === 'Overtime') navigate('/hours')
     else if (n.entityType === 'Schedule' && n.entityId) navigate(me?.role === 'MANAGER' ? `/schedules/${n.entityId}` : '/my-schedule')
+    else if (n.entityType === 'Shift') navigate('/my-schedule')
   }
 
   async function readAll() {
@@ -86,6 +89,16 @@ export default function NotificationBell() {
               </li>
             ))}
           </ul>
+          {prefs && (
+            <label className="flex items-start gap-2 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-600">
+              <input type="checkbox" className="mt-0.5" checked={prefs.emailNotifications} disabled={!prefs.mailEnabled}
+                     onChange={(e) => notificationsApi.setEmail(e.target.checked).then(setPrefs).catch(() => {})} />
+              <span>
+                Recibir estos avisos también por correo ({me?.email})
+                {!prefs.mailEnabled && <span className="block text-slate-400">El envío de correos todavía no está configurado en el servidor.</span>}
+              </span>
+            </label>
+          )}
         </div>
       )}
     </div>

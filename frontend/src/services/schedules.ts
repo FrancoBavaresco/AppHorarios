@@ -47,6 +47,10 @@ export const shiftTypesApi = {
 }
 
 export const notificationsApi = {
+  /** Avisos por correo: preferencia propia y si el servidor tiene el correo configurado. */
+  preferences: () => api<{ emailNotifications: boolean; mailEnabled: boolean }>('/notifications/preferences'),
+  setEmail: (emailNotifications: boolean) =>
+    api<{ emailNotifications: boolean; mailEnabled: boolean }>('/notifications/preferences', { method: 'PUT', body: JSON.stringify({ emailNotifications }) }),
   list: () => api<AppNotification[]>('/notifications'),
   unreadCount: () => api<{ count: number }>('/notifications/unread-count'),
   markRead: (id: number) => api<void>(`/notifications/${id}/read`, { method: 'POST' }),

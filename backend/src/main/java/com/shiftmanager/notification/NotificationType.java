@@ -1,6 +1,6 @@
 package com.shiftmanager.notification;
 
-/** RF-09: tipos de notificación dentro de la app. */
+/** RF-09: tipos de notificación (en la app y, si la persona lo eligió, también por correo). */
 public enum NotificationType {
     SCHEDULE_PUBLISHED,
     SHIFT_CHANGED,
@@ -15,5 +15,6 @@ public enum NotificationType {
     OVERTIME_APPROVED,
     OVERTIME_REJECTED,
     OVERTIME_RECORDED,
-    OVERTIME_CANCELLED
+    OVERTIME_CANCELLED,
+    SHIFT_REMINDER
 }

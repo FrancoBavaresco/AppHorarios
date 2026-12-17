@@ -16,6 +16,9 @@ import com.shiftmanager.common.security.CurrentUser;
 import com.shiftmanager.company.Company;
 import com.shiftmanager.company.CompanyRepository;
 import com.shiftmanager.employee.EmployeeDtos.*;
+import com.shiftmanager.notification.EmailNotifier.InvitationIssued;
+import com.shiftmanager.notification.Mailer;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,11 +46,16 @@ public class EmployeeService {
     private final AppProperties props;
     private final BranchService branches;
     private final BranchAssignmentRepository assignments;
+    private final ApplicationEventPublisher events;
+    private final Mailer mailer;
 
     public EmployeeService(MembershipRepository memberships, EmployeeProfileRepository profiles,
                            InvitationRepository invitations, UserRepository users, CompanyRepository companies,
                            AuditService audit, AppProperties props,
-                           BranchService branches, BranchAssignmentRepository assignments) {
+                           BranchService branches, BranchAssignmentRepository assignments,
+                           ApplicationEventPublisher events, Mailer mailer) {
+        this.events = events;
+        this.mailer = mailer;
         this.memberships = memberships;
         this.profiles = profiles;
         this.invitations = invitations;
@@ -225,7 +233,13 @@ public class EmployeeService {
         Instant expires = now.plus(props.invitationTtlDays(), ChronoUnit.DAYS);
         invitations.save(new Invitation(m, InvitationTokens.hash(token), expires, cu.userId()));
         String base = props.frontendUrl().replaceAll("/+$", "");
-        return new InvitationLink(base + "/invite/" + token, expires);
+        String url = base + "/invite/" + token;
+        // El enlace se muestra siempre (para compartirlo a mano); si hay correo, además se envía al terminar la transacción
+        User u = m.getUser();
+        String inviter = users.findById(cu.userId()).map(x -> x.getFirstName() + " " + x.getLastName()).orElse("Tu encargado");
+        events.publishEvent(new InvitationIssued(u.getEmail(), u.getFirstName(), m.getCompany().getName(), inviter, url, expires,
+                java.time.ZoneId.of(m.getCompany().getTimeZone())));
+        return new InvitationLink(url, expires, mailer.enabled());
     }
 
     private Membership find(CurrentUser cu, Long id) {

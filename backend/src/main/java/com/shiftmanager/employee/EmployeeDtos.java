@@ -44,7 +44,8 @@ public final class EmployeeDtos {
             @jakarta.validation.Valid WorkData work) {}
 
     /** inviteUrl solo se devuelve en el momento de generarla: el token no se puede recuperar después. */
-    public record InvitationLink(String inviteUrl, Instant expiresAt) {}
+    /** emailed: además del enlace, se envió por correo (el servidor tiene el correo configurado). */
+    public record InvitationLink(String inviteUrl, Instant expiresAt, boolean emailed) {}
 
     public record CreateEmployeeResponse(EmployeeResponse employee, InvitationLink invitation) {}
 

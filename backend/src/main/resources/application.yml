@@ -11,6 +11,18 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  # Correo saliente (SMTP). Sin MAIL_HOST el envío queda desactivado y solo se usan las notificaciones de la app.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:true}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   jackson:
     deserialization:
       # Un booleano omitido en el JSON vale false (Jackson 3 lo rechaza por defecto)
@@ -27,12 +39,22 @@ app:
   # URL publica del frontend, usada para armar los enlaces de invitacion
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   invitation-ttl-days: ${INVITATION_TTL_DAYS:7}
+  notifications:
+    # Remitente de los correos (p. ej. "Shift Manager <avisos@tu-dominio.com>"); por defecto, MAIL_USERNAME
+    mail-from: ${MAIL_FROM:}
+    # Recordatorio de turno: cuántas horas antes avisar (0 = desactivado)
+    reminder-lead-hours: ${REMINDER_LEAD_HOURS:12}
+    reminder-interval: ${REMINDER_INTERVAL:PT5M}
 
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
 
 management:
+  health:
+    # El correo es opcional: que un SMTP caído no marque la app como no disponible
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
