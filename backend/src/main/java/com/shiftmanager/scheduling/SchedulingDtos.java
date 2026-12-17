@@ -1,5 +1,6 @@
 package com.shiftmanager.scheduling;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
 import java.time.*;
@@ -108,6 +109,13 @@ public final class SchedulingDtos {
                               Long sourceBranchId) {}
 
     public record CopyResult(int created, int skipped, List<String> skippedReasons) {}
+
+    /** Un cambio dentro de un lote: shiftId null = alta; delete = quitar ese turno; si no, modificarlo con shift. */
+    public record BatchItem(Long shiftId, boolean delete, @Valid ShiftRequest shift) {}
+
+    public record BatchRequest(@NotNull @Size(min = 1, max = 500) List<@Valid BatchItem> items) {}
+
+    public record BatchResult(int applied, int skipped, List<String> skippedReasons) {}
 
     // ---------------------------------------------------------------- publicación e historial
 

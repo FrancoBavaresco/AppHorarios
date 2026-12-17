@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import CopyDialog from '../../components/schedule/CopyDialog'
+import GridToolbar, { ShortcutsHelp } from '../../components/schedule/GridToolbar'
 import ScheduleGrid from '../../components/schedule/ScheduleGrid'
+import {
+  bounds, cellKey, copySelection, deleteItems, loadClip, pasteItems, saveClip, shiftsByCell, templateItems,
+  type Clip, type Row, type Selection,
+} from '../../components/schedule/gridEditing'
 import ShiftDialog from '../../components/schedule/ShiftDialog'
 import { Alert, Button, Card, Modal, Notice } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { schedulesApi } from '../../services/schedules'
 import type { Branch } from '../../types/branch'
-import type { AuditEntry, Issue, ScheduleDetail, Shift, ShiftInput, VersionSummary } from '../../types/schedule'
-import { addDays, daysOfMonth, mondayOf, monthLabel, shortDate } from '../../utils/dates'
+import type { AuditEntry, BatchItem, Issue, ScheduleDetail, Shift, ShiftInput, ShiftType, VersionSummary } from '../../types/schedule'
+import { addDays, daysOfMonth, mondayOf, monthLabel, shortDate, weekdayShort } from '../../utils/dates'
 import { formatDateTime } from '../../utils/format'
 import { actionLabels, describeChange } from '../../utils/history'
 import { StatusPill } from '../branches/BranchSchedules'
@@ -41,6 +46,16 @@ export default function ScheduleEditorPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [branches, setBranches] = useState<Branch[]>([])
   const [exporting, setExporting] = useState(false)
+  // edición tipo planilla
+  const [sel, setSel] = useState<Selection | null>(null)
+  const [clip, setClip] = useState<Clip | null>(loadClip)
+  const [copied, setCopied] = useState<Set<string>>(new Set())
+  const [multi, setMulti] = useState(false)
+  const [pasteMode, setPasteMode] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [help, setHelp] = useState(false)
+  const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {})
 
   useEffect(() => { branchesApi.list().then(setBranches).catch(() => {}) }, [])
 
@@ -61,6 +76,23 @@ export default function ScheduleEditorPage() {
   const monthDays = useMemo(() => (data ? daysOfMonth(data.schedule.year, data.schedule.month) : []), [data])
   const week = weekStart ?? (monthDays[0] ? mondayOf(monthDays[0]) : '')
   const visibleDays = view === 'month' ? monthDays : Array.from({ length: 7 }, (_, i) => addDays(week, i))
+  const gridDays = useMemo(() => visibleDays.filter((d) => d >= monthDays[0] && d <= monthDays[monthDays.length - 1]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view, week, monthDays])
+
+  useEffect(() => { setSel(null) }, [view, week])
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandler.current(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
+  // la celda activa siempre a la vista al moverse con el teclado
+  useEffect(() => {
+    if (!sel || !data) return
+    const rows: Row[] = [...data.employees.map((e) => e.membershipId), null]
+    const el = document.querySelector(`[data-cell="${cellKey(rows[sel.focus.r], gridDays[sel.focus.c])}"]`)
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [sel, data, gridDays])
 
   if (loadError) return <Alert>{loadError}</Alert>
   if (!data) return <p className="text-slate-500">Cargando…</p>
@@ -76,6 +108,119 @@ export default function ScheduleEditorPage() {
     if (shift) await schedulesApi.updateShift(id, shift.id, input)
     else await schedulesApi.createShift(id, input)
     await reload()
+  }
+
+  // ------------------------------------------------------------------ edición tipo planilla
+  const rows: Row[] = [...data.employees.map((e) => e.membershipId), null]
+  const byCell = shiftsByCell(data.shifts)
+  const typeMap = new Map(data.shiftTypes.map((t) => [t.id, t]))
+  const templates = data.shiftTypes.filter((t) => t.active)
+  const posOf = (row: Row, date: string) => ({ r: rows.indexOf(row), c: gridDays.indexOf(date) })
+  const single = !!sel && sel.anchor.r === sel.focus.r && sel.anchor.c === sel.focus.c
+  const nameOf = (row: Row) => row === null ? 'Vacantes' : data.employees.find((e) => e.membershipId === row)?.firstName ?? ''
+  const selectionLabel = !sel ? null : single
+    ? `${nameOf(rows[sel.focus.r])} · ${weekdayShort(gridDays[sel.focus.c])} ${shortDate(gridDays[sel.focus.c])}`
+    : (() => { const b = bounds(sel); return `${b.r1 - b.r0 + 1} × ${b.c1 - b.c0 + 1} celdas` })()
+
+  function open(row: Row, date: string, shift?: Shift, addNew = false) {
+    const list = byCell.get(cellKey(row, date)) ?? []
+    const target = addNew ? undefined : shift ?? list[0]
+    const emp = data!.employees.find((e) => e.membershipId === row)
+    if (!target && emp && !emp.active) return // de baja: no se le cargan turnos nuevos
+    setDialog({ kind: 'shift', shift: target, membershipId: row, workDate: date })
+  }
+
+  async function run(items: BatchItem[], done: string) {
+    if (!items.length) { setNote({ ok: false, text: 'No hay nada para cambiar en la selección.' }); return }
+    setBusy(true)
+    setNote(null)
+    try {
+      const r = await schedulesApi.batch(id, items)
+      await reload()
+      const skipped = r.skipped ? ` · ${r.skipped} sin aplicar: ${r.skippedReasons.slice(0, 2).join('; ')}${r.skippedReasons.length > 2 ? '…' : ''}` : ''
+      setNote({ ok: r.skipped === 0, text: `${done}: ${r.applied} cambio(s)${skipped}` })
+    } catch (err) {
+      setNote({ ok: false, text: err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function copy() {
+    if (!sel) return
+    const c = copySelection(sel, rows, gridDays, byCell, typeMap)
+    setClip(c)
+    saveClip(c)
+    const b = bounds(sel)
+    const keys = new Set<string>()
+    for (let r = b.r0; r <= b.r1; r++) for (let k = b.c0; k <= b.c1; k++) keys.add(cellKey(rows[r], gridDays[k]))
+    setCopied(keys)
+    setNote({ ok: true, text: 'Copiado. Elegí dónde pegarlo (Ctrl+V o «Pegar»).' })
+  }
+
+  function paste(target: Selection | null = sel) {
+    if (!clip || !target) return
+    run(pasteItems(clip, target, rows, gridDays, byCell), 'Pegado')
+  }
+
+  function remove(confirmFirst = true) {
+    if (!sel) return
+    const items = deleteItems(sel, rows, gridDays, byCell)
+    if (!items.length) return
+    if (confirmFirst && (published || items.length > 1)
+        && !confirm(`¿Quitar ${items.length} turno(s)?${published ? ' El calendario está publicado: se avisa al personal.' : ''}`)) return
+    run(items, 'Quitado')
+  }
+
+  function applyTemplate(t: ShiftType) {
+    if (sel) run(templateItems(t, sel, rows, gridDays, byCell), `«${t.name}» asignado`)
+  }
+
+  function clearClip() {
+    setClip(null)
+    saveClip(null)
+    setCopied(new Set())
+    setPasteMode(false)
+  }
+
+  function onPointer(row: Row, date: string, opts: { extend: boolean; shift?: Shift }) {
+    const p = posOf(row, date)
+    if (p.r < 0 || p.c < 0) return
+    if (pasteMode && clip) {
+      const target = { anchor: p, focus: p }
+      setSel(target)
+      paste(target)
+      return
+    }
+    if ((opts.extend || multi) && sel) { setSel({ anchor: sel.anchor, focus: p }); return }
+    if (single && sel!.focus.r === p.r && sel!.focus.c === p.c) { open(row, date, opts.shift); return }
+    setSel({ anchor: p, focus: p })
+  }
+
+  keyHandler.current = (e: KeyboardEvent) => {
+    if (dialog || help || busy) return
+    const t = e.target as HTMLElement | null
+    if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
+    const mod = e.ctrlKey || e.metaKey
+    const moves: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
+    if (moves[e.key] && !mod) {
+      e.preventDefault()
+      if (!sel) { setSel({ anchor: { r: 0, c: 0 }, focus: { r: 0, c: 0 } }); return }
+      const [dr, dc] = moves[e.key]
+      const f = { r: Math.min(rows.length - 1, Math.max(0, sel.focus.r + dr)), c: Math.min(gridDays.length - 1, Math.max(0, sel.focus.c + dc)) }
+      setSel(e.shiftKey ? { anchor: sel.anchor, focus: f } : { anchor: f, focus: f })
+      return
+    }
+    if (e.key === 'Escape') { if (clip) clearClip(); else setSel(null); return }
+    if (e.key === '?') { setHelp(true); return }
+    if (!sel) return
+    const k = e.key.toLowerCase()
+    if ((e.key === 'Enter' || e.key === 'F2') && !mod) { e.preventDefault(); open(rows[sel.focus.r], gridDays[sel.focus.c]); return }
+    if (mod && k === 'c') { e.preventDefault(); copy(); return }
+    if (mod && k === 'x') { e.preventDefault(); copy(); remove(false); return }
+    if (mod && k === 'v') { e.preventDefault(); paste(); return }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); return }
+    if (!mod && !e.altKey && /^[1-9]$/.test(e.key) && templates[Number(e.key) - 1]) { e.preventDefault(); applyTemplate(templates[Number(e.key) - 1]) }
   }
 
   return (
@@ -129,11 +274,19 @@ export default function ScheduleEditorPage() {
       {data.employees.length === 0 ? (
         <Card><p className="text-sm text-slate-500">La sucursal no tiene personal. <Link to={`/employees/new?branchId=${schedule.branchId}`} className="text-indigo-600 hover:underline">Agregá un empleado</Link> o trasladá a alguien para planificar.</p></Card>
       ) : (
-        <ScheduleGrid days={visibleDays.filter((d) => d >= first && d <= last)} employees={data.employees}
-                      shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere}
-                      onCellClick={(membershipId, workDate) => setDialog({ kind: 'shift', membershipId, workDate })}
-                      onShiftClick={(s) => setDialog({ kind: 'shift', shift: s, membershipId: s.membershipId, workDate: s.workDate })} />
+        <>
+          <ScheduleGrid days={gridDays} employees={data.employees}
+                        shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere}
+                        editing={{ selection: sel, copied, onPointer, onOpen: open }} />
+          <GridToolbar selectionLabel={selectionLabel} single={single} clipLabel={clip?.label ?? null} templates={templates}
+                       multi={multi} pasteMode={pasteMode} busy={busy} note={note}
+                       onEdit={() => sel && open(rows[sel.focus.r], gridDays[sel.focus.c])}
+                       onCopy={copy} onPaste={() => paste()} onDelete={() => remove()} onTemplate={applyTemplate}
+                       onToggleMulti={() => setMulti(!multi)} onTogglePasteMode={() => setPasteMode(!pasteMode)}
+                       onClearClip={clearClip} onHelp={() => setHelp(true)} />
+        </>
       )}
+      {help && <ShortcutsHelp onClose={() => setHelp(false)} />}
 
       <div className="flex flex-wrap gap-3 text-xs text-slate-500">
         {data.shiftTypes.filter((t) => t.active).map((t) => (
@@ -141,6 +294,7 @@ export default function ScheduleEditorPage() {
             <span className="h-3 w-3 rounded" style={{ backgroundColor: t.color }} />{t.name}
           </span>
         ))}
+        <Link to="/templates" className="font-medium text-indigo-600 hover:underline">Editar plantillas</Link>
         <span>⁺ termina al día siguiente · <span className="inline-block h-2 w-2 rounded-full bg-amber-500" /> alerta · <span className="inline-block h-3 w-4 rounded border border-dashed border-slate-400 align-middle" /> en otra sucursal</span>
       </div>
 

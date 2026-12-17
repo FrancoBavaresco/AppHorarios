@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import ShiftTypesCard from '../../components/schedule/ShiftTypesCard'
+import { Link } from 'react-router-dom'
 import { Alert, Button, Card, Field } from '../../components/ui'
 import { api, ApiError } from '../../services/api'
 import type { Company } from '../../types/auth'
@@ -63,7 +63,9 @@ export default function CompanySettingsPage() {
           <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button>
         </form>
       </Card>
-      <ShiftTypesCard />
+      <Card>
+        <p className="text-sm text-slate-600">Las plantillas de horario (Mañana, Tarde, Cortado, Franco y las tuyas) ahora están en <Link to="/templates" className="font-medium text-indigo-600 hover:underline">Horarios</Link>.</p>
+      </Card>
     </div>
   )
 }

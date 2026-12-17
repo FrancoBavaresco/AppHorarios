@@ -113,7 +113,7 @@ export default function ShiftDialog({ employees, shiftTypes, shift, initial, pub
         </SelectField>
         <Field label={`Fecha (${weekdayShort(workDate)} ${shortDate(workDate)})`} name="workDate" type="date"
                value={workDate} onChange={(e) => setWorkDate(e.target.value)} />
-        <SelectField label="Tipo de turno" name="shiftTypeId" value={typeId ?? ''}
+        <SelectField label="Plantilla de horario" name="shiftTypeId" value={typeId ?? ''}
                      onChange={(e) => pickType(e.target.value ? Number(e.target.value) : null)}>
           <option value="">Personalizado</option>
           {pickable.map((t) => (

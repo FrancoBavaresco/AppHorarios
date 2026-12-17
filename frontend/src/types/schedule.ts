@@ -92,6 +92,10 @@ export interface ShiftInput {
   breakEnd?: string | null
 }
 
+/** Un cambio dentro de un lote: sin shiftId = alta; delete = quitar ese turno; si no, modificarlo. */
+export interface BatchItem { shiftId?: number; delete?: boolean; shift?: ShiftInput }
+export interface BatchResult { applied: number; skipped: number; skippedReasons: string[] }
+
 export interface CopyResult {
   created: number
   skipped: number
