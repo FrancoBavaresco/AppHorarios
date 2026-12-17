@@ -46,6 +46,24 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             """)
     List<Shift> findElsewhere(Collection<Long> membershipIds, Long scheduleId, LocalDate from, LocalDate to);
 
+    /** Turnos asignados del rango en calendarios de la empresa (publicados, si se pide), opcionalmente de una sucursal. */
+    @Query("""
+            select s from Shift s join fetch s.membership m join fetch m.user left join fetch s.shiftType
+            where s.companyId = :companyId and s.workDate between :from and :to
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+              and s.scheduleId in (select sc.id from Schedule sc where sc.companyId = :companyId
+                  and (:publishedOnly = false or sc.status = com.shiftmanager.scheduling.Schedule.Status.PUBLISHED)
+                  and (:branchId is null or sc.branch.id = :branchId))
+            order by s.workDate, s.startsAt
+            """)
+    List<Shift> findForCalendar(Long companyId, LocalDate from, LocalDate to, boolean publishedOnly, Long branchId);
+
+    @Query("""
+            select s from Shift s left join fetch s.membership m left join fetch m.user left join fetch s.shiftType
+            where s.id = :id and s.companyId = :companyId
+            """)
+    Optional<Shift> findInCompany(Long id, Long companyId);
+
     @Query("""
             select s from Shift s left join fetch s.membership left join fetch s.shiftType
             where s.id = :id and s.scheduleId = :scheduleId
@@ -61,6 +79,22 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
               and (:excludeId is null or s.id <> :excludeId)
             """)
     boolean overlaps(Long membershipId, Instant start, Instant end, Long excludeId);
+
+    /** Como overlaps, ignorando varios turnos (los que se intercambian). */
+    @Query("""
+            select count(s) > 0 from Shift s
+            where s.membership.id = :membershipId and s.dayOff = false
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+              and s.startsAt < :end and s.endsAt > :start and s.id not in :excludeIds
+            """)
+    boolean overlapsExcluding(Long membershipId, Instant start, Instant end, Collection<Long> excludeIds);
+
+    @Query("""
+            select s from Shift s
+            where s.membership.id = :membershipId and s.workDate = :date
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED and s.id not in :excludeIds
+            """)
+    List<Shift> findOnDateExcluding(Long membershipId, LocalDate date, Collection<Long> excludeIds);
 
     /** Algún turno (trabajo o franco) del empleado en ese día, en cualquier sucursal. */
     @Query("""

@@ -85,6 +85,17 @@ public class Shift extends AuditedEntity {
         this.updatedBy = actor;
     }
 
+    /** Intercambio aprobado (RF-06): cada turno pasa a la otra persona. */
+    public void swapWith(Shift other, Long actor) {
+        Membership mine = this.membership;
+        this.membership = other.membership;
+        other.membership = mine;
+        this.status = Status.SWAPPED;
+        other.status = Status.SWAPPED;
+        this.updatedBy = actor;
+        other.updatedBy = actor;
+    }
+
     public void markModified() { if (status == Status.ACTIVE) status = Status.MODIFIED; }
     public void cancel(Long actor) { status = Status.CANCELLED; updatedBy = actor; }
 

@@ -13,14 +13,14 @@ import java.util.Locale;
 
 /** Utilidades compartidas del módulo: búsqueda acotada a la empresa activa y zona horaria. */
 @Component
-class SchedulingSupport {
+public class SchedulingSupport {
     static final String AUDIT_ENTITY = "Schedule";
     private static final Locale ES = Locale.of("es");
 
     private final ScheduleRepository schedules;
     private final CompanyRepository companies;
 
-    SchedulingSupport(ScheduleRepository schedules, CompanyRepository companies) {
+    public SchedulingSupport(ScheduleRepository schedules, CompanyRepository companies) {
         this.schedules = schedules;
         this.companies = companies;
     }
@@ -30,7 +30,7 @@ class SchedulingSupport {
                 .orElseThrow(() -> new NotFoundException("Calendario no encontrado"));
     }
 
-    ZoneId zone(Long companyId) {
+    public ZoneId zone(Long companyId) {
         return ZoneId.of(companies.findById(companyId).orElseThrow().getTimeZone());
     }
 
