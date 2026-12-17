@@ -1,4 +1,32 @@
 @import "tailwindcss";
 
+/*
+ * Paleta «Rojo intenso». Las clases indigo-* del proyecto son el color de marca (rojo) y slate-* los neutros (gris).
+ * Rojo principal #DC2626 · Rojo oscuro #991B1B · Negro #171717 · Blanco #FFFFFF · Fondo #F9FAFB · Bordes #D1D5DB
+ */
+@theme {
+  --color-indigo-50: #fef2f2;
+  --color-indigo-100: #fee2e2;
+  --color-indigo-200: #fecaca;
+  --color-indigo-300: #fca5a5;
+  --color-indigo-400: #f87171;
+  --color-indigo-500: #b91c1c;
+  --color-indigo-600: #dc2626;
+  --color-indigo-700: #991b1b;
+  --color-indigo-800: #7f1d1d;
+  --color-indigo-900: #651515;
+
+  --color-slate-50: #f9fafb;
+  --color-slate-100: #f3f4f6;
+  --color-slate-200: #e5e7eb;
+  --color-slate-300: #d1d5db;
+  --color-slate-400: #9ca3af;
+  --color-slate-500: #6b7280;
+  --color-slate-600: #4b5563;
+  --color-slate-700: #374151;
+  --color-slate-800: #262626;
+  --color-slate-900: #171717;
+}
+
 html { color-scheme: light; }
 body { @apply bg-slate-50 text-slate-900 antialiased; }
