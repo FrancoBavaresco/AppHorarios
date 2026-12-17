@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Alert, Button, Card, Field } from '../../components/ui'
 import { api, ApiError } from '../../services/api'
 import type { Company } from '../../types/auth'
-import { TIME_ZONES } from '../../utils/timezones'
+import { zoneOptions } from '../../utils/timezones'
 
 export default function CompanySettingsPage() {
   const [company, setCompany] = useState<Company | null>(null)
@@ -52,7 +52,7 @@ export default function CompanySettingsPage() {
             <label htmlFor="timeZone" className="block text-sm font-medium text-slate-700">Zona horaria</label>
             <select id="timeZone" value={company.timeZone} onChange={set('timeZone')}
                     className="block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm">
-              {TIME_ZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+              {zoneOptions(company.timeZone).map((tz) => <option key={tz} value={tz}>{tz}</option>)}
             </select>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

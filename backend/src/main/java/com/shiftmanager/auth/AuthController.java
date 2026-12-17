@@ -2,6 +2,8 @@ package com.shiftmanager.auth;
 
 import com.shiftmanager.auth.AuthDtos.*;
 import com.shiftmanager.common.security.CurrentUserProvider;
+import com.shiftmanager.common.security.LoginThrottle;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -11,10 +13,12 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     private final AuthService auth;
     private final CurrentUserProvider currentUser;
+    private final LoginThrottle throttle;
 
-    public AuthController(AuthService auth, CurrentUserProvider currentUser) {
+    public AuthController(AuthService auth, CurrentUserProvider currentUser, LoginThrottle throttle) {
         this.auth = auth;
         this.currentUser = currentUser;
+        this.throttle = throttle;
     }
 
     @PostMapping("/auth/register")
@@ -24,8 +28,8 @@ public class AuthController {
     }
 
     @PostMapping("/auth/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest req) {
-        return auth.login(req);
+    public TokenResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        return throttle.attempt(req.email(), http, () -> auth.login(req));
     }
 
     @GetMapping("/auth/config")
