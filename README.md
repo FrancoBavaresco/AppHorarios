@@ -114,6 +114,32 @@ Reglas:
 - Solo se intercambian turnos publicados, futuros, activos (ni modificados ni ya intercambiados) y de personas activas; no dos francos.
 - Se revalida al aceptar y al aprobar: si el intercambio dejaría superposiciones o un franco con turno, o si un turno cambió, la solicitud queda `INVALIDATED`. Al aprobar uno se invalidan las demás solicitudes abiertas sobre esos turnos, y modificar o quitar un turno publicado invalida las suyas.
 
+## API (Fase 5 — horas y estadísticas)
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| GET | `/api/overtime/mine` | autenticado | Horas extras propias |
+| GET | `/api/overtime?status&membershipId&branchId&from&to` | MANAGER | Búsqueda de horas extras |
+| POST | `/api/overtime` | autenticado | Pedir horas extras (`workDate`, `startTime`, `endTime`, `reason`) |
+| POST | `/api/overtime/entries` | MANAGER | Cargar horas extras de un empleado (quedan aprobadas) |
+| POST | `/api/overtime/{id}/approve`, `/reject` | MANAGER | Resolver un pedido (`comment` opcional) |
+| POST | `/api/overtime/{id}/cancel` | dueño / MANAGER | Cancelar un pedido pendiente; el encargado también anula aprobadas |
+| GET | `/api/work-records?from&to&branchId&membershipId` | MANAGER | Planilla: turnos publicados ya ocurridos con su registro, más horas sueltas |
+| GET | `/api/work-records/mine?from&to` | autenticado | Planilla propia |
+| POST | `/api/work-records` | MANAGER | Registrar un turno (`shiftId`, horas opcionales) u horas sueltas (`membershipId`, `workDate`) |
+| POST | `/api/work-records/confirm` | MANAGER | Confirmar turnos según lo programado (`shiftIds`) |
+| PUT / DELETE | `/api/work-records/{id}` | MANAGER | Corregir o quitar un registro (auditado) |
+| GET | `/api/statistics/me?year&month` | autenticado | Estadísticas propias |
+| GET | `/api/statistics/employees/{id}?year&month` | MANAGER | Estadísticas de un empleado |
+| GET | `/api/statistics/company?year&month&branchId` | MANAGER | Totales, comparación entre empleados, distribución, sucursales y tendencia de 6 meses |
+| GET | `/api/statistics/company/export?year&month&branchId` | MANAGER | Informe mensual en Excel |
+
+Reglas:
+- **Programadas ≠ registradas.** Programadas: turnos de calendarios publicados. Registradas: cargadas a mano por el encargado (no es un control de asistencia). La diferencia compara lo registrado con lo programado **hasta hoy**.
+- Horas extras: hasta 3 meses atrás y 1 mes adelante, máximo 16 h, sin superponerse con turnos ni con otras horas extras; solo las aprobadas cuentan. Cada paso notifica y se audita (`Overtime`).
+- Un registro por turno; solo turnos de trabajo publicados, asignados y ya ocurridos. Las correcciones y bajas quedan en la auditoría (`WorkRecord`).
+- Las horas extras y los registros guardan la sucursal (la del turno o la base de ese día) para filtrar por sucursal.
+
 ## Plan
 
-Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 4 completas (más sucursales); siguiente: Fase 5 (horas extras y estadísticas).
+Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 5 completas (más sucursales); siguiente: Fase 6 (mejoras: notificaciones avanzadas, reportes, fichajes, despliegue).

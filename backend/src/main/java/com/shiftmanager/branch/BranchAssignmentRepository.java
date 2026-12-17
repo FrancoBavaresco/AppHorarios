@@ -18,6 +18,13 @@ public interface BranchAssignmentRepository extends JpaRepository<BranchAssignme
     @Query("select a from BranchAssignment a join fetch a.branch where a.companyId = :companyId and a.endDate is null")
     List<BranchAssignment> findCurrentByCompany(Long companyId);
 
+    /** Sucursal base de cada persona de la empresa en esa fecha. */
+    @Query("""
+            select a from BranchAssignment a join fetch a.branch
+            where a.companyId = :companyId and a.startDate <= :date and (a.endDate is null or a.endDate >= :date)
+            """)
+    List<BranchAssignment> findByCompanyOn(Long companyId, LocalDate date);
+
     /** Asignaciones a la sucursal que se superponen con [from, to]. */
     @Query("""
             select a from BranchAssignment a join fetch a.membership m join fetch m.user

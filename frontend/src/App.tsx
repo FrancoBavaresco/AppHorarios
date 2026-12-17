@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './hooks/useAuth'
@@ -12,6 +13,9 @@ import NewEmployeePage from './pages/employees/NewEmployeePage'
 import BranchDetailPage from './pages/branches/BranchDetailPage'
 import MySchedulePage from './pages/me/MySchedulePage'
 import SwapsPage from './pages/swaps/SwapsPage'
+import HoursPage from './pages/hours/HoursPage'
+// Recharts solo se descarga al abrir Estadísticas
+const StatisticsPage = lazy(() => import('./pages/statistics/StatisticsPage'))
 import TeamPage from './pages/team/TeamPage'
 import BranchesPage from './pages/branches/BranchesPage'
 import ScheduleEditorPage from './pages/schedules/ScheduleEditorPage'
@@ -45,6 +49,8 @@ export default function App() {
             <Route path="my-schedule" element={<MySchedulePage />} />
             <Route path="team" element={<TeamPage />} />
             <Route path="swaps" element={<SwapsPage />} />
+            <Route path="hours" element={<HoursPage />} />
+            <Route path="statistics" element={<Suspense fallback={<p className="text-slate-500">Cargando…</p>}><StatisticsPage /></Suspense>} />
             <Route path="employees" element={<RequireAuth role="MANAGER"><EmployeesPage /></RequireAuth>} />
             <Route path="employees/new" element={<RequireAuth role="MANAGER"><NewEmployeePage /></RequireAuth>} />
             <Route path="employees/:id" element={<RequireAuth role="MANAGER"><EmployeeDetailPage /></RequireAuth>} />

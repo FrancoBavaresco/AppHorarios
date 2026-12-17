@@ -84,8 +84,10 @@ public class CalendarService {
 
         Map<Long, EmployeeProfile> profileBy = profiles.findByCompanyId(cu.companyId()).stream()
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), p -> p));
-        Map<Long, com.shiftmanager.branch.BranchAssignment> current = assignments.findCurrentByCompany(cu.companyId()).stream()
-                .collect(Collectors.toMap(a -> a.getMembership().getId(), a -> a));
+        // Sucursal base al inicio del rango (un traslado programado no cambia la vista actual); si no hay, la vigente
+        Map<Long, com.shiftmanager.branch.BranchAssignment> current = new HashMap<>();
+        assignments.findCurrentByCompany(cu.companyId()).forEach(a -> current.put(a.getMembership().getId(), a));
+        assignments.findByCompanyOn(cu.companyId(), from).forEach(a -> current.put(a.getMembership().getId(), a));
         Set<Long> withShifts = list.stream().map(CalendarShift::membershipId).collect(Collectors.toSet());
         List<CalendarPerson> people = new ArrayList<>();
         for (Membership m : memberships.findByCompany(cu.companyId())) {

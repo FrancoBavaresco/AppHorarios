@@ -1,0 +1,247 @@
+import { useState, type FormEvent } from 'react'
+import { ApiError } from '../../services/api'
+import { workRecordsApi } from '../../services/hours'
+import type { SheetRow, WorkRecord, WorkSheet } from '../../types/hours'
+import { hhmm, shortDate, todayIso, weekdayShort } from '../../utils/dates'
+import { Alert, Button, Field, Modal, SelectField } from '../ui'
+
+interface Props {
+  sheet: WorkSheet
+  editable: boolean
+  showName: boolean
+  employees?: { id: number; name: string }[]
+  onChange: () => void
+}
+
+const diffCls = (d: number) => (d === 0 ? 'text-slate-500' : d > 0 ? 'text-sky-700' : 'text-amber-700')
+const signed = (d: number) => `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}`
+
+/** Horas trabajadas registradas frente a las programadas, turno por turno. El encargado confirma o corrige. */
+export default function WorkSheetTable({ sheet, editable, showName, employees = [], onChange }: Props) {
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [editing, setEditing] = useState<{ key: string; start: string; end: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [adding, setAdding] = useState(false)
+
+  const pending = sheet.rows.filter((r) => !r.record)
+
+  async function run(action: () => Promise<unknown>, ok?: string) {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await action()
+      if (ok) setNotice(ok)
+      setEditing(null)
+      setSelected(new Set())
+      onChange()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function confirmIds(ids: number[]) {
+    await run(async () => {
+      const r = await workRecordsApi.confirm(ids)
+      setNotice(`${r.created} turno(s) registrados según lo programado${r.skipped ? `, ${r.skipped} omitidos` : ''}.`)
+    })
+  }
+
+  function saveEdit(row: SheetRow | null, rec: WorkRecord | null) {
+    if (!editing) return
+    if (rec) run(() => workRecordsApi.update(rec.id, editing.start, editing.end, rec.notes ?? ''))
+    else if (row) run(() => workRecordsApi.create({ shiftId: row.shiftId, startTime: editing.start, endTime: editing.end }))
+  }
+
+  const timeInputs = (row: SheetRow | null, rec: WorkRecord | null) => editing && (
+    <span className="flex flex-wrap items-center gap-1">
+      <input type="time" aria-label="Entrada" value={editing.start} onChange={(e) => setEditing({ ...editing, start: e.target.value })}
+             className="rounded border border-slate-300 px-1 py-0.5" />
+      <input type="time" aria-label="Salida" value={editing.end} onChange={(e) => setEditing({ ...editing, end: e.target.value })}
+             className="rounded border border-slate-300 px-1 py-0.5" />
+      <button disabled={busy || !editing.start || !editing.end} onClick={() => saveEdit(row, rec)}
+              className="rounded bg-indigo-600 px-2 py-0.5 text-white disabled:opacity-50">Guardar</button>
+      <button onClick={() => setEditing(null)} className="px-1 text-slate-500">Cancelar</button>
+    </span>
+  )
+
+  const actions = 'text-xs font-medium text-indigo-600 hover:underline disabled:opacity-50'
+
+  return (
+    <div className="space-y-3">
+      {error && <Alert>{error}</Alert>}
+      {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{notice}</p>}
+      {editable && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Button disabled={busy || pending.length === 0} onClick={() => confirmIds(pending.map((r) => r.shiftId))}>
+            Confirmar los {pending.length} pendientes según lo programado
+          </Button>
+          {selected.size > 0 && (
+            <button disabled={busy} onClick={() => confirmIds([...selected])}
+                    className="rounded-lg border border-indigo-300 bg-white px-3 py-2 font-medium text-indigo-700 hover:bg-indigo-50">
+              Confirmar {selected.size} seleccionados
+            </button>
+          )}
+          <button onClick={() => setAdding(true)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium hover:bg-slate-50">
+            Agregar horas sin turno
+          </button>
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
+            <tr>
+              {editable && <th className="w-8 px-3 py-2"><span className="sr-only">Seleccionar</span></th>}
+              <th className="px-3 py-2">Día</th>
+              {showName && <th className="px-3 py-2">Empleado</th>}
+              <th className="px-3 py-2">Programado</th>
+              <th className="px-3 py-2">Registrado</th>
+              <th className="px-3 py-2 text-right">Dif.</th>
+              {editable && <th className="px-3 py-2"><span className="sr-only">Acciones</span></th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {sheet.rows.length === 0 && (
+              <tr><td colSpan={7} className="px-3 py-4 text-slate-500">No hay turnos publicados ya ocurridos en este período.</td></tr>
+            )}
+            {sheet.rows.map((r) => {
+              const key = `s${r.shiftId}`
+              const diff = r.record ? r.record.hours - r.scheduledHours : 0
+              return (
+                <tr key={key} className={!r.record ? 'bg-amber-50/40' : ''}>
+                  {editable && (
+                    <td className="px-3 py-2">
+                      {!r.record && (
+                        <input type="checkbox" aria-label={`Seleccionar ${r.employeeName} ${r.workDate}`} checked={selected.has(r.shiftId)}
+                               onChange={(e) => { const s = new Set(selected); if (e.target.checked) s.add(r.shiftId); else s.delete(r.shiftId); setSelected(s) }} />
+                      )}
+                    </td>
+                  )}
+                  <td className="whitespace-nowrap px-3 py-2">{weekdayShort(r.workDate)} {shortDate(r.workDate)}</td>
+                  {showName && <td className="px-3 py-2">{r.employeeName}<span className="block text-xs text-slate-400">{r.branchName}</span></td>}
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{hhmm(r.startTime)}–{hhmm(r.endTime)}{r.overnight && ' (+1)'} <span className="text-slate-400">· {r.scheduledHours} h</span></td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                    {editing?.key === key ? timeInputs(r, r.record) : r.record ? (
+                      <>{hhmm(r.record.startTime)}–{hhmm(r.record.endTime)}{r.record.overnight && ' (+1)'} <span className="text-slate-400">· {r.record.hours} h</span></>
+                    ) : <span className="text-amber-700">Sin registrar</span>}
+                  </td>
+                  <td className={`px-3 py-2 text-right tabular-nums ${diffCls(diff)}`}>{r.record ? signed(diff) : '—'}</td>
+                  {editable && (
+                    <td className="whitespace-nowrap px-3 py-2 text-right">
+                      {editing?.key !== key && (r.record ? (
+                        <span className="flex justify-end gap-3">
+                          <button className={actions} onClick={() => setEditing({ key, start: hhmm(r.record!.startTime), end: hhmm(r.record!.endTime) })}>Corregir</button>
+                          <button className="text-xs text-slate-500 hover:text-red-700" disabled={busy}
+                                  onClick={() => { if (confirm('¿Quitar el registro de este turno?')) run(() => workRecordsApi.remove(r.record!.id)) }}>Quitar</button>
+                        </span>
+                      ) : (
+                        <span className="flex justify-end gap-3">
+                          <button className={actions} disabled={busy} onClick={() => confirmIds([r.shiftId])}>Confirmar</button>
+                          <button className={actions} onClick={() => setEditing({ key, start: hhmm(r.startTime), end: hhmm(r.endTime) })}>Otro horario</button>
+                        </span>
+                      ))}
+                    </td>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+          <tfoot className="bg-slate-50 text-sm font-semibold">
+            <tr>
+              {editable && <td />}
+              <td className="px-3 py-2" colSpan={showName ? 2 : 1}>Total</td>
+              <td className="px-3 py-2 tabular-nums">{sheet.totals.scheduledHours} h</td>
+              <td className="px-3 py-2 tabular-nums">{sheet.totals.workedHours} h</td>
+              <td className={`px-3 py-2 text-right tabular-nums ${diffCls(sheet.totals.workedHours - sheet.totals.scheduledHours)}`}>
+                {signed(sheet.totals.workedHours - sheet.totals.scheduledHours)}
+              </td>
+              {editable && <td />}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {sheet.totals.pending > 0 && (
+        <p className="text-xs text-amber-700">{sheet.totals.pending} turno(s) sin registrar: la diferencia los cuenta como no trabajados hasta que se registren.</p>
+      )}
+
+      {sheet.extra.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">Horas sin turno asociado</h3>
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white text-sm">
+            {sheet.extra.map((w) => {
+              const key = `w${w.id}`
+              return (
+                <li key={key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <span>
+                    {weekdayShort(w.workDate)} {shortDate(w.workDate)}{showName && ` · ${w.employeeName}`} ·{' '}
+                    {editing?.key === key ? timeInputs(null, w) : <span className="tabular-nums">{hhmm(w.startTime)}–{hhmm(w.endTime)}{w.overnight && ' (+1)'} · {w.hours} h</span>}
+                    {w.notes && <span className="text-slate-500"> · {w.notes}</span>}
+                  </span>
+                  {editable && editing?.key !== key && (
+                    <span className="flex gap-3">
+                      <button className={actions} onClick={() => setEditing({ key, start: hhmm(w.startTime), end: hhmm(w.endTime) })}>Corregir</button>
+                      <button className="text-xs text-slate-500 hover:text-red-700" disabled={busy}
+                              onClick={() => { if (confirm('¿Quitar este registro?')) run(() => workRecordsApi.remove(w.id)) }}>Quitar</button>
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+      {adding && <LooseRecordForm employees={employees} onDone={onChange} onClose={() => setAdding(false)} />}
+    </div>
+  )
+}
+
+function LooseRecordForm({ employees, onDone, onClose }: { employees: { id: number; name: string }[]; onDone: () => void; onClose: () => void }) {
+  const [membershipId, setMembershipId] = useState<number | ''>('')
+  const [workDate, setWorkDate] = useState(todayIso())
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
+  const [notes, setNotes] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (membershipId === '') { setError('Elegí el empleado.'); return }
+    setBusy(true)
+    setError(null)
+    try {
+      await workRecordsApi.create({ membershipId, workDate, startTime, endTime, notes: notes.trim() })
+      onDone()
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Agregar horas sin turno" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4 text-sm" noValidate>
+        {error && <Alert>{error}</Alert>}
+        <p className="text-slate-600">Para horas trabajadas fuera de lo planificado (p. ej. un reemplazo). Las horas extras se cargan aparte.</p>
+        <SelectField label="Empleado" name="membershipId" value={membershipId} onChange={(e) => setMembershipId(e.target.value ? Number(e.target.value) : '')}>
+          <option value="">Elegí…</option>
+          {employees.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </SelectField>
+        <Field label="Fecha" name="workDate" type="date" max={todayIso()} value={workDate} onChange={(e) => setWorkDate(e.target.value)} />
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Entrada" name="startTime" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+          <Field label="Salida" name="endTime" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+        </div>
+        <Field label="Nota (opcional)" name="notes" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
+        <Button type="submit" disabled={busy || !startTime || !endTime}>{busy ? 'Guardando…' : 'Registrar'}</Button>
+      </form>
+    </Modal>
+  )
+}

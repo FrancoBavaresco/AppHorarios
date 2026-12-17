@@ -31,6 +31,8 @@ export default function AppLayout() {
             <NavLink to="/my-schedule" className={linkCls}>Mi horario</NavLink>
             <NavLink to="/team" className={linkCls}>Compañeros</NavLink>
             <NavLink to="/swaps" className={linkCls}>Intercambios</NavLink>
+            <NavLink to="/hours" className={linkCls}>Horas</NavLink>
+            <NavLink to="/statistics" className={linkCls}>Estadísticas</NavLink>
             {me.role === 'MANAGER' && <NavLink to="/branches" className={linkCls}>Sucursales</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/employees" className={linkCls}>Empleados</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/settings" className={linkCls}>Empresa</NavLink>}
