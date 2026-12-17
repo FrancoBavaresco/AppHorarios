@@ -1,7 +1,6 @@
 package com.shiftmanager.statistics;
 
 import com.shiftmanager.branch.Branch;
-import com.shiftmanager.branch.BranchAssignment;
 import com.shiftmanager.branch.BranchAssignmentRepository;
 import com.shiftmanager.branch.BranchService;
 import com.shiftmanager.common.error.NotFoundException;
@@ -135,7 +134,9 @@ public class StatisticsService {
         double pending = overtime.findInPeriod(cu.companyId(), from, to, List.of(OvertimeEntry.Status.PENDING)).stream()
                 .filter(o -> o.getMembership().getId().equals(membershipId)).mapToDouble(OvertimeEntry::hours).sum();
         EmployeeProfile profile = profiles.findByMembershipId(membershipId).orElse(null);
-        String branchName = assignments.findCurrent(membershipId).map(a -> a.getBranch().getName()).orElse(null);
+        LocalDate ref = today.isBefore(from) ? from : today.isAfter(to) ? to : today;
+        Branch base = branches.branchOn(membershipId, ref);
+        String branchName = base == null ? null : base.getName();
         return new IndividualStats(m.getId(), name(m), branchName, profile != null && profile.isFloater(),
                 period.getYear(), period.getMonthValue(), label(period), today, expected(profile, period), round(pending),
                 summarize(month, today), days, trend(all, first, period));
@@ -153,8 +154,11 @@ public class StatisticsService {
         Data all = load(cu.companyId(), first.atDay(1), to, branchId);
         Data month = all.filter(id -> true, from, to);
 
-        Map<Long, Branch> current = assignments.findCurrentByCompany(cu.companyId()).stream()
-                .collect(Collectors.toMap(a -> a.getMembership().getId(), BranchAssignment::getBranch, (a, b) -> a));
+        // Sucursal de cada persona en el período (al último día ya ocurrido del mes); si no hay, la vigente
+        LocalDate ref = today.isBefore(from) ? from : today.isAfter(to) ? to : today;
+        Map<Long, Branch> current = new HashMap<>();
+        assignments.findCurrentByCompany(cu.companyId()).forEach(a -> current.put(a.getMembership().getId(), a.getBranch()));
+        assignments.findByCompanyOn(cu.companyId(), ref).forEach(a -> current.put(a.getMembership().getId(), a.getBranch()));
         Map<Long, EmployeeProfile> profileOf = profiles.findByCompanyId(cu.companyId()).stream()
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), p -> p, (a, b) -> a));
         Set<Long> withData = new HashSet<>();

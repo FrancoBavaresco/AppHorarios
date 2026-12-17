@@ -39,6 +39,7 @@ export default function NotificationBell() {
     setOpen(false)
     refresh()
     if (n.entityType === 'ShiftSwap') navigate('/swaps')
+    else if (n.entityType === 'Overtime') navigate('/hours')
     else if (n.entityType === 'Schedule' && n.entityId) navigate(me?.role === 'MANAGER' ? `/schedules/${n.entityId}` : '/my-schedule')
   }
 

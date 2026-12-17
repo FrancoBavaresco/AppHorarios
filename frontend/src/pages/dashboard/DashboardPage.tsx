@@ -30,7 +30,7 @@ export default function DashboardPage() {
         </Card>
         <Card>
           <h2 className="font-semibold">Estadísticas</h2>
-          <p className="mt-1 text-sm text-slate-500">Horas programadas, registradas y extras — disponible en la Fase 5.</p>
+          <p className="mt-1 text-sm text-slate-500">Horas programadas, registradas y extras del mes. <Link to="/statistics" className="font-medium text-indigo-600 hover:underline">Ver estadísticas</Link> · <Link to="/hours" className="font-medium text-indigo-600 hover:underline">Horas extras</Link></p>
         </Card>
       </div>
     </div>
