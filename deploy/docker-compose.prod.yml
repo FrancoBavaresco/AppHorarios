@@ -48,8 +48,8 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      DOMAIN: ${DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      DOMAIN: ${DOMAIN:?Falta DOMAIN en deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?Falta ACME_EMAIL en deploy/.env (correo para Let's Encrypt)}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -60,7 +60,7 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     depends_on:
-      db:
+      backend:
         condition: service_healthy
     environment:
       PGHOST: db

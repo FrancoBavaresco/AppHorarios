@@ -23,7 +23,7 @@ class OpsIntegrationTest {
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.components").doesNotExist());
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
-        mvc.perform(get("/actuator/env")).andExpect(status().isForbidden());
-        mvc.perform(get("/actuator/beans")).andExpect(status().isForbidden());
+        mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/actuator/beans")).andExpect(status().isUnauthorized());
     }
 }
