@@ -3,6 +3,12 @@ package com.shiftmanager.employee;
 import com.shiftmanager.audit.AuditService;
 import com.shiftmanager.auth.User;
 import com.shiftmanager.auth.UserRepository;
+import com.shiftmanager.branch.Branch;
+import com.shiftmanager.branch.BranchAssignment;
+import com.shiftmanager.branch.BranchAssignmentRepository;
+import com.shiftmanager.branch.BranchDtos.AssignmentResponse;
+import com.shiftmanager.branch.BranchDtos.TransferRequest;
+import com.shiftmanager.branch.BranchService;
 import com.shiftmanager.common.error.ConflictException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.AppProperties;
@@ -14,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Function;
@@ -34,10 +41,13 @@ public class EmployeeService {
     private final CompanyRepository companies;
     private final AuditService audit;
     private final AppProperties props;
+    private final BranchService branches;
+    private final BranchAssignmentRepository assignments;
 
     public EmployeeService(MembershipRepository memberships, EmployeeProfileRepository profiles,
                            InvitationRepository invitations, UserRepository users, CompanyRepository companies,
-                           AuditService audit, AppProperties props) {
+                           AuditService audit, AppProperties props,
+                           BranchService branches, BranchAssignmentRepository assignments) {
         this.memberships = memberships;
         this.profiles = profiles;
         this.invitations = invitations;
@@ -45,6 +55,8 @@ public class EmployeeService {
         this.companies = companies;
         this.audit = audit;
         this.props = props;
+        this.branches = branches;
+        this.assignments = assignments;
     }
 
     // ------------------------------------------------------------------ consultas
@@ -53,9 +65,11 @@ public class EmployeeService {
     public List<EmployeeResponse> list(CurrentUser cu, boolean includeInactive) {
         Map<Long, EmployeeProfile> byMembership = profiles.findByCompanyId(cu.companyId()).stream()
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), Function.identity()));
+        Map<Long, BranchAssignment> current = assignments.findCurrentByCompany(cu.companyId()).stream()
+                .collect(Collectors.toMap(a -> a.getMembership().getId(), Function.identity()));
         return memberships.findByCompany(cu.companyId()).stream()
                 .filter(m -> includeInactive || m.isActive())
-                .map(m -> toResponse(m, byMembership.get(m.getId())))
+                .map(m -> toResponse(m, byMembership.get(m.getId()), current.get(m.getId())))
                 .toList();
     }
 
@@ -80,6 +94,8 @@ public class EmployeeService {
         Company company = companies.findById(cu.companyId()).orElseThrow(() -> new NotFoundException("Empresa no encontrada"));
         Role role = req.role() == null ? Role.EMPLOYEE : req.role();
         WorkData work = normalize(req.work());
+        Branch branch = branches.resolve(cu.companyId(), req.branchId());
+        if (!branch.isActive()) throw new ConflictException("La sucursal está desactivada.");
         checkCodeFree(cu.companyId(), work.employeeCode(), null);
 
         User user = users.findByEmail(req.email()).orElse(null);
@@ -93,6 +109,8 @@ public class EmployeeService {
         EmployeeProfile profile = new EmployeeProfile(m);
         apply(profile, work);
         profiles.save(profile);
+        LocalDate start = work.hireDate() != null && work.hireDate().isBefore(LocalDate.now()) ? work.hireDate() : LocalDate.now();
+        BranchAssignment assignment = branches.assignInitial(cu.userId(), m, branch, start);
 
         // Un usuario que ya tiene cuenta (en otra empresa) entra con su contraseña: no necesita invitación.
         InvitationLink link = user.hasPassword() ? null : issueInvitation(cu, m);
@@ -101,8 +119,9 @@ public class EmployeeService {
         details.put("email", user.getEmail());
         details.put("role", role.name());
         details.put("existingAccount", user.hasPassword());
+        details.put("branch", branch.getName());
         audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_CREATED", ENTITY, m.getId(), details);
-        return new CreateEmployeeResponse(toResponse(m, profile), link);
+        return new CreateEmployeeResponse(toResponse(m, profile, assignment), link);
     }
 
     // ------------------------------------------------------------------ modificación
@@ -140,6 +159,7 @@ public class EmployeeService {
         diff(changes, "hireDate", profile.getHireDate(), work.hireDate());
         diff(changes, "weeklyHours", profile.getWeeklyHours(), work.weeklyHours());
         diff(changes, "notes", profile.getNotes(), work.notes());
+        diff(changes, "floater", profile.isFloater(), work.floater());
         apply(profile, work);
 
         if (!changes.isEmpty()) {
@@ -180,6 +200,22 @@ public class EmployeeService {
         return link;
     }
 
+    // ------------------------------------------------------------------ sucursal (rotaciones)
+
+    @Transactional
+    public EmployeeResponse transfer(CurrentUser cu, Long id, TransferRequest req) {
+        Membership m = find(cu, id);
+        if (!m.isActive()) throw new ConflictException("Reactivá al empleado antes de trasladarlo.");
+        branches.transfer(cu, m, req.branchId(), req.startDate());
+        return get(cu, id);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AssignmentResponse> branchHistory(CurrentUser cu, Long id) {
+        find(cu, id);
+        return assignments.findHistory(id).stream().map(AssignmentResponse::from).toList();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private InvitationLink issueInvitation(CurrentUser cu, Membership m) {
@@ -214,6 +250,10 @@ public class EmployeeService {
     }
 
     private EmployeeResponse toResponse(Membership m, EmployeeProfile p) {
+        return toResponse(m, p, assignments.findCurrent(m.getId()).orElse(null));
+    }
+
+    private EmployeeResponse toResponse(Membership m, EmployeeProfile p, BranchAssignment a) {
         User u = m.getUser();
         EmployeeStatus status = !m.isActive() ? EmployeeStatus.INACTIVE
                 : !u.hasPassword() ? EmployeeStatus.INVITED : EmployeeStatus.ACTIVE;
@@ -222,17 +262,20 @@ public class EmployeeService {
                 p == null ? null : p.getEmployeeCode(), p == null ? null : p.getPosition(),
                 p == null ? null : p.getPhone(), p == null ? null : p.getHireDate(),
                 p == null ? null : p.getWeeklyHours(), p == null ? null : p.getNotes(),
-                m.getCreatedAt(), namesEditable(u));
+                m.getCreatedAt(), namesEditable(u),
+                a == null ? null : a.getBranch().getId(), a == null ? null : a.getBranch().getName(),
+                p != null && p.isFloater());
     }
 
     private static void apply(EmployeeProfile p, WorkData w) {
-        p.update(w.employeeCode(), w.position(), w.phone(), w.hireDate(), w.weeklyHours(), w.notes());
+        p.update(w.employeeCode(), w.position(), w.phone(), w.hireDate(), w.weeklyHours(), w.notes(),
+                Boolean.TRUE.equals(w.floater()));
     }
 
     private static WorkData normalize(WorkData w) {
-        if (w == null) return new WorkData(null, null, null, null, null, null);
+        if (w == null) return new WorkData(null, null, null, null, null, null, false);
         return new WorkData(trim(w.employeeCode()), trim(w.position()), trim(w.phone()), w.hireDate(),
-                w.weeklyHours(), trim(w.notes()));
+                w.weeklyHours(), trim(w.notes()), Boolean.TRUE.equals(w.floater()));
     }
 
     private static String trim(String s) {

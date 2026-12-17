@@ -5,43 +5,24 @@ import ScheduleGrid from '../../components/schedule/ScheduleGrid'
 import ShiftDialog from '../../components/schedule/ShiftDialog'
 import { Alert, Button, Card, Modal, Notice } from '../../components/ui'
 import { ApiError } from '../../services/api'
+import { branchesApi } from '../../services/branches'
 import { schedulesApi } from '../../services/schedules'
+import type { Branch } from '../../types/branch'
 import type { AuditEntry, Issue, ScheduleDetail, Shift, ShiftInput, VersionSummary } from '../../types/schedule'
 import { addDays, daysOfMonth, mondayOf, monthLabel, shortDate } from '../../utils/dates'
 import { formatDateTime } from '../../utils/format'
-import { StatusPill } from './SchedulesPage'
+import { actionLabels, describeChange } from '../../utils/history'
+import { StatusPill } from '../branches/BranchSchedules'
 
 type Tab = 'issues' | 'changes' | 'versions'
 type Dialog =
-  | { kind: 'shift'; shift?: Shift; membershipId: number; workDate: string }
+  | { kind: 'shift'; shift?: Shift; membershipId: number | null; workDate: string }
   | { kind: 'copy' }
   | { kind: 'publish' }
   | { kind: 'version'; n: number }
   | null
 
-const actionLabels: Record<string, string> = {
-  SCHEDULE_CREATED: 'Calendario creado',
-  SCHEDULE_PUBLISHED: 'Publicado',
-  SHIFT_CREATED: 'Turno agregado',
-  SHIFT_UPDATED: 'Turno modificado',
-  SHIFT_DELETED: 'Turno quitado',
-  SHIFTS_COPIED: 'Turnos copiados',
-}
-
 const severityStyle = { ERROR: 'border-red-200 bg-red-50 text-red-800', WARNING: 'border-amber-200 bg-amber-50 text-amber-900', INFO: 'border-slate-200 bg-slate-50 text-slate-600' }
-
-function describeChange(e: AuditEntry) {
-  if (!e.details) return null
-  try {
-    const d = JSON.parse(e.details) as Record<string, unknown>
-    if (d.before && d.after) return `${d.before} → ${d.after}`
-    if (d.after) return String(d.after)
-    if (d.before) return String(d.before)
-    if (d.version) return `Versión ${d.version} · ${d.shifts} turnos`
-    if (d.created) return `${d.created} turnos (${d.from} a ${d.to} → ${d.target})`
-    return null
-  } catch { return null }
-}
 
 export default function ScheduleEditorPage() {
   const id = Number(useParams().id)
@@ -57,6 +38,10 @@ export default function ScheduleEditorPage() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     params.get('copied') ? { ok: true, text: `Calendario creado con ${params.get('copied')} turnos copiados del mes anterior.` } : null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [branches, setBranches] = useState<Branch[]>([])
+  const [exporting, setExporting] = useState(false)
+
+  useEffect(() => { branchesApi.list().then(setBranches).catch(() => {}) }, [])
 
   const reload = useCallback(async () => {
     const [d, i, c, v] = await Promise.all([
@@ -94,9 +79,9 @@ export default function ScheduleEditorPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/schedules" className="text-sm text-indigo-600 hover:underline">← Horarios</Link>
+      <Link to={`/branches/${schedule.branchId}`} className="text-sm text-indigo-600 hover:underline">← {schedule.branchName}</Link>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">{monthLabel(schedule.year, schedule.month)}</h1>
+        <h1 className="text-2xl font-bold">{monthLabel(schedule.year, schedule.month)} <span className="font-normal text-slate-500">· {schedule.branchName}</span></h1>
         <StatusPill s={schedule} />
         <span className="text-xs text-slate-500">Zona horaria: {data.timeZone}</span>
       </div>
@@ -124,17 +109,25 @@ export default function ScheduleEditorPage() {
         <div className="ml-auto flex flex-wrap gap-2">
           <button onClick={() => setDialog({ kind: 'copy' })}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
-            Copiar día / semana
+            Copiar horarios
+          </button>
+          <button disabled={exporting}
+                  onClick={async () => {
+                    setExporting(true)
+                    try { await schedulesApi.exportExcel(id) } catch { setMessage({ ok: false, text: 'No se pudo exportar.' }) } finally { setExporting(false) }
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
+            {exporting ? 'Exportando…' : 'Exportar Excel'}
           </button>
           <Button onClick={() => setDialog({ kind: 'publish' })}>{published ? 'Publicar nueva versión' : 'Publicar'}</Button>
         </div>
       </div>
 
       {data.employees.length === 0 ? (
-        <Card><p className="text-sm text-slate-500">No hay empleados activos. <Link to="/employees/new" className="text-indigo-600 hover:underline">Agregá uno</Link> para planificar.</p></Card>
+        <Card><p className="text-sm text-slate-500">La sucursal no tiene personal. <Link to={`/employees/new?branchId=${schedule.branchId}`} className="text-indigo-600 hover:underline">Agregá un empleado</Link> o trasladá a alguien para planificar.</p></Card>
       ) : (
         <ScheduleGrid days={visibleDays.filter((d) => d >= first && d <= last)} employees={data.employees}
-                      shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable
+                      shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere}
                       onCellClick={(membershipId, workDate) => setDialog({ kind: 'shift', membershipId, workDate })}
                       onShiftClick={(s) => setDialog({ kind: 'shift', shift: s, membershipId: s.membershipId, workDate: s.workDate })} />
       )}
@@ -145,7 +138,7 @@ export default function ScheduleEditorPage() {
             <span className="h-3 w-3 rounded" style={{ backgroundColor: t.color }} />{t.name}
           </span>
         ))}
-        <span>⁺ termina al día siguiente · <span className="inline-block h-2 w-2 rounded-full bg-amber-500" /> alerta</span>
+        <span>⁺ termina al día siguiente · <span className="inline-block h-2 w-2 rounded-full bg-amber-500" /> alerta · <span className="inline-block h-3 w-4 rounded border border-dashed border-slate-400 align-middle" /> en otra sucursal</span>
       </div>
 
       <Card className="p-0">
@@ -211,8 +204,9 @@ export default function ScheduleEditorPage() {
                      onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'copy' && (
-        <CopyDialog defaultDate={view === 'week' ? week : first}
-                    onCopy={async (a, b, c) => { const r = await schedulesApi.copy(id, a, b, c); await reload(); return r }}
+        <CopyDialog defaultDate={view === 'week' ? week : first} year={schedule.year} month={schedule.month}
+                    branchId={schedule.branchId} branches={branches.filter((b) => b.active || b.id === schedule.branchId)}
+                    onCopy={async (a, b, c, src) => { const r = await schedulesApi.copy(id, a, b, c, src); await reload(); return r }}
                     onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'publish' && (
@@ -251,7 +245,7 @@ function PublishDialog({ published, errors, warnings, onPublish, onClose }: {
     <Modal title={published ? 'Publicar nueva versión' : 'Publicar calendario'} onClose={onClose}>
       <div className="space-y-4 text-sm">
         {error && <Alert>{error}</Alert>}
-        <p>Todo el personal podrá ver el calendario y recibirá una notificación. Se guarda una copia de esta versión en el historial.</p>
+        <p>El personal de la sucursal (y quien tenga turnos en ella) podrá ver el calendario y recibirá una notificación. Se guarda una copia de esta versión en el historial.</p>
         {(errors > 0 || warnings > 0) && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">Hay {errors} errores y {warnings} advertencias de planificación. Podés publicar igual.</p>
         )}

@@ -1,0 +1,157 @@
+package com.shiftmanager.branch;
+
+import com.shiftmanager.audit.AuditService;
+import com.shiftmanager.audit.AuditService.AuditEntry;
+import com.shiftmanager.branch.BranchDtos.*;
+import com.shiftmanager.common.error.ConflictException;
+import com.shiftmanager.common.error.InvalidRequestException;
+import com.shiftmanager.common.error.NotFoundException;
+import com.shiftmanager.common.security.CurrentUser;
+import com.shiftmanager.employee.Membership;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Sucursales de la empresa y la sucursal base de cada empleado (con historial de traslados). */
+@Service
+public class BranchService {
+    public static final String ENTITY = "Branch";
+    public static final String DEFAULT_NAME = "Sucursal principal";
+
+    private final BranchRepository branches;
+    private final BranchAssignmentRepository assignments;
+    private final AuditService audit;
+
+    public BranchService(BranchRepository branches, BranchAssignmentRepository assignments, AuditService audit) {
+        this.branches = branches;
+        this.assignments = assignments;
+        this.audit = audit;
+    }
+
+    // ------------------------------------------------------------------ sucursales
+
+    @Transactional(readOnly = true)
+    public List<BranchResponse> list(CurrentUser cu) {
+        return branches.findByCompanyIdOrderByActiveDescNameAsc(cu.companyId()).stream()
+                .map(b -> new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(),
+                        assignments.countActiveCurrent(b.getId())))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BranchResponse get(CurrentUser cu, Long id) {
+        Branch b = find(cu.companyId(), id);
+        return new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(), assignments.countActiveCurrent(id));
+    }
+
+    @Transactional
+    public Branch createDefault(Long companyId) {
+        return branches.save(new Branch(companyId, DEFAULT_NAME, null));
+    }
+
+    @Transactional
+    public BranchResponse create(CurrentUser cu, BranchRequest req) {
+        if (branches.nameTaken(cu.companyId(), req.name().trim(), null)) {
+            throw new ConflictException("Ya existe una sucursal con ese nombre.");
+        }
+        Branch b = branches.save(new Branch(cu.companyId(), req.name(), req.address()));
+        audit.record(cu.companyId(), cu.userId(), "BRANCH_CREATED", ENTITY, b.getId(), Map.of("name", b.getName()));
+        return get(cu, b.getId());
+    }
+
+    @Transactional
+    public BranchResponse update(CurrentUser cu, Long id, BranchRequest req) {
+        Branch b = find(cu.companyId(), id);
+        if (branches.nameTaken(cu.companyId(), req.name().trim(), id)) {
+            throw new ConflictException("Ya existe una sucursal con ese nombre.");
+        }
+        String before = b.getName();
+        b.update(req.name(), req.address());
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("name", before.equals(b.getName()) ? b.getName() : before + " → " + b.getName());
+        details.put("address", b.getAddress() == null ? "—" : b.getAddress());
+        audit.record(cu.companyId(), cu.userId(), "BRANCH_UPDATED", ENTITY, id, details);
+        return get(cu, id);
+    }
+
+    @Transactional
+    public BranchResponse setActive(CurrentUser cu, Long id, boolean active) {
+        Branch b = find(cu.companyId(), id);
+        if (b.isActive() == active) return get(cu, id);
+        if (!active) {
+            if (assignments.countActiveCurrent(id) > 0) {
+                throw new ConflictException("Trasladá a su personal antes de desactivar la sucursal.");
+            }
+            if (branches.findByCompanyIdAndActiveTrueOrderByNameAsc(cu.companyId()).size() <= 1) {
+                throw new ConflictException("La empresa debe tener al menos una sucursal activa.");
+            }
+        }
+        b.setActive(active);
+        audit.record(cu.companyId(), cu.userId(), active ? "BRANCH_ACTIVATED" : "BRANCH_DEACTIVATED", ENTITY, id, null);
+        return get(cu, id);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuditEntry> history(CurrentUser cu, Long id) {
+        find(cu.companyId(), id);
+        return audit.history(cu.companyId(), ENTITY, id);
+    }
+
+    public Branch find(Long companyId, Long id) {
+        return branches.findByIdAndCompanyId(id, companyId)
+                .orElseThrow(() -> new NotFoundException("Sucursal no encontrada"));
+    }
+
+    /** La sucursal indicada, o la única activa si no se indicó ninguna. */
+    public Branch resolve(Long companyId, Long branchId) {
+        if (branchId != null) return find(companyId, branchId);
+        List<Branch> active = branches.findByCompanyIdAndActiveTrueOrderByNameAsc(companyId);
+        if (active.size() == 1) return active.getFirst();
+        throw new InvalidRequestException("Indicá la sucursal.");
+    }
+
+    // ------------------------------------------------------------------ asignaciones y traslados
+
+    /** Primera asignación de un empleado nuevo. */
+    @Transactional
+    public BranchAssignment assignInitial(Long actorId, Membership m, Branch b, LocalDate start) {
+        if (!b.isActive()) throw new ConflictException("La sucursal está desactivada.");
+        return assignments.save(new BranchAssignment(m, b, start, actorId));
+    }
+
+    /** Traslado (rotación): cierra la asignación vigente el día anterior y abre la nueva. */
+    @Transactional
+    public BranchAssignment transfer(CurrentUser cu, Membership m, Long branchId, LocalDate start) {
+        Branch target = find(cu.companyId(), branchId);
+        if (!target.isActive()) throw new ConflictException("La sucursal está desactivada.");
+        var current = assignments.findCurrent(m.getId()).orElse(null);
+        String who = m.getUser().getFirstName() + " " + m.getUser().getLastName();
+        if (current != null) {
+            if (current.getBranch().getId().equals(target.getId())) {
+                throw new ConflictException(who + " ya pertenece a " + target.getName() + ".");
+            }
+            if (!start.isAfter(current.getStartDate())) {
+                throw new InvalidRequestException("El traslado debe ser posterior al " + current.getStartDate() + ".");
+            }
+            current.close(start.minusDays(1));
+            assignments.flush(); // libera el índice único de la asignación vigente
+        }
+        BranchAssignment next = assignments.save(new BranchAssignment(m, target, start, cu.userId()));
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("employee", who);
+        details.put("from", current == null ? "—" : current.getBranch().getName());
+        details.put("to", target.getName());
+        details.put("startDate", start.toString());
+        audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_TRANSFERRED", "Membership", m.getId(), details);
+        audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_TRANSFERRED_IN", ENTITY, target.getId(), details);
+        if (current != null) {
+            audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_TRANSFERRED_OUT", ENTITY, current.getBranch().getId(), details);
+        }
+        return next;
+    }
+}

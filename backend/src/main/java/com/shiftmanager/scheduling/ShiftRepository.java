@@ -5,18 +5,20 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface ShiftRepository extends JpaRepository<Shift, Long> {
 
     @Query("""
-            select s from Shift s join fetch s.membership m join fetch m.user left join fetch s.shiftType
+            select s from Shift s left join fetch s.membership m left join fetch m.user left join fetch s.shiftType
             where s.scheduleId = :scheduleId and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
             order by s.workDate, s.startsAt
             """)
     List<Shift> findLiveBySchedule(Long scheduleId);
 
+    /** Turnos asignados (no vacantes) de toda la empresa en el rango: reglas que miran a la persona. */
     @Query("""
             select s from Shift s join fetch s.membership m join fetch m.user left join fetch s.shiftType
             where s.companyId = :companyId and s.workDate between :from and :to
@@ -25,13 +27,32 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             """)
     List<Shift> findLiveByCompanyAndDates(Long companyId, LocalDate from, LocalDate to);
 
+    /** Turnos (incluidas vacantes) de los calendarios de una sucursal en el rango. */
     @Query("""
-            select s from Shift s join fetch s.membership left join fetch s.shiftType
+            select s from Shift s left join fetch s.membership m left join fetch m.user left join fetch s.shiftType
+            where s.scheduleId in (select sc.id from Schedule sc where sc.branch.id = :branchId)
+              and s.workDate between :from and :to
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+            order by s.workDate, s.startsAt
+            """)
+    List<Shift> findLiveByBranchAndDates(Long branchId, LocalDate from, LocalDate to);
+
+    /** Turnos de esas personas en otros calendarios (p. ej. franqueros en otras sucursales). */
+    @Query("""
+            select s from Shift s join fetch s.membership m left join fetch s.shiftType
+            where m.id in :membershipIds and s.scheduleId <> :scheduleId and s.workDate between :from and :to
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+            order by s.workDate, s.startsAt
+            """)
+    List<Shift> findElsewhere(Collection<Long> membershipIds, Long scheduleId, LocalDate from, LocalDate to);
+
+    @Query("""
+            select s from Shift s left join fetch s.membership left join fetch s.shiftType
             where s.id = :id and s.scheduleId = :scheduleId
             """)
     Optional<Shift> findInSchedule(Long id, Long scheduleId);
 
-    /** Turnos de trabajo del empleado que se superponen con [start, end). */
+    /** Turnos de trabajo del empleado que se superponen con [start, end), en cualquier sucursal. */
     @Query("""
             select count(s) > 0 from Shift s
             where s.membership.id = :membershipId and s.dayOff = false
@@ -41,7 +62,7 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             """)
     boolean overlaps(Long membershipId, Instant start, Instant end, Long excludeId);
 
-    /** Algún turno (trabajo o franco) del empleado en ese día. */
+    /** Algún turno (trabajo o franco) del empleado en ese día, en cualquier sucursal. */
     @Query("""
             select s from Shift s
             where s.membership.id = :membershipId and s.workDate = :date

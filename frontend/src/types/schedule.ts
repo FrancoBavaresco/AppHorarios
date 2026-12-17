@@ -13,6 +13,8 @@ export interface ShiftType {
 
 export interface ScheduleSummary {
   id: number
+  branchId: number
+  branchName: string
   year: number
   month: number
   status: ScheduleStatus
@@ -22,8 +24,9 @@ export interface ScheduleSummary {
 
 export interface Shift {
   id: number
-  membershipId: number
-  employeeName: string
+  /** null = turno vacante */
+  membershipId: number | null
+  employeeName: string | null
   workDate: string
   shiftTypeId: number | null
   startTime: string | null
@@ -44,6 +47,20 @@ export interface PlanEmployee {
   position: string | null
   weeklyHours: number | null
   active: boolean
+  /** Franquero: cubre francos en distintas sucursales. */
+  floater: boolean
+  /** Sucursal base, si no es la de este calendario. */
+  otherBranch: string | null
+}
+
+/** Turno del mismo empleado en otra sucursal. */
+export interface ExternalShift {
+  membershipId: number
+  workDate: string
+  branchName: string
+  startTime: string | null
+  endTime: string | null
+  dayOff: boolean
 }
 
 export interface ScheduleDetail {
@@ -52,10 +69,11 @@ export interface ScheduleDetail {
   shifts: Shift[]
   employees: PlanEmployee[]
   shiftTypes: ShiftType[]
+  elsewhere: ExternalShift[]
 }
 
 export interface ShiftInput {
-  membershipId: number
+  membershipId: number | null
   workDate: string
   shiftTypeId: number | null
   startTime: string | null
@@ -103,4 +121,39 @@ export interface AppNotification {
   entityId: number | null
   createdAt: string
   read: boolean
+}
+
+export interface BranchHistoryEntry extends AuditEntry {
+  scheduleId: number | null
+  scheduleLabel: string | null
+}
+
+export interface EmployeeStats {
+  membershipId: number
+  name: string
+  floater: boolean
+  otherBranch: string | null
+  hours: number
+  shifts: number
+  dayOffs: number
+  nightShifts: number
+  weekendShifts: number
+  expectedHours: number | null
+}
+
+export interface ScheduleStats {
+  schedule: ScheduleSummary
+  totals: {
+    hours: number
+    shifts: number
+    dayOffs: number
+    nightShifts: number
+    vacantShifts: number
+    vacantHours: number
+    uncoveredDays: number
+    employees: number
+  }
+  employees: EmployeeStats[]
+  days: { date: string; people: number; hours: number; vacant: number }[]
+  types: { shiftTypeId: number | null; name: string; color: string; shifts: number; hours: number }[]
 }

@@ -17,9 +17,9 @@ export default function DashboardPage() {
       {isManager && <ManagerPanel />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card>
-          <h2 className="font-semibold">Horarios</h2>
+          <h2 className="font-semibold">Sucursales y horarios</h2>
           {isManager
-            ? <p className="mt-1 text-sm text-slate-500">Planificá y publicá los calendarios mensuales. <Link to="/schedules" className="font-medium text-indigo-600 hover:underline">Ir a horarios</Link></p>
+            ? <p className="mt-1 text-sm text-slate-500">Planificá, copiá y exportá los calendarios de cada sucursal. <Link to="/branches" className="font-medium text-indigo-600 hover:underline">Ir a sucursales</Link></p>
             : <p className="mt-1 text-sm text-slate-500">Tu calendario mensual y semanal — disponible en la Fase 4.</p>}
         </Card>
         <Card>

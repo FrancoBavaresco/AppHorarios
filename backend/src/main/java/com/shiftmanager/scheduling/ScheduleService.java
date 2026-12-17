@@ -4,6 +4,10 @@ import com.shiftmanager.audit.AuditService;
 import com.shiftmanager.audit.AuditService.AuditEntry;
 import com.shiftmanager.auth.User;
 import com.shiftmanager.auth.UserRepository;
+import com.shiftmanager.branch.Branch;
+import com.shiftmanager.branch.BranchAssignment;
+import com.shiftmanager.branch.BranchAssignmentRepository;
+import com.shiftmanager.branch.BranchService;
 import com.shiftmanager.common.error.ConflictException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.CurrentUser;
@@ -19,6 +23,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.*;
@@ -40,11 +45,14 @@ public class ScheduleService {
     private final AuditService audit;
     private final NotificationService notifications;
     private final JsonMapper json;
+    private final BranchService branches;
+    private final BranchAssignmentRepository assignments;
 
     public ScheduleService(ScheduleRepository schedules, ScheduleVersionRepository versions, ShiftRepository shifts,
                            ShiftService shiftService, ShiftTypeService shiftTypes, MembershipRepository memberships,
                            UserRepository users, EmployeeProfileRepository profiles, SchedulingSupport support, AuditService audit,
-                           NotificationService notifications, JsonMapper json) {
+                           NotificationService notifications, JsonMapper json,
+                           BranchService branches, BranchAssignmentRepository assignments) {
         this.schedules = schedules;
         this.versions = versions;
         this.shifts = shifts;
@@ -57,11 +65,15 @@ public class ScheduleService {
         this.audit = audit;
         this.notifications = notifications;
         this.json = json;
+        this.branches = branches;
+        this.assignments = assignments;
     }
 
     @Transactional(readOnly = true)
-    public List<ScheduleSummary> list(CurrentUser cu) {
-        return schedules.findByCompanyIdOrderByYearDescMonthDesc(cu.companyId()).stream()
+    public List<ScheduleSummary> list(CurrentUser cu, Long branchId) {
+        List<Schedule> all = branchId == null ? schedules.findByCompany(cu.companyId())
+                : schedules.findByBranch(cu.companyId(), branches.find(cu.companyId(), branchId).getId());
+        return all.stream()
                 .filter(s -> cu.isManager() || s.isPublished()) // los empleados solo ven lo publicado
                 .map(ScheduleSummary::from).toList();
     }
@@ -69,18 +81,19 @@ public class ScheduleService {
     @Transactional
     public CreateScheduleResponse create(CurrentUser cu, CreateScheduleRequest req) {
         YearMonth period = YearMonth.of(req.year(), req.month());
-        if (schedules.findByCompanyIdAndYearAndMonth(cu.companyId(), (short) req.year().intValue(),
-                (short) req.month().intValue()).isPresent()) {
-            throw new ConflictException("Ya existe el calendario de " + SchedulingSupport.monthLabel(period) + ".");
+        Branch branch = branches.resolve(cu.companyId(), req.branchId());
+        if (!branch.isActive()) throw new ConflictException("La sucursal está desactivada.");
+        if (schedules.findByBranchAndPeriod(branch.getId(), (short) period.getYear(), (short) period.getMonthValue()).isPresent()) {
+            throw new ConflictException("Ya existe el calendario de " + SchedulingSupport.monthLabel(period) + " en " + branch.getName() + ".");
         }
-        Schedule s = schedules.save(new Schedule(cu.companyId(), period, cu.userId()));
+        Schedule s = schedules.save(new Schedule(branch, period, cu.userId()));
         audit.record(cu.companyId(), cu.userId(), "SCHEDULE_CREATED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
-                Map.of("period", period.toString(), "copyPreviousMonth", req.copyPreviousMonth()));
+                Map.of("period", period.toString(), "branch", branch.getName(), "copyPreviousMonth", req.copyPreviousMonth()));
 
         CopyResult copied = null;
         if (req.copyPreviousMonth()) {
             YearMonth prev = period.minusMonths(1);
-            copied = schedules.findByCompanyIdAndYearAndMonth(cu.companyId(), (short) prev.getYear(), (short) prev.getMonthValue())
+            copied = schedules.findByBranchAndPeriod(branch.getId(), (short) prev.getYear(), (short) prev.getMonthValue())
                     .map(p -> shiftService.copyPreviousMonth(cu, s, p))
                     .orElse(new CopyResult(0, 0, List.of("No existe el calendario de " + SchedulingSupport.monthLabel(prev) + ".")));
         }
@@ -92,21 +105,55 @@ public class ScheduleService {
         Schedule s = visible(cu, id);
         ZoneId zone = support.zone(cu.companyId());
         List<Shift> live = shifts.findLiveBySchedule(s.getId());
+        List<PlanEmployee> employees = planEmployees(cu, s, live);
 
-        Map<Long, EmployeeProfile> byMembership = profiles.findByCompanyId(cu.companyId()).stream()
-                .collect(Collectors.toMap(p -> p.getMembership().getId(), Function.identity()));
-        Set<Long> withShifts = live.stream().map(x -> x.getMembership().getId()).collect(Collectors.toSet());
-        List<PlanEmployee> employees = memberships.findByCompany(cu.companyId()).stream()
-                .filter(m -> (m.isActive() && m.getUser().isActive()) || withShifts.contains(m.getId()))
-                .map(m -> {
-                    EmployeeProfile p = byMembership.get(m.getId());
-                    return new PlanEmployee(m.getId(), m.getUser().getFirstName(), m.getUser().getLastName(),
-                            p == null ? null : p.getPosition(), p == null ? null : p.getWeeklyHours(), m.isActive());
+        LocalDate first = s.period().atDay(1), last = s.period().atEndOfMonth();
+        List<Long> ids = employees.stream().map(PlanEmployee::membershipId).toList();
+        Map<Long, String> branchBySchedule = new HashMap<>();
+        List<ExternalShift> elsewhere = ids.isEmpty() ? List.of()
+                : shifts.findElsewhere(ids, s.getId(), first, last).stream().map(x -> {
+                    String branchName = branchBySchedule.computeIfAbsent(x.getScheduleId(),
+                            sid -> schedules.findById(sid).map(o -> o.getBranch().getName()).orElse(""));
+                    return new ExternalShift(x.getMembership().getId(), x.getWorkDate(), branchName,
+                            x.isDayOff() ? null : x.getStartsAt().atZone(zone).toLocalTime(),
+                            x.isDayOff() ? null : x.getEndsAt().atZone(zone).toLocalTime(), x.isDayOff());
                 }).toList();
 
         return new ScheduleDetail(ScheduleSummary.from(s), zone.getId(),
                 live.stream().map(x -> ShiftResponse.from(x, zone)).toList(), employees,
-                shiftTypes.list(cu.companyId()).stream().map(ShiftTypeResponse::from).toList());
+                shiftTypes.list(cu.companyId()).stream().map(ShiftTypeResponse::from).toList(), elsewhere);
+    }
+
+    /**
+     * Personal que se planifica en el calendario: quienes tienen la sucursal como base en algún día del mes,
+     * los franqueros activos y cualquiera que ya tenga turnos en este calendario.
+     */
+    private List<PlanEmployee> planEmployees(CurrentUser cu, Schedule s, List<Shift> live) {
+        LocalDate first = s.period().atDay(1), last = s.period().atEndOfMonth();
+        Long branchId = s.getBranch().getId();
+        Map<Long, EmployeeProfile> byMembership = profiles.findByCompanyId(cu.companyId()).stream()
+                .collect(Collectors.toMap(p -> p.getMembership().getId(), Function.identity()));
+        Set<Long> base = assignments.findByBranchDuring(branchId, first, last).stream()
+                .map(a -> a.getMembership().getId()).collect(Collectors.toSet());
+        Map<Long, String> currentBranch = assignments.findCurrentByCompany(cu.companyId()).stream()
+                .collect(Collectors.toMap(a -> a.getMembership().getId(), a -> a.getBranch().getName()));
+        Set<Long> withShifts = live.stream().filter(x -> !x.isVacant())
+                .map(x -> x.getMembership().getId()).collect(Collectors.toSet());
+
+        List<PlanEmployee> out = new ArrayList<>();
+        for (var m : memberships.findByCompany(cu.companyId())) {
+            EmployeeProfile p = byMembership.get(m.getId());
+            boolean floater = p != null && p.isFloater();
+            boolean usable = m.isActive() && m.getUser().isActive();
+            if (!withShifts.contains(m.getId()) && !(usable && (base.contains(m.getId()) || floater))) continue;
+            String other = base.contains(m.getId()) ? null : currentBranch.get(m.getId());
+            out.add(new PlanEmployee(m.getId(), m.getUser().getFirstName(), m.getUser().getLastName(),
+                    p == null ? null : p.getPosition(), p == null ? null : p.getWeeklyHours(), m.isActive(),
+                    floater, other));
+        }
+        // primero el personal de la sucursal, después franqueros y personal de otras sucursales
+        out.sort(Comparator.comparing((PlanEmployee e) -> e.otherBranch() != null).thenComparing(PlanEmployee::floater));
+        return out;
     }
 
     /** Publica (o republica) el calendario: guarda una instantánea inmutable y notifica al plantel. */
@@ -125,11 +172,18 @@ public class ScheduleService {
                 Map.of("version", number, "shifts", snapshot.size()));
 
         String label = SchedulingSupport.monthLabel(s.period());
+        // Se avisa al personal de la sucursal y a quien tenga turnos en este calendario (p. ej. franqueros).
+        Set<Long> involved = new HashSet<>();
+        assignments.findByBranchDuring(s.getBranch().getId(), s.period().atDay(1), s.period().atEndOfMonth())
+                .forEach(a -> involved.add(a.getMembership().getId()));
+        shifts.findLiveBySchedule(s.getId()).stream().filter(x -> !x.isVacant())
+                .forEach(x -> involved.add(x.getMembership().getId()));
         List<Long> recipients = memberships.findByCompany(cu.companyId()).stream()
-                .filter(m -> m.isActive() && m.getUser().isActive())
+                .filter(m -> involved.contains(m.getId()) && m.isActive() && m.getUser().isActive())
                 .map(m -> m.getUser().getId()).filter(uid -> !uid.equals(cu.userId())).toList();
         notifications.notify(cu.companyId(), recipients, NotificationType.SCHEDULE_PUBLISHED,
-                firstTime ? "Se publicó el horario de " + label : "Se actualizó el horario de " + label + " (versión " + number + ")",
+                (firstTime ? "Se publicó el horario de " + label : "Se actualizó el horario de " + label + " (versión " + number + ")")
+                        + " · " + s.getBranch().getName(),
                 summary, SchedulingSupport.AUDIT_ENTITY, s.getId());
         return toSummary(v, names(List.of(cu.userId())));
     }
@@ -156,6 +210,22 @@ public class ScheduleService {
     public List<AuditEntry> changes(CurrentUser cu, Long id) {
         Schedule s = support.schedule(cu, id);
         return audit.history(cu.companyId(), SchedulingSupport.AUDIT_ENTITY, s.getId());
+    }
+
+    /** Historial de una sucursal: sus altas, traslados y los cambios de todos sus calendarios. */
+    @Transactional(readOnly = true)
+    public List<BranchHistoryEntry> branchHistory(CurrentUser cu, Long branchId) {
+        Branch b = branches.find(cu.companyId(), branchId);
+        List<BranchHistoryEntry> out = new ArrayList<>();
+        audit.history(cu.companyId(), BranchService.ENTITY, b.getId())
+                .forEach(e -> out.add(new BranchHistoryEntry(e.at(), e.action(), e.actorName(), e.details(), null, null)));
+        for (Schedule s : schedules.findByBranch(cu.companyId(), b.getId())) {
+            String label = SchedulingSupport.monthLabel(s.period());
+            audit.history(cu.companyId(), SchedulingSupport.AUDIT_ENTITY, s.getId())
+                    .forEach(e -> out.add(new BranchHistoryEntry(e.at(), e.action(), e.actorName(), e.details(), s.getId(), label)));
+        }
+        out.sort(Comparator.comparing(BranchHistoryEntry::at).reversed());
+        return out;
     }
 
     private Schedule visible(CurrentUser cu, Long id) {

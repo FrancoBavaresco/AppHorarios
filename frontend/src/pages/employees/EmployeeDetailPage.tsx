@@ -3,10 +3,12 @@ import { Link, useParams } from 'react-router-dom'
 import { roleLabel, StatusBadge } from '../../components/EmployeeBadges'
 import EmployeeForm from '../../components/EmployeeForm'
 import InviteLinkBox from '../../components/InviteLinkBox'
-import { Alert, Card } from '../../components/ui'
+import { Alert, Button, Card, Field, Modal, SelectField } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { ApiError } from '../../services/api'
+import { branchesApi } from '../../services/branches'
 import { employeesApi, type EmployeeInput } from '../../services/employees'
+import type { Branch, BranchAssignment } from '../../types/branch'
 import type { Employee, HistoryEntry, InvitationLink } from '../../types/employee'
 import { formatDate, formatDateTime, fullName } from '../../utils/format'
 
@@ -17,15 +19,23 @@ const actionLabels: Record<string, string> = {
   EMPLOYEE_ACTIVATED: 'Reactivado',
   INVITATION_RESENT: 'Nueva invitación generada',
   INVITATION_ACCEPTED: 'Aceptó la invitación',
+  EMPLOYEE_TRANSFERRED: 'Traslado de sucursal',
 }
 
 const fieldLabels: Record<string, string> = {
   name: 'Nombre', role: 'Rol', employeeCode: 'Código', position: 'Puesto', phone: 'Teléfono',
-  hireDate: 'Ingreso', weeklyHours: 'Hs/sem', notes: 'Observaciones', email: 'Correo',
+  hireDate: 'Ingreso', weeklyHours: 'Hs/sem', notes: 'Observaciones', email: 'Correo', floater: 'Franquero',
 }
 
 function describe(details: string | null, action: string) {
-  if (!details || action !== 'EMPLOYEE_UPDATED') return null
+  if (!details) return null
+  if (action === 'EMPLOYEE_TRANSFERRED') {
+    try {
+      const d = JSON.parse(details) as Record<string, string>
+      return `${d.from} → ${d.to} desde el ${formatDate(d.startDate)}`
+    } catch { return null }
+  }
+  if (action !== 'EMPLOYEE_UPDATED') return null
   try {
     return Object.entries(JSON.parse(details) as Record<string, unknown>)
       .map(([k, v]) => `${fieldLabels[k] ?? k}: ${String(v)}`).join(' · ')
@@ -42,11 +52,16 @@ export default function EmployeeDetailPage() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const [assignments, setAssignments] = useState<BranchAssignment[]>([])
+  const [branches, setBranches] = useState<Branch[]>([])
+  const [transferring, setTransferring] = useState(false)
 
   const reload = useCallback(async () => {
-    const [e, h] = await Promise.all([employeesApi.get(id), employeesApi.history(id)])
+    const [e, h, a, b] = await Promise.all([employeesApi.get(id), employeesApi.history(id), branchesApi.assignments(id), branchesApi.list()])
     setEmployee(e)
     setHistory(h)
+    setAssignments(a)
+    setBranches(b)
   }, [id])
 
   useEffect(() => {
@@ -55,6 +70,7 @@ export default function EmployeeDetailPage() {
 
   if (!employee) return message ? <Alert>{message.text}</Alert> : <p className="text-slate-500">Cargando…</p>
   const isSelf = employee.userId === me?.userId
+  const today = new Date().toISOString().slice(0, 10)
 
   async function run(action: () => Promise<unknown>, okText: string) {
     setBusy(true)
@@ -118,6 +134,9 @@ export default function EmployeeDetailPage() {
             Generar nueva invitación
           </button>
         )}
+        {employee.status !== 'INACTIVE' && branches.filter((b) => b.active).length > 1 && (
+          <button className={`${btn} border-slate-300 bg-white hover:bg-slate-50`} onClick={() => setTransferring(true)}>Trasladar de sucursal</button>
+        )}
         {!isSelf && (
           <button disabled={busy} onClick={toggleActive}
                   className={`${btn} ${employee.status === 'INACTIVE' ? 'border-green-300 text-green-700 hover:bg-green-50' : 'border-red-300 text-red-700 hover:bg-red-50'} bg-white`}>
@@ -146,6 +165,8 @@ export default function EmployeeDetailPage() {
           <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             {([
               ['Correo', employee.email],
+              ['Sucursal', employee.branchName ?? '—'],
+              ['Franquero', employee.floater ? 'Sí, cubre francos en todas las sucursales' : 'No'],
               ['Código', employee.employeeCode ?? '—'],
               ['Puesto', employee.position ?? '—'],
               ['Teléfono', employee.phone ?? '—'],
@@ -157,6 +178,22 @@ export default function EmployeeDetailPage() {
             ))}
             {employee.notes && <div className="sm:col-span-2"><dt className="text-slate-500">Observaciones</dt><dd className="whitespace-pre-line">{employee.notes}</dd></div>}
           </dl>
+        )}
+      </Card>
+
+      <Card>
+        <h2 className="mb-3 font-semibold">Sucursales</h2>
+        {assignments.length === 0 ? <p className="text-sm text-slate-500">Sin sucursal asignada.</p> : (
+          <ul className="divide-y divide-slate-100 text-sm">
+            {assignments.map((a, i) => (
+              <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <Link to={`/branches/${a.branchId}`} className="font-medium text-indigo-700 hover:underline">{a.branchName}</Link>
+                <span className="text-slate-500">
+                  {a.startDate > today ? <span className="font-medium text-sky-700">programado desde el {formatDate(a.startDate)}</span> : <>{formatDate(a.startDate)} – {a.endDate ? formatDate(a.endDate) : <span className="font-medium text-green-700">actual</span>}</>}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
 
@@ -175,6 +212,53 @@ export default function EmployeeDetailPage() {
           </ol>
         )}
       </Card>
+
+      {transferring && (
+        <TransferDialog current={employee.branchId} branches={branches.filter((b) => b.active)}
+                        onTransfer={async (branchId, startDate) => {
+                          await branchesApi.transfer(id, branchId, startDate)
+                          await reload()
+                          setMessage({ ok: true, text: 'Traslado registrado.' })
+                        }}
+                        onClose={() => setTransferring(false)} />
+      )}
     </div>
+  )
+}
+
+/** Traslado (rotación) a otra sucursal a partir de una fecha: la asignación anterior se cierra el día previo. */
+function TransferDialog({ current, branches, onTransfer, onClose }: {
+  current: number | null; branches: Branch[]; onTransfer: (branchId: number, startDate: string) => Promise<void>; onClose: () => void
+}) {
+  const options = branches.filter((b) => b.id !== current)
+  const [branchId, setBranchId] = useState(options[0]?.id ?? 0)
+  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10))
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function go() {
+    setBusy(true)
+    setError(null)
+    try {
+      await onTransfer(branchId, startDate)
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Trasladar de sucursal" onClose={onClose}>
+      <div className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <SelectField label="Nueva sucursal" name="branchId" value={branchId} onChange={(e) => setBranchId(Number(e.target.value))}>
+          {options.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </SelectField>
+        <Field label="A partir del" name="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+        <p className="text-xs text-slate-500">Desde esa fecha aparece en los calendarios de la nueva sucursal. Los turnos ya cargados no se mueven.</p>
+        <Button onClick={go} disabled={busy || !branchId}>{busy ? 'Guardando…' : 'Trasladar'}</Button>
+      </div>
+    </Modal>
   )
 }

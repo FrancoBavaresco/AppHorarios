@@ -21,7 +21,7 @@ export class ApiError extends Error {
 let onUnauthorized: (() => void) | null = null
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   const token = tokenStore.get()
@@ -39,5 +39,23 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     } catch { /* respuesta sin cuerpo JSON */ }
     throw new ApiError(res.status, detail, errors)
   }
+  return res
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await request(path, init)
   return res.status === 204 ? (undefined as T) : res.json()
+}
+
+/** Descarga un archivo autenticado usando el nombre que indica el servidor. */
+export async function download(path: string): Promise<void> {
+  const res = await request(path)
+  const disposition = res.headers.get('Content-Disposition') ?? ''
+  const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? 'descarga'
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

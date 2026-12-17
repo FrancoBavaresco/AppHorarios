@@ -1,4 +1,4 @@
-import type { Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
+import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
 import { dayNum, hhmm, isWeekend, weekdayShort } from '../../utils/dates'
 
 interface Props {
@@ -8,20 +8,31 @@ interface Props {
   shiftTypes: ShiftType[]
   issues: Issue[]
   editable: boolean
-  onCellClick?: (membershipId: number, date: string) => void
+  /** Turnos de estas personas en otras sucursales. */
+  elsewhere?: ExternalShift[]
+  /** membershipId null = nueva vacante */
+  onCellClick?: (membershipId: number | null, date: string) => void
   onShiftClick?: (shift: Shift) => void
 }
 
 const FALLBACK = '#64748b'
 
 /** Grilla empleados × días con cobertura diaria y total de horas del período visible. */
-export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, onCellClick, onShiftClick }: Props) {
+export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = [], onCellClick, onShiftClick }: Props) {
   const types = new Map(shiftTypes.map((t) => [t.id, t]))
   const cell = new Map<string, Shift[]>()
   for (const s of shifts) {
     const k = `${s.membershipId}|${s.workDate}`
     cell.set(k, [...(cell.get(k) ?? []), s])
   }
+  const external = new Map<string, ExternalShift[]>()
+  for (const x of elsewhere) {
+    const k = `${x.membershipId}|${x.workDate}`
+    external.set(k, [...(external.get(k) ?? []), x])
+  }
+  const vacantsByDay = new Map<string, Shift[]>()
+  for (const s of shifts) if (s.membershipId == null) vacantsByDay.set(s.workDate, [...(vacantsByDay.get(s.workDate) ?? []), s])
+  const showVacants = editable || vacantsByDay.size > 0
   const issueAt = new Map<string, Issue[]>()
   for (const i of issues) {
     if (i.membershipId == null || !i.date) continue
@@ -29,7 +40,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
     issueAt.set(k, [...(issueAt.get(k) ?? []), i])
   }
   const daySet = new Set(days)
-  const coverage = days.map((d) => new Set(shifts.filter((s) => s.workDate === d && !s.dayOff).map((s) => s.membershipId)).size)
+  const coverage = days.map((d) => new Set(shifts.filter((s) => s.workDate === d && !s.dayOff && s.membershipId != null).map((s) => s.membershipId)).size)
   const hoursOf = (m: number) => shifts.filter((s) => s.membershipId === m && daySet.has(s.workDate)).reduce((a, s) => a + s.hours, 0)
 
   return (
@@ -54,11 +65,16 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
             <tr key={e.membershipId}>
               <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-3 py-1 text-left font-medium">
                 <div className="truncate">{e.firstName} {e.lastName}</div>
-                <div className="truncate font-normal text-slate-400">{e.active ? (e.position ?? '') : 'De baja'}</div>
+                <div className="flex items-center gap-1 truncate font-normal text-slate-400">
+                  {e.floater && <span className="rounded bg-violet-50 px-1 text-[10px] font-medium text-violet-700 ring-1 ring-violet-200">Franquero</span>}
+                  {!e.floater && e.otherBranch && <span className="rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-700 ring-1 ring-sky-200" title={`Sucursal base: ${e.otherBranch}`}>{e.otherBranch}</span>}
+                  <span className="truncate">{e.active ? (e.position ?? '') : 'De baja'}</span>
+                </div>
               </th>
               {days.map((d) => {
                 const list = cell.get(`${e.membershipId}|${d}`) ?? []
                 const warn = issueAt.get(`${e.membershipId}|${d}`)
+                const away = external.get(`${e.membershipId}|${d}`) ?? []
                 return (
                   <td key={d} className={`relative h-12 border-b border-slate-100 p-0.5 align-top ${isWeekend(d) ? 'bg-slate-50' : ''}`}>
                     {warn && (
@@ -84,6 +100,13 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                           </button>
                         )
                       })}
+                      {away.map((x, i) => (
+                        <div key={`x${i}`} title={`En ${x.branchName}: ${x.dayOff ? 'franco' : `${hhmm(x.startTime)}–${hhmm(x.endTime)}`}`}
+                             className="w-full truncate rounded border border-dashed border-slate-300 bg-slate-50 px-1 py-0.5 leading-tight text-slate-400">
+                          <span className="block truncate text-[10px]">{x.branchName}</span>
+                          <span className="block">{x.dayOff ? 'F' : hhmm(x.startTime)}</span>
+                        </div>
+                      ))}
                       {editable && e.active && (
                         <button type="button" onClick={() => onCellClick?.(e.membershipId, d)}
                                 aria-label={`Agregar turno a ${e.firstName} el ${d}`}
@@ -98,6 +121,38 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
               <td className="border-b border-l border-slate-200 px-2 text-right tabular-nums">{hoursOf(e.membershipId)}</td>
             </tr>
           ))}
+          {showVacants && (
+            <tr>
+              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-red-50/60 px-3 py-1 text-left font-medium text-red-800">
+                <div>Vacantes</div>
+                <div className="font-normal text-red-400">Sin asignar</div>
+              </th>
+              {days.map((d) => {
+                const list = vacantsByDay.get(d) ?? []
+                return (
+                  <td key={d} className="h-12 border-b border-slate-100 bg-red-50/30 p-0.5 align-top">
+                    <div className="flex h-full flex-col gap-0.5">
+                      {list.map((s) => (
+                        <button key={s.id} type="button" disabled={!editable && !onShiftClick} onClick={() => onShiftClick?.(s)}
+                                title={`Vacante: ${hhmm(s.startTime)}–${hhmm(s.endTime)}${s.notes ? ` · ${s.notes}` : ''}`}
+                                className="w-full rounded border border-dashed border-red-400 bg-white px-1 py-0.5 text-left leading-tight text-red-700 hover:bg-red-50">
+                          <span className="block font-semibold">{hhmm(s.startTime)}</span>
+                          <span className="block">{hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
+                        </button>
+                      ))}
+                      {editable && (
+                        <button type="button" onClick={() => onCellClick?.(null, d)} aria-label={`Agregar vacante el ${d}`}
+                                className={`w-full flex-1 rounded text-red-200 hover:bg-red-50 hover:text-red-600 ${list.length ? 'min-h-3 text-[10px]' : 'min-h-10 text-base'}`}>
+                          +
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                )
+              })}
+              <td className="border-b border-l border-slate-200 bg-red-50/30" />
+            </tr>
+          )}
           <tr>
             <th scope="row" className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-3 py-2 text-left">Cobertura</th>
             {coverage.map((c, i) => (

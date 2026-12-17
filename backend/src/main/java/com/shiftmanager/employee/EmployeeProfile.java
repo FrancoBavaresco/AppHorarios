@@ -34,6 +34,9 @@ public class EmployeeProfile extends AuditedEntity {
 
     private String notes;
 
+    @Column(name = "is_floater", nullable = false)
+    private boolean floater;
+
     protected EmployeeProfile() {}
 
     public EmployeeProfile(Membership membership) {
@@ -50,14 +53,17 @@ public class EmployeeProfile extends AuditedEntity {
     public LocalDate getHireDate() { return hireDate; }
     public BigDecimal getWeeklyHours() { return weeklyHours; }
     public String getNotes() { return notes; }
+    /** Franquero: cubre francos en distintas sucursales. */
+    public boolean isFloater() { return floater; }
 
     public void update(String employeeCode, String position, String phone, LocalDate hireDate,
-                       BigDecimal weeklyHours, String notes) {
+                       BigDecimal weeklyHours, String notes, boolean floater) {
         this.employeeCode = employeeCode;
         this.position = position;
         this.phone = phone;
         this.hireDate = hireDate;
         this.weeklyHours = weeklyHours;
         this.notes = notes;
+        this.floater = floater;
     }
 }

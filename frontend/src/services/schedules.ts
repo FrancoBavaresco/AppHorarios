@@ -1,29 +1,33 @@
 import type {
-  AppNotification, AuditEntry, CopyResult, Issue, ScheduleDetail, ScheduleSummary, Shift, ShiftInput, ShiftType, VersionSummary,
+  AppNotification, AuditEntry, BranchHistoryEntry, ScheduleStats, CopyResult, Issue, ScheduleDetail, ScheduleSummary, Shift, ShiftInput, ShiftType, VersionSummary,
 } from '../types/schedule'
-import { api } from './api'
+import { api, download } from './api'
 
 const json = (body: unknown) => JSON.stringify(body)
 
 export const schedulesApi = {
-  list: () => api<ScheduleSummary[]>('/schedules'),
+  list: (branchId?: number) => api<ScheduleSummary[]>(`/schedules${branchId ? `?branchId=${branchId}` : ''}`),
   get: (id: number) => api<ScheduleDetail>(`/schedules/${id}`),
-  create: (year: number, month: number, copyPreviousMonth: boolean) =>
+  create: (branchId: number, year: number, month: number, copyPreviousMonth: boolean) =>
     api<{ schedule: ScheduleSummary; copied: CopyResult | null }>('/schedules', {
-      method: 'POST', body: json({ year, month, copyPreviousMonth }),
+      method: 'POST', body: json({ branchId, year, month, copyPreviousMonth }),
     }),
   createShift: (id: number, input: ShiftInput) => api<Shift>(`/schedules/${id}/shifts`, { method: 'POST', body: json(input) }),
   updateShift: (id: number, shiftId: number, input: ShiftInput) =>
     api<Shift>(`/schedules/${id}/shifts/${shiftId}`, { method: 'PUT', body: json(input) }),
   deleteShift: (id: number, shiftId: number) => api<void>(`/schedules/${id}/shifts/${shiftId}`, { method: 'DELETE' }),
-  copy: (id: number, sourceFrom: string, sourceTo: string, targetFrom: string) =>
-    api<CopyResult>(`/schedules/${id}/copy`, { method: 'POST', body: json({ sourceFrom, sourceTo, targetFrom }) }),
+  copy: (id: number, sourceFrom: string, sourceTo: string, targetFrom: string, sourceBranchId?: number) =>
+    api<CopyResult>(`/schedules/${id}/copy`, { method: 'POST', body: json({ sourceFrom, sourceTo, targetFrom, sourceBranchId }) }),
   publish: (id: number, summary: string) =>
     api<VersionSummary>(`/schedules/${id}/publish`, { method: 'POST', body: json({ summary }) }),
   issues: (id: number) => api<Issue[]>(`/schedules/${id}/issues`),
   versions: (id: number) => api<VersionSummary[]>(`/schedules/${id}/versions`),
   version: (id: number, n: number) => api<{ version: VersionSummary; shifts: Shift[] }>(`/schedules/${id}/versions/${n}`),
   changes: (id: number) => api<AuditEntry[]>(`/schedules/${id}/changes`),
+  stats: (id: number) => api<ScheduleStats>(`/schedules/${id}/stats`),
+  /** Descarga el Excel del calendario. */
+  exportExcel: (id: number) => download(`/schedules/${id}/export`),
+  branchHistory: (branchId: number) => api<BranchHistoryEntry[]>(`/schedules/branch-history?branchId=${branchId}`),
 }
 
 export interface ShiftTypeInput {
