@@ -8,6 +8,7 @@ import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.CurrentUser;
 import com.shiftmanager.employee.Membership;
 import com.shiftmanager.employee.MembershipRepository;
+import com.shiftmanager.employee.Role;
 import com.shiftmanager.notification.NotificationService;
 import com.shiftmanager.notification.NotificationType;
 import com.shiftmanager.scheduling.SchedulingDtos.*;
@@ -206,6 +207,10 @@ public class ShiftService {
         Membership m = req.membershipId() == null ? null : member(cu, req.membershipId());
         if (m != null && !m.isActive() && !m.equals(shift.getMembership())) {
             throw new ConflictException("El empleado está dado de baja.");
+        }
+        // Los encargados no tienen horario: solo se planifica a los empleados
+        if (m != null && m.getRole() == Role.MANAGER) {
+            throw new ConflictException("Los encargados no tienen horario: asigná el turno a un empleado.");
         }
         ShiftType type = req.shiftTypeId() == null ? null : shiftTypes.find(cu.companyId(), req.shiftTypeId());
         if (type != null && !type.isActive() && !type.equals(shift.getShiftType())) {

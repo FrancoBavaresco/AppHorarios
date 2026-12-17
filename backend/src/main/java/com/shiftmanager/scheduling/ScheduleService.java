@@ -127,7 +127,7 @@ public class ScheduleService {
 
     /**
      * Personal que se planifica en el calendario: quienes tienen la sucursal como base en algún día del mes,
-     * los franqueros activos y cualquiera que ya tenga turnos en este calendario.
+     * los franqueros activos y cualquiera que ya tenga turnos en este calendario. Los encargados no tienen horario.
      */
     private List<PlanEmployee> planEmployees(CurrentUser cu, Schedule s, List<Shift> live) {
         LocalDate first = s.period().atDay(1), last = s.period().atEndOfMonth();
@@ -146,7 +146,9 @@ public class ScheduleService {
             EmployeeProfile p = byMembership.get(m.getId());
             boolean floater = p != null && p.isFloater();
             boolean usable = m.isActive() && m.getUser().isActive();
-            if (!withShifts.contains(m.getId()) && !(usable && (base.contains(m.getId()) || floater))) continue;
+            // los encargados no se planifican (solo aparecen si ya tenían turnos de antes, para poder quitarlos)
+            boolean employee = m.getRole() == com.shiftmanager.employee.Role.EMPLOYEE;
+            if (!withShifts.contains(m.getId()) && !(usable && employee && (base.contains(m.getId()) || floater))) continue;
             String other = base.contains(m.getId()) ? null : currentBranch.get(m.getId());
             out.add(new PlanEmployee(m.getId(), m.getUser().getFirstName(), m.getUser().getLastName(),
                     p == null ? null : p.getPosition(), p == null ? null : p.getWeeklyHours(), m.isActive(),

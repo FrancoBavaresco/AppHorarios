@@ -7,7 +7,7 @@ import { calendarApi, swapsApi } from '../../services/calendar'
 import type { CalendarView, Swap } from '../../types/calendar'
 import { addDays, shortDate, todayIso, weekdayShort } from '../../utils/dates'
 
-/** Panel personal: fichaje, próximos turnos y solicitudes de intercambio que esperan una respuesta. */
+/** Panel personal: fichaje, próximos turnos y solicitudes de intercambio. El encargado no tiene horario: solo ve los intercambios a aprobar. */
 export default function PersonalPanel({ isManager }: { isManager: boolean }) {
   const today = todayIso()
   const [next, setNext] = useState<CalendarView | null>(null)
@@ -15,15 +15,31 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
   const [toApprove, setToApprove] = useState<Swap[]>([])
 
   useEffect(() => {
+    if (isManager) {
+      swapsApi.all(true).then(setToApprove).catch(() => {})
+      return
+    }
     calendarApi.view({ from: today, to: addDays(today, 13), mine: true }).then(setNext).catch(() => {})
     swapsApi.mine().then(setMine).catch(() => {})
-    if (isManager) swapsApi.all(true).then(setToApprove).catch(() => {})
   }, [today, isManager])
 
   const types = new Map((next?.shiftTypes ?? []).map((t) => [t.id, t]))
   const upcoming = (next?.shifts ?? []).slice(0, 6)
   const toAnswer = mine.filter((w) => w.canAccept)
   const waiting = mine.filter((w) => w.canCancel)
+
+  if (isManager) return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Intercambios esperando tu aprobación</h2>
+          <p className="text-sm text-slate-500">Los empleados proponen intercambios de turnos y vos los aprobás o rechazás.</p>
+        </div>
+        <span className={`text-2xl font-bold tabular-nums ${toApprove.length ? 'text-indigo-600' : 'text-slate-400'}`}>{toApprove.length}</span>
+        <Link to="/swaps" className="text-sm font-medium text-indigo-600 hover:underline">Ver intercambios</Link>
+      </div>
+    </Card>
+  )
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
@@ -54,10 +70,6 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
           <Link to="/swaps" className="text-sm font-medium text-indigo-600 hover:underline">Ver todos</Link>
         </div>
         <ul className="space-y-2 text-sm">
-          {isManager && (
-            <li className="flex justify-between"><span>Esperando tu aprobación</span>
-              <span className={`font-semibold ${toApprove.length ? 'text-sky-700' : 'text-slate-400'}`}>{toApprove.length}</span></li>
-          )}
           <li className="flex justify-between"><span>Te proponen</span>
             <span className={`font-semibold ${toAnswer.length ? 'text-amber-700' : 'text-slate-400'}`}>{toAnswer.length}</span></li>
           <li className="flex justify-between"><span>Enviadas pendientes</span>

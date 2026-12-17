@@ -94,7 +94,8 @@ public class CalendarService {
             var a = current.get(m.getId());
             boolean inBranch = branch == null || (a != null && a.getBranch().getId().equals(branch));
             boolean visible = withShifts.contains(m.getId())
-                    || (m.isActive() && m.getUser().isActive() && inBranch && (person == null || m.getId().equals(person)));
+                    || (m.isActive() && m.getUser().isActive() && m.getRole() == com.shiftmanager.employee.Role.EMPLOYEE
+                        && inBranch && (person == null || m.getId().equals(person)));
             if (!visible) continue;
             EmployeeProfile p = profileBy.get(m.getId());
             people.add(new CalendarPerson(m.getId(), m.getUser().getFirstName() + " " + m.getUser().getLastName(),

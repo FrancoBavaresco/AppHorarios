@@ -148,7 +148,8 @@ class BranchesIntegrationTest {
         long sMain = schedule(main, 2027, 3), sCentro = schedule(centro, 2027, 3);
         call(post("/api/schedules"), mgr, "{\"branchId\":%d,\"year\":2027,\"month\":3}".formatted(centro)).andExpect(status().isConflict());
 
-        assertThat(planned(sMain)).contains(mgrMember, ana, floater).doesNotContain(beto);
+        // los encargados no tienen horario
+        assertThat(planned(sMain)).contains(ana, floater).doesNotContain(beto, mgrMember);
         assertThat(planned(sCentro)).contains(beto, floater).doesNotContain(ana, mgrMember);
         call(get("/api/schedules?branchId=" + centro), mgr, null).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].branchName").value("Centro"));
@@ -196,7 +197,10 @@ class BranchesIntegrationTest {
     void copyingFromAnotherBranchCreatesVacantShifts() throws Exception {
         long sMain = schedule(main, 2027, 4), sCentro = schedule(centro, 2027, 4);
         shift(sMain, ana, "2027-04-05", morning).andExpect(status().isCreated());
-        shift(sMain, mgrMember, "2027-04-05", afternoon).andExpect(status().isCreated());
+        shift(sMain, floater, "2027-04-05", afternoon).andExpect(status().isCreated());
+        // a un encargado no se le asignan turnos
+        shift(sMain, mgrMember, "2027-04-05", afternoon).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("encargados no tienen horario")));
         shift(sMain, ana, "2027-04-06", dayOff).andExpect(status().isCreated());
 
         JsonNode r = body(call(post("/api/schedules/" + sCentro + "/copy"), mgr,

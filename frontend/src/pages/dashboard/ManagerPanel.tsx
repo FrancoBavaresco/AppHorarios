@@ -35,7 +35,7 @@ export default function ManagerPanel() {
   const invited = employees.filter((e) => e.status === 'INVITED')
   const inactive = employees.filter((e) => e.status === 'INACTIVE')
   const managers = employees.filter((e) => e.role === 'MANAGER' && e.status !== 'INACTIVE')
-  const incomplete = employees.filter((e) => e.status !== 'INACTIVE' && (!e.position || e.weeklyHours == null))
+  const incomplete = employees.filter((e) => e.status !== 'INACTIVE' && e.role === 'EMPLOYEE' && (!e.position || e.weeklyHours == null))
   const weeklyHours = active.reduce((sum, e) => sum + (e.weeklyHours ?? 0), 0)
 
   return (

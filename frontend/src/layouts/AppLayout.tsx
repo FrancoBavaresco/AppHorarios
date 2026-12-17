@@ -38,7 +38,7 @@ export default function AppLayout() {
         <div className="border-b border-slate-300 bg-white">
           <nav className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 py-2">
             <NavLink to="/" end className={linkCls}>Inicio</NavLink>
-            <NavLink to="/my-schedule" className={linkCls}>Mi horario</NavLink>
+            {me.role !== 'MANAGER' && <NavLink to="/my-schedule" className={linkCls}>Mi horario</NavLink>}
             <NavLink to="/team" className={linkCls}>Compañeros</NavLink>
             <NavLink to="/swaps" className={linkCls}>Intercambios</NavLink>
             <NavLink to="/hours" className={linkCls}>Horas</NavLink>

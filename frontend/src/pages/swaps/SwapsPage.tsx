@@ -18,7 +18,7 @@ export default function SwapsPage() {
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => {
-    swapsApi.mine().then(setMine).catch(() => setError('No se pudieron cargar las solicitudes.'))
+    if (!isManager) swapsApi.mine().then(setMine).catch(() => setError('No se pudieron cargar las solicitudes.'))
     if (isManager) swapsApi.all().then(setCompany).catch(() => setError('No se pudieron cargar las solicitudes.'))
   }, [isManager])
   useEffect(() => { load() }, [load])
@@ -29,7 +29,8 @@ export default function SwapsPage() {
 
   const tabs: [Tab, string][] = [
     ...(isManager ? [['approve', `Para aprobar (${toApprove.length})`] as [Tab, string]] : []),
-    ['mine', `Mis solicitudes${received.length ? ` (${received.length} para responder)` : ''}`],
+    // el encargado no tiene horario: no propone ni recibe intercambios
+    ...(isManager ? [] : [['mine', `Mis solicitudes${received.length ? ` (${received.length} para responder)` : ''}`] as [Tab, string]]),
     ...(isManager ? [['company', 'Historial de la empresa'] as [Tab, string]] : []),
   ]
 
@@ -41,7 +42,7 @@ export default function SwapsPage() {
     <div className="max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Intercambios</h1>
-        <Link to="/my-schedule" className="text-sm font-medium text-indigo-600 hover:underline">Proponer desde mi horario</Link>
+        {!isManager && <Link to="/my-schedule" className="text-sm font-medium text-indigo-600 hover:underline">Proponer desde mi horario</Link>}
       </div>
       {error && <Alert>{error}</Alert>}
       {tabs.length > 1 && (
