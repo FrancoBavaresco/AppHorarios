@@ -9,6 +9,9 @@ export interface ShiftType {
   defaultEnd: string | null
   dayOff: boolean
   active: boolean
+  /** Tipo cortado: salida del primer tramo y entrada del segundo. */
+  defaultBreakStart: string | null
+  defaultBreakEnd: string | null
 }
 
 export interface ScheduleSummary {
@@ -38,6 +41,9 @@ export interface Shift {
   notes: string | null
   startsAt: string | null
   endsAt: string | null
+  /** Horario cortado: salida del primer tramo y entrada del segundo (null = corrido). */
+  breakStart: string | null
+  breakEnd: string | null
 }
 
 export interface PlanEmployee {
@@ -61,6 +67,8 @@ export interface ExternalShift {
   startTime: string | null
   endTime: string | null
   dayOff: boolean
+  breakStart: string | null
+  breakEnd: string | null
 }
 
 export interface ScheduleDetail {
@@ -80,6 +88,8 @@ export interface ShiftInput {
   endTime: string | null
   dayOff: boolean
   notes: string | null
+  breakStart?: string | null
+  breakEnd?: string | null
 }
 
 export interface CopyResult {

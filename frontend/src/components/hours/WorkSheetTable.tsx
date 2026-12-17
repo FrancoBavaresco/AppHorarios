@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../services/api'
 import { workRecordsApi } from '../../services/hours'
 import type { Attendance, SheetRow, WorkRecord, WorkSheet } from '../../types/hours'
-import { hhmm, shortDate, todayIso, weekdayShort } from '../../utils/dates'
+import { hhmm, shortDate, timeRange, todayIso, weekdayShort } from '../../utils/dates'
 import { Alert, Button, Field, Modal, SelectField } from '../ui'
 
 interface Props {
@@ -149,11 +149,23 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                   )}
                   <td className="whitespace-nowrap px-3 py-2">{weekdayShort(r.workDate)} {shortDate(r.workDate)}</td>
                   {showName && <td className="px-3 py-2">{r.employeeName}<span className="block text-xs text-slate-400">{r.branchName}</span></td>}
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{hhmm(r.startTime)}–{hhmm(r.endTime)}{r.overnight && ' (+1)'} <span className="text-slate-400">· {r.scheduledHours} h</span></td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{timeRange(r)} <span className="text-slate-400">· {r.scheduledHours} h</span></td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                     {editing?.key === key ? timeInputs(r, r.record) : r.record ? (
-                      <><RecordTimes w={r.record} /><AttendanceBadges a={r.attendance} tolerance={sheet.totals.toleranceMinutes} /></>
+                      <><RecordTimes w={r.record} />{!r.secondRecord && <AttendanceBadges a={r.attendance} tolerance={sheet.totals.toleranceMinutes} />}</>
                     ) : <span className="text-amber-700">Sin registrar</span>}
+                    {r.breakStart && r.record && (editing?.key === `${key}:2` ? <span className="mt-1 block">{timeInputs(r, r.secondRecord)}</span> : (
+                      <span className="mt-1 block">
+                        {r.secondRecord ? <RecordTimes w={r.secondRecord} /> : <span className="text-amber-700">2.º tramo sin registrar</span>}
+                        {editable && (
+                          <button className="ml-2 text-xs font-medium text-indigo-600 hover:underline"
+                                  onClick={() => setEditing({ key: `${key}:2`, start: hhmm(r.secondRecord?.startTime ?? r.breakEnd), end: hhmm(r.secondRecord?.endTime ?? r.endTime) })}>
+                            {r.secondRecord ? 'Corregir' : 'Registrar'}
+                          </button>
+                        )}
+                        {r.secondRecord && <AttendanceBadges a={r.attendance} tolerance={sheet.totals.toleranceMinutes} />}
+                      </span>
+                    ))}
                   </td>
                   <td className={`px-3 py-2 text-right tabular-nums ${diffCls(diff)}`}>{closed ? signed(diff) : '—'}</td>
                   {editable && (
@@ -167,7 +179,7 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                       ) : (
                         <span className="flex justify-end gap-3">
                           <button className={actions} disabled={busy} onClick={() => confirmIds([r.shiftId])}>Confirmar</button>
-                          <button className={actions} onClick={() => setEditing({ key, start: hhmm(r.startTime), end: hhmm(r.endTime) })}>Otro horario</button>
+                          <button className={actions} onClick={() => setEditing({ key, start: hhmm(r.startTime), end: hhmm(r.breakStart ?? r.endTime) })}>Otro horario</button>
                         </span>
                       ))}
                     </td>

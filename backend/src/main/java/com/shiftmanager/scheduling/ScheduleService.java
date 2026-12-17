@@ -116,7 +116,8 @@ public class ScheduleService {
                             sid -> schedules.findById(sid).map(o -> o.getBranch().getName()).orElse(""));
                     return new ExternalShift(x.getMembership().getId(), x.getWorkDate(), branchName,
                             x.isDayOff() ? null : x.getStartsAt().atZone(zone).toLocalTime(),
-                            x.isDayOff() ? null : x.getEndsAt().atZone(zone).toLocalTime(), x.isDayOff());
+                            x.isDayOff() ? null : x.getEndsAt().atZone(zone).toLocalTime(), x.isDayOff(),
+                            SplitTimes.local(x.getBreakStartsAt(), zone), SplitTimes.local(x.getBreakEndsAt(), zone));
                 }).toList();
 
         return new ScheduleDetail(ScheduleSummary.from(s), zone.getId(),

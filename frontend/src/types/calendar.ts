@@ -21,6 +21,8 @@ export interface CalendarShift {
   mine: boolean
   /** Publicado, futuro y sin cambios previos: se puede ofrecer en un intercambio. */
   swappable: boolean
+  breakStart: string | null
+  breakEnd: string | null
 }
 
 export interface CalendarPerson {
@@ -55,6 +57,8 @@ export interface SwapShift {
   dayOff: boolean
   shiftTypeName: string | null
   shiftTypeColor: string | null
+  breakStart: string | null
+  breakEnd: string | null
 }
 
 export interface Swap {

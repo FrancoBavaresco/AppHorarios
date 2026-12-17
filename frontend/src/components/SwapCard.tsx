@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ApiError } from '../services/api'
 import { swapsApi } from '../services/calendar'
 import type { Swap, SwapShift, SwapStatus } from '../types/calendar'
-import { hhmm, shortDate, weekdayShort } from '../utils/dates'
+import { shortDate, timeRange, weekdayShort } from '../utils/dates'
 import { formatDateTime } from '../utils/format'
 import { Alert } from './ui'
 
@@ -22,7 +22,7 @@ function ShiftBox({ who, s }: { who: string; s: SwapShift }) {
          style={{ borderColor: s.dayOff ? '#94a3b8' : s.shiftTypeColor ?? '#64748b' }}>
       <p className="truncate text-xs text-slate-500">{who}</p>
       <p className="font-medium">{weekdayShort(s.workDate)} {shortDate(s.workDate)}</p>
-      <p className="text-sm">{s.dayOff ? 'Franco' : `${hhmm(s.startTime)}–${hhmm(s.endTime)}${s.overnight ? ' (+1)' : ''}`}
+      <p className="text-sm">{s.dayOff ? 'Franco' : timeRange(s)}
         {s.shiftTypeName && !s.dayOff && <span className="text-slate-500"> · {s.shiftTypeName}</span>}</p>
       <p className="truncate text-xs text-slate-500">{s.branchName}</p>
     </div>

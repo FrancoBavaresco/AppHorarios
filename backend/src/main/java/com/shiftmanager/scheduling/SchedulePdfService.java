@@ -129,7 +129,9 @@ public class SchedulePdfService {
     private static String text(List<ShiftResponse> list) {
         StringJoiner j = new StringJoiner("\n");
         for (ShiftResponse s : list) {
-            j.add(s.dayOff() ? "F" : s.startTime().format(HM) + "\n" + s.endTime().format(HM) + (s.overnight() ? "*" : ""));
+            j.add(s.dayOff() ? "F" : s.breakStart() != null
+                    ? s.startTime().format(HM) + "-" + s.breakStart().format(HM) + "\n" + s.breakEnd().format(HM) + "-" + s.endTime().format(HM) + (s.overnight() ? "*" : "")
+                    : s.startTime().format(HM) + "\n" + s.endTime().format(HM) + (s.overnight() ? "*" : ""));
         }
         return j.toString();
     }
