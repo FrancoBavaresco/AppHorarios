@@ -58,6 +58,7 @@ public class ShiftReminderService {
                     : "el " + st.getDayOfWeek().getDisplayName(TextStyle.FULL, ES) + " " + st.getDayOfMonth();
             String body = "Empieza " + when + " a las " + st.format(HM) + " y termina a las " + en.format(HM)
                     + (en.toLocalDate().isAfter(st.toLocalDate()) ? " del día siguiente" : "")
+                    + (s.isSplit() ? " (horario cortado: pausa de " + s.getBreakStartsAt().atZone(zone).format(HM) + " a " + s.getBreakEndsAt().atZone(zone).format(HM) + ")" : "")
                     + " · " + branchOf.getOrDefault(s.getScheduleId(), "") + ".";
             notifications.notify(s.getCompanyId(), List.of(s.getMembership().getUser().getId()), NotificationType.SHIFT_REMINDER,
                     "Recordatorio: tenés turno " + when, body, "Shift", s.getId());

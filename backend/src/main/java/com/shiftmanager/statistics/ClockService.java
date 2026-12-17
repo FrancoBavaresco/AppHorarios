@@ -13,6 +13,7 @@ import com.shiftmanager.employee.MembershipRepository;
 import com.shiftmanager.scheduling.ScheduleRepository;
 import com.shiftmanager.scheduling.SchedulingSupport;
 import com.shiftmanager.scheduling.Shift;
+import com.shiftmanager.scheduling.SplitTimes;
 import com.shiftmanager.scheduling.ShiftRepository;
 import com.shiftmanager.statistics.WorkRecordDtos.*;
 import org.springframework.stereotype.Service;
@@ -62,9 +63,10 @@ public class ClockService {
         ZoneId zone = support.zone(cu.companyId());
         Instant now = now();
         Optional<WorkRecord> open = repo.findOpen(cu.membershipId());
-        Shift s = open.map(WorkRecord::getShift).orElseGet(() -> current(cu, now).orElse(null));
+        Slot slot = open.filter(w -> w.getShift() != null).map(w -> new Slot(w.getShift(), w.getSegment()))
+                .or(() -> open.isPresent() ? Optional.empty() : current(cu, now)).orElse(null);
         return new ClockStatus(open.map(w -> WorkRecordService.toResponse(w, zone, records.names(List.of(w)))).orElse(null),
-                s == null ? null : toClockShift(s, zone), now);
+                slot == null ? null : toClockShift(slot, zone), now);
     }
 
     @Transactional
@@ -76,11 +78,12 @@ public class ClockService {
         if (repo.overlaps(m.getId(), now, now.plus(1, ChronoUnit.MINUTES), null)) {
             throw new ConflictException("Ya hay horas registradas para vos en este momento.");
         }
-        Shift s = current(cu, now).orElse(null);
+        Slot slot = current(cu, now).orElse(null);
         WorkRecord w;
-        if (s != null) {
+        if (slot != null) {
+            Shift s = slot.shift();
             Branch b = schedules.findById(s.getScheduleId()).orElseThrow().getBranch();
-            w = new WorkRecord(m, b, s, s.getWorkDate(), now, null, null, cu.userId(), WorkRecord.Source.CLOCK);
+            w = new WorkRecord(m, b, s, slot.segment(), s.getWorkDate(), now, null, null, cu.userId(), WorkRecord.Source.CLOCK);
         } else {
             LocalDate today = LocalDate.ofInstant(now, zone);
             w = new WorkRecord(m, branches.branchOn(m.getId(), today), null, today, now, null, null, cu.userId(), WorkRecord.Source.CLOCK);
@@ -104,22 +107,37 @@ public class ClockService {
         return WorkRecordService.toResponse(w, zone, records.names(List.of(w)));
     }
 
-    /** Turno propio publicado que abarca este momento (o empieza dentro de la ventana), todavía sin horas registradas. */
-    private Optional<Shift> current(CurrentUser cu, Instant now) {
+    /** Tramo de un turno: 1, o 2 para el segundo tramo de un horario cortado. */
+    record Slot(Shift shift, int segment) {}
+
+    /**
+     * Tramo propio publicado que abarca este momento (o empieza dentro de la ventana), todavía sin horas registradas.
+     * El segundo tramo de un horario cortado se puede fichar desde que termina el primero.
+     */
+    private Optional<Slot> current(CurrentUser cu, Instant now) {
         LocalDate today = LocalDate.ofInstant(now, support.zone(cu.companyId()));
-        List<Shift> candidates = shifts.findForCalendar(cu.companyId(), today.minusDays(1), today.plusDays(1), true, null).stream()
+        List<Slot> candidates = new java.util.ArrayList<>();
+        shifts.findForCalendar(cu.companyId(), today.minusDays(1), today.plusDays(1), true, null).stream()
                 .filter(s -> !s.isDayOff() && s.getMembership().getId().equals(cu.membershipId()))
-                .filter(s -> !now.isBefore(s.getStartsAt().minus(EARLY_WINDOW)) && now.isBefore(s.getEndsAt()))
-                .toList();
-        return candidates.stream().filter(s -> !repo.existsByShiftId(s.getId()))
-                .min(Comparator.comparing(s -> Duration.between(s.getStartsAt(), now).abs()));
+                .forEach(s -> {
+                    for (int seg = 1; seg <= s.segments(); seg++) {
+                        Instant from = s.segmentStart(seg).minus(EARLY_WINDOW);
+                        if (seg == 2 && from.isBefore(s.segmentEnd(1))) from = s.segmentEnd(1);
+                        if (!now.isBefore(from) && now.isBefore(s.segmentEnd(seg)) && !repo.existsByShiftIdAndSegment(s.getId(), seg)) {
+                            candidates.add(new Slot(s, seg));
+                        }
+                    }
+                });
+        return candidates.stream().min(Comparator.comparing(x -> Duration.between(x.shift().segmentStart(x.segment()), now).abs()));
     }
 
-    private ClockShift toClockShift(Shift s, ZoneId zone) {
+    private ClockShift toClockShift(Slot slot, ZoneId zone) {
+        Shift s = slot.shift();
         LocalDateTime st = s.getStartsAt().atZone(zone).toLocalDateTime(), en = s.getEndsAt().atZone(zone).toLocalDateTime();
         Branch b = schedules.findById(s.getScheduleId()).map(sc -> sc.getBranch()).orElse(null);
         return new ClockShift(s.getId(), s.getWorkDate(), st.toLocalTime(), en.toLocalTime(), en.toLocalDate().isAfter(s.getWorkDate()),
-                b == null ? null : b.getName());
+                b == null ? null : b.getName(), SplitTimes.local(s.getBreakStartsAt(), zone), SplitTimes.local(s.getBreakEndsAt(), zone),
+                slot.segment());
     }
 
     /** Al minuto: las marcas se muestran y se comparan en minutos. */

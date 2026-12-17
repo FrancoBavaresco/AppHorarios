@@ -175,7 +175,8 @@ public class ShiftService {
                 LocalTime st = src.isDayOff() ? null : src.getStartsAt().atZone(zone).toLocalTime();
                 LocalTime et = src.isDayOff() ? null : src.getEndsAt().atZone(zone).toLocalTime();
                 ShiftRequest req = new ShiftRequest(m == null ? null : m.getId(), date,
-                        src.getShiftType() == null ? null : src.getShiftType().getId(), st, et, src.isDayOff(), src.getNotes());
+                        src.getShiftType() == null ? null : src.getShiftType().getId(), st, et, src.isDayOff(), src.getNotes(),
+                        SplitTimes.local(src.getBreakStartsAt(), zone), SplitTimes.local(src.getBreakEndsAt(), zone));
                 try {
                     if (m != null && !m.isActive()) throw new ConflictException("está dado de baja");
                     Shift copy = new Shift(s, m, cu.userId());
@@ -215,15 +216,32 @@ public class ShiftService {
         Long excludeId = shift.getId();
         String who = m == null ? null : m.getUser().getFirstName() + " " + m.getUser().getLastName();
 
-        Instant start = null, end = null;
+        Instant start = null, end = null, breakStart = null, breakEnd = null;
         if (!dayOff) {
+            boolean ownTimes = req.startTime() != null || req.endTime() != null;
             LocalTime st = req.startTime() != null ? req.startTime() : type == null ? null : type.getDefaultStart();
             LocalTime et = req.endTime() != null ? req.endTime() : type == null ? null : type.getDefaultEnd();
+            // Pausa del horario cortado: la que se envía o, si se usan las horas del tipo, la del tipo.
+            boolean ownBreak = req.breakStart() != null || req.breakEnd() != null;
+            LocalTime bs = ownBreak ? req.breakStart() : ownTimes || type == null ? null : type.getDefaultBreakStart();
+            LocalTime be = ownBreak ? req.breakEnd() : ownTimes || type == null ? null : type.getDefaultBreakEnd();
             if (st == null || et == null) throw new InvalidRequestException("Indicá el horario de inicio y de fin.");
-            if (st.equals(et)) throw new InvalidRequestException("El inicio y el fin no pueden ser iguales.");
-            LocalDate endDate = et.isAfter(st) ? date : date.plusDays(1); // turno nocturno
-            start = ZonedDateTime.of(date, st, zone).toInstant();
-            end = ZonedDateTime.of(endDate, et, zone).toInstant();
+            if ((bs == null) != (be == null)) {
+                throw new InvalidRequestException("En un horario cortado indicá la salida del primer tramo y la entrada del segundo.");
+            }
+            if (bs != null) {
+                SplitTimes.Instants x = SplitTimes.resolve(date, st, bs, be, et, zone);
+                start = x.start();
+                breakStart = x.breakStart();
+                breakEnd = x.breakEnd();
+                end = x.end();
+            } else {
+                if (st.equals(et)) throw new InvalidRequestException("El inicio y el fin no pueden ser iguales.");
+                LocalDate endDate = et.isAfter(st) ? date : date.plusDays(1); // turno nocturno
+                start = ZonedDateTime.of(date, st, zone).toInstant();
+                end = ZonedDateTime.of(endDate, et, zone).toInstant();
+            }
+            // La superposición se mide con el turno completo: la pausa no se usa para otro turno.
             if (m != null && shifts.overlaps(m.getId(), start, end, excludeId)) {
                 throw new ConflictException(who + " ya tiene un turno que se superpone con ese horario.");
             }
@@ -236,7 +254,7 @@ public class ShiftService {
             throw new ConflictException(who + " tiene franco ese día.");
         }
         String notes = req.notes() == null || req.notes().isBlank() ? null : req.notes().trim();
-        shift.assign(m, type, date, start, end, dayOff, notes, cu.userId());
+        shift.assign(m, type, date, start, end, breakStart, breakEnd, dayOff, notes, cu.userId());
     }
 
     private Membership member(CurrentUser cu, Long membershipId) {
@@ -254,9 +272,8 @@ public class ShiftService {
     public static String describe(Shift s, ZoneId zone) {
         var mm = s.getMembership();
         String who = mm == null ? "Vacante" : mm.getUser().getFirstName() + " " + mm.getUser().getLastName();
-        String what = s.isDayOff() ? "Franco"
-                : s.getStartsAt().atZone(zone).toLocalTime() + "–" + s.getEndsAt().atZone(zone).toLocalTime()
-                  + (s.getShiftType() == null ? "" : " (" + s.getShiftType().getName() + ")");
+        String what = s.timeLabel(zone)
+                + (s.isDayOff() || s.getShiftType() == null ? "" : " (" + s.getShiftType().getName() + ")");
         return who + " · " + s.getWorkDate().format(DAY) + " · " + what + noteMarker(s);
     }
 

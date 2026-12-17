@@ -11,6 +11,7 @@ import java.time.LocalDate;
 /**
  * Turno asignado a un empleado (o vacante). work_date es el día de planificación; starts_at/ends_at son instantes
  * absolutos, por lo que un turno puede terminar al día siguiente. Los francos no tienen horario.
+ * Horario cortado: dos tramos guardados como un turno con pausa (salida 1 = breakStartsAt, entrada 2 = breakEndsAt).
  */
 @Entity
 @Table(name = "shifts")
@@ -43,6 +44,12 @@ public class Shift extends AuditedEntity {
 
     @Column(name = "ends_at")
     private Instant endsAt;
+
+    @Column(name = "break_starts_at")
+    private Instant breakStartsAt;
+
+    @Column(name = "break_ends_at")
+    private Instant breakEndsAt;
 
     @Column(name = "is_day_off", nullable = false)
     private boolean dayOff;
@@ -79,6 +86,13 @@ public class Shift extends AuditedEntity {
 
     public void assign(Membership membership, ShiftType type, LocalDate workDate, Instant startsAt, Instant endsAt,
                        boolean dayOff, String notes, Long actor) {
+        assign(membership, type, workDate, startsAt, endsAt, null, null, dayOff, notes, actor);
+    }
+
+    public void assign(Membership membership, ShiftType type, LocalDate workDate, Instant startsAt, Instant endsAt,
+                       Instant breakStartsAt, Instant breakEndsAt, boolean dayOff, String notes, Long actor) {
+        this.breakStartsAt = dayOff ? null : breakStartsAt;
+        this.breakEndsAt = dayOff ? null : breakEndsAt;
         this.membership = membership;
         this.shiftType = type;
         this.workDate = workDate;
@@ -111,8 +125,30 @@ public class Shift extends AuditedEntity {
 
     public boolean isVacant() { return membership == null; }
 
+    /** Horas de trabajo: en un horario cortado no cuenta la pausa. */
     public Duration duration() {
-        return dayOff ? Duration.ZERO : Duration.between(startsAt, endsAt);
+        if (dayOff) return Duration.ZERO;
+        Duration d = Duration.between(startsAt, endsAt);
+        return isSplit() ? d.minus(Duration.between(breakStartsAt, breakEndsAt)) : d;
+    }
+
+    public boolean isSplit() { return breakStartsAt != null; }
+
+    /** Inicio del tramo (1 o 2); un turno no cortado tiene un solo tramo. */
+    public Instant segmentStart(int segment) { return segment == 2 ? breakEndsAt : startsAt; }
+
+    /** Fin del tramo (1 o 2). */
+    public Instant segmentEnd(int segment) { return segment == 2 ? endsAt : isSplit() ? breakStartsAt : endsAt; }
+
+    public int segments() { return dayOff ? 0 : isSplit() ? 2 : 1; }
+
+    /** «06:00–14:00» o, cortado, «09:00–13:00 / 17:00–21:00». */
+    public String timeLabel(java.time.ZoneId zone) {
+        if (dayOff) return "Franco";
+        java.util.function.Function<Instant, String> hm = i -> i.atZone(zone).toLocalTime().toString();
+        return isSplit()
+                ? hm.apply(startsAt) + "–" + hm.apply(breakStartsAt) + " / " + hm.apply(breakEndsAt) + "–" + hm.apply(endsAt)
+                : hm.apply(startsAt) + "–" + hm.apply(endsAt);
     }
 
     public Long getId() { return id; }
@@ -123,6 +159,8 @@ public class Shift extends AuditedEntity {
     public LocalDate getWorkDate() { return workDate; }
     public Instant getStartsAt() { return startsAt; }
     public Instant getEndsAt() { return endsAt; }
+    public Instant getBreakStartsAt() { return breakStartsAt; }
+    public Instant getBreakEndsAt() { return breakEndsAt; }
     public boolean isDayOff() { return dayOff; }
     public Status getStatus() { return status; }
     public String getNotes() { return notes; }

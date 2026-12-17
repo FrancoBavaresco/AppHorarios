@@ -104,7 +104,7 @@ public class WorkRecordImportService {
         }
 
         int created = 0, linked = 0;
-        Set<Long> usedShifts = new HashSet<>();
+        Set<String> usedShifts = new HashSet<>(); // "turno:tramo"
         List<WorkRecord> saved = new ArrayList<>();
         for (Row r : rows) {
             Membership m = r.member();
@@ -112,17 +112,22 @@ public class WorkRecordImportService {
                 errors.add(new ImportError(r.line(), WorkRecordService.name(m) + " ya tiene horas registradas en esa franja."));
                 continue;
             }
-            Shift s = shiftsOf.getOrDefault(key(m.getId(), r.date()), List.of()).stream()
-                    .filter(x -> !usedShifts.contains(x.getId()) && !repo.existsByShiftId(x.getId()))
-                    .filter(x -> x.getStartsAt().isBefore(r.range().end()) && x.getEndsAt().isAfter(r.range().start()))
-                    .findFirst().orElse(null);
+            // Turno del día que se superpone y tramo libre (un horario cortado admite una fila por tramo)
+            Shift s = null;
+            int seg = 0;
+            for (Shift x : shiftsOf.getOrDefault(key(m.getId(), r.date()), List.of())) {
+                if (!x.getStartsAt().isBefore(r.range().end()) || !x.getEndsAt().isAfter(r.range().start())) continue;
+                int free = WorkRecordService.segmentFor(x, r.range().start(), r.range().end(),
+                        k -> usedShifts.contains(x.getId() + ":" + k) || repo.existsByShiftIdAndSegment(x.getId(), k));
+                if (free > 0) { s = x; seg = free; break; }
+            }
             Branch b = s != null ? branchOfSchedule.get(s.getScheduleId()) : branches.branchOn(m.getId(), r.date());
-            WorkRecord w = new WorkRecord(m, b, s, r.date(), r.range().start(), r.range().end(), r.notes(), cu.userId(), WorkRecord.Source.IMPORT);
+            WorkRecord w = new WorkRecord(m, b, s, seg, r.date(), r.range().start(), r.range().end(), r.notes(), cu.userId(), WorkRecord.Source.IMPORT);
             repo.saveAndFlush(w);
             saved.add(w);
             created++;
             if (s != null) {
-                usedShifts.add(s.getId());
+                usedShifts.add(s.getId() + ":" + seg);
                 linked++;
             }
         }

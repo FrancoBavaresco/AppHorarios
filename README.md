@@ -195,6 +195,12 @@ Sin `format` (o `format=xlsx`) las exportaciones siguen devolviendo Excel. Los P
 - Un pedido avisa a los encargados (`JOIN_REQUESTED`); al aprobarlo, la persona recibe `JOIN_APPROVED`. Mientras está pendiente, el inicio de sesión responde 403 con ese motivo.
 - Configurar Google: [deploy/GOOGLE.md](deploy/GOOGLE.md).
 
+## Horario cortado
+
+- En el editor de turnos, la casilla **Horario cortado** muestra dos tramos con entrada y salida cada uno (p. ej. 09–13 y 17–21). En la API: `breakStart` (salida del 1.er tramo) y `breakEnd` (entrada del 2.º) en `ShiftRequest`/`ShiftResponse`; sin ellos el turno es corrido.
+- Tipo de turno «Cortado» (09–13 / 17–21) para todas las empresas; los tipos aceptan `defaultBreakStart`/`defaultBreakEnd`.
+- Las horas no cuentan la pausa. Cada tramo se ficha por separado (`segment` 1 y 2) y la planilla compara cada tramo con lo programado.
+
 ## Despliegue
 
 Producción en un VPS con Docker Compose (Caddy con HTTPS automático, backend, PostgreSQL y copias de seguridad): ver [deploy/README.md](deploy/README.md) (MVP gratis en tu PC con Tailscale Funnel: [deploy/PC-LOCAL.md](deploy/PC-LOCAL.md); Oracle Cloud + DuckDNS: [deploy/ORACLE-CLOUD.md](deploy/ORACLE-CLOUD.md)).

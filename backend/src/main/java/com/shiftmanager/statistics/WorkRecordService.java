@@ -72,17 +72,24 @@ public class WorkRecordService {
         Map<Long, Branch> branchOf = branchesOf(past);
         List<WorkRecord> records = repo.search(cu.companyId(), from, to, branchId, membershipId);
         Map<Long, String> names = names(records);
-        Map<Long, WorkRecord> byShift = records.stream().filter(w -> w.getShift() != null)
-                .collect(Collectors.toMap(w -> w.getShift().getId(), Function.identity()));
+        // Un registro por tramo: el horario cortado puede tener dos
+        Map<Long, WorkRecord[]> byShift = new HashMap<>();
+        records.stream().filter(w -> w.getShift() != null)
+                .forEach(w -> byShift.computeIfAbsent(w.getShift().getId(), k -> new WorkRecord[2])[w.getSegment() == 2 ? 1 : 0] = w);
+        Instant nowInstant = Instant.now();
 
         List<SheetRow> rows = new ArrayList<>();
         for (Shift s : past) {
             Branch b = branchOf.get(s.getScheduleId());
-            WorkRecord w = byShift.get(s.getId());
+            WorkRecord[] ws = byShift.getOrDefault(s.getId(), new WorkRecord[2]);
             LocalDateTime st = s.getStartsAt().atZone(zone).toLocalDateTime(), en = s.getEndsAt().atZone(zone).toLocalDateTime();
+            WorkRecord first = ws[0] != null ? ws[0] : ws[1], second = ws[0] != null ? ws[1] : null;
             rows.add(new SheetRow(s.getId(), s.getMembership().getId(), name(s.getMembership()), b.getId(), b.getName(),
                     s.getWorkDate(), st.toLocalTime(), en.toLocalTime(), en.toLocalDate().isAfter(s.getWorkDate()),
-                    LocalRange.hours(s.getStartsAt(), s.getEndsAt()), w == null ? null : toResponse(w, zone, names), attendance(s, w)));
+                    Math.round(s.duration().toMinutes() / 6.0) / 10.0, first == null ? null : toResponse(first, zone, names),
+                    attendance(s, ws[0], ws[1], nowInstant),
+                    SplitTimes.local(s.getBreakStartsAt(), zone), SplitTimes.local(s.getBreakEndsAt(), zone),
+                    second == null ? null : toResponse(second, zone, names)));
         }
         // Registros de turnos que hoy no figuran (otro filtro de sucursal, turno cambiado) se listan como sueltos
         Set<Long> listed = past.stream().map(Shift::getId).collect(Collectors.toSet());
@@ -101,10 +108,33 @@ public class WorkRecordService {
 
     /** Llegada tarde y salida anticipada frente al turno; llegar antes o quedarse después no se marca (eso son horas extras). */
     static Attendance attendance(Shift s, WorkRecord w) {
-        if (w == null) return new Attendance("NO_RECORD", 0, 0);
-        int late = (int) Math.max(0, Duration.between(s.getStartsAt(), w.getStartsAt()).toMinutes());
-        if (w.isOpen()) return new Attendance("OPEN", late, 0);
-        int early = (int) Math.max(0, Duration.between(w.getEndsAt(), s.getEndsAt()).toMinutes());
+        return attendance(s, w, null, Instant.now());
+    }
+
+    /**
+     * Por tramo: tarde = entrada después del inicio del tramo; antes = salida previa a su fin. En un horario cortado,
+     * un tramo ya terminado sin registro cuenta entero (el primero como llegada tarde, el segundo como salida anticipada).
+     */
+    static Attendance attendance(Shift s, WorkRecord w1, WorkRecord w2, Instant now) {
+        if (w1 == null && w2 == null) return new Attendance("NO_RECORD", 0, 0);
+        WorkRecord[] ws = {w1, w2};
+        int late = 0, early = 0;
+        boolean open = false;
+        for (int seg = 1; seg <= s.segments(); seg++) {
+            WorkRecord w = ws[seg - 1];
+            Instant a = s.segmentStart(seg), b = s.segmentEnd(seg);
+            if (w == null) {
+                if (!b.isAfter(now)) {
+                    int missing = (int) Duration.between(a, b).toMinutes();
+                    if (seg == 1) late += missing; else early += missing;
+                }
+                continue;
+            }
+            late += (int) Math.max(0, Duration.between(a, w.getStartsAt()).toMinutes());
+            if (w.isOpen()) { open = true; continue; }
+            early += (int) Math.max(0, Duration.between(w.getEndsAt(), b).toMinutes());
+        }
+        if (open) return new Attendance("OPEN", late, early);
         boolean irregular = late > TOLERANCE_MINUTES || early > TOLERANCE_MINUTES;
         return new Attendance(irregular ? "IRREGULAR" : "ON_TIME", late, early);
     }
@@ -114,9 +144,12 @@ public class WorkRecordService {
     @Transactional
     public WorkRecordResponse create(CurrentUser cu, WorkRecordRequest req) {
         ZoneId zone = support.zone(cu.companyId());
-        WorkRecord w = req.shiftId() != null ? fromShift(cu, req, zone) : loose(cu, req, zone);
-        repo.save(w);
-        audit.record(cu.companyId(), cu.userId(), "WORK_RECORDED", ENTITY, w.getId(), details(w, zone));
+        List<WorkRecord> list = req.shiftId() != null ? fromShift(cu, req, zone) : List.of(loose(cu, req, zone));
+        for (WorkRecord w : list) {
+            repo.save(w);
+            audit.record(cu.companyId(), cu.userId(), "WORK_RECORDED", ENTITY, w.getId(), details(w, zone));
+        }
+        WorkRecord w = list.getFirst();
         return toResponse(w, zone, names(List.of(w)));
     }
 
@@ -126,15 +159,17 @@ public class WorkRecordService {
         ZoneId zone = support.zone(cu.companyId());
         int created = 0, skipped = 0;
         for (Long id : new LinkedHashSet<>(req.shiftIds())) {
-            WorkRecord w;
+            List<WorkRecord> list;
             try {
-                w = fromShift(cu, new WorkRecordRequest(id, null, null, null, null, null, null), zone);
+                list = fromShift(cu, new WorkRecordRequest(id, null, null, null, null, null, null), zone);
             } catch (ConflictException | InvalidRequestException e) { // ya registrado, futuro, franco o superpuesto
                 skipped++;
                 continue;
             }
-            repo.save(w);
-            audit.record(cu.companyId(), cu.userId(), "WORK_RECORDED", ENTITY, w.getId(), details(w, zone));
+            for (WorkRecord w : list) {
+                repo.save(w);
+                audit.record(cu.companyId(), cu.userId(), "WORK_RECORDED", ENTITY, w.getId(), details(w, zone));
+            }
             created++;
         }
         return new ConfirmResult(created, skipped);
@@ -167,23 +202,48 @@ public class WorkRecordService {
 
     // ------------------------------------------------------------------ reglas
 
-    private WorkRecord fromShift(CurrentUser cu, WorkRecordRequest req, ZoneId zone) {
+    /**
+     * Registro desde un turno. Sin horas propias se registra lo programado (en un horario cortado, un registro por
+     * tramo). Con horas propias se registra un solo tramo: el que más se superpone y todavía no tiene registro.
+     */
+    private List<WorkRecord> fromShift(CurrentUser cu, WorkRecordRequest req, ZoneId zone) {
         Shift s = shifts.findInCompany(req.shiftId(), cu.companyId()).orElseThrow(() -> new NotFoundException("Turno no encontrado"));
         Schedule sc = schedules.findById(s.getScheduleId()).orElseThrow();
         if (s.isVacant() || s.isDayOff() || s.getStatus() == Shift.Status.CANCELLED || !sc.isPublished()) {
             throw new ConflictException("Solo se registran turnos de trabajo publicados y asignados.");
         }
         if (s.getWorkDate().isAfter(LocalDate.now(zone))) throw new InvalidRequestException("El turno todavía no ocurrió.");
-        if (repo.existsByShiftId(s.getId())) throw new ConflictException("Ese turno ya tiene horas registradas.");
-        Instant start = s.getStartsAt(), end = s.getEndsAt();
-        if (req.startTime() != null || req.endTime() != null) {
-            LocalRange r = LocalRange.of(s.getWorkDate(), req.startTime(), req.endTime(), zone);
-            start = r.start();
-            end = r.end();
-        }
         Membership m = s.getMembership();
-        if (repo.overlaps(m.getId(), start, end, null)) throw new ConflictException(name(m) + " ya tiene horas registradas en esa franja.");
-        return new WorkRecord(m, sc.getBranch(), s, s.getWorkDate(), start, end, blankToNull(req.notes()), cu.userId());
+        List<WorkRecord> out = new ArrayList<>();
+        if (req.startTime() == null && req.endTime() == null) {
+            if (repo.existsByShiftId(s.getId())) throw new ConflictException("Ese turno ya tiene horas registradas.");
+            for (int seg = 1; seg <= s.segments(); seg++) {
+                Instant start = s.segmentStart(seg), end = s.segmentEnd(seg);
+                if (repo.overlaps(m.getId(), start, end, null)) throw new ConflictException(name(m) + " ya tiene horas registradas en esa franja.");
+                out.add(new WorkRecord(m, sc.getBranch(), s, seg, s.getWorkDate(), start, end, blankToNull(req.notes()), cu.userId(), WorkRecord.Source.MANUAL));
+            }
+            return out;
+        }
+        LocalRange r = LocalRange.of(s.getWorkDate(), req.startTime(), req.endTime(), zone);
+        int seg = segmentFor(s, r.start(), r.end(), x -> repo.existsByShiftIdAndSegment(s.getId(), x));
+        if (seg == 0) throw new ConflictException("Ese turno ya tiene horas registradas.");
+        if (repo.overlaps(m.getId(), r.start(), r.end(), null)) throw new ConflictException(name(m) + " ya tiene horas registradas en esa franja.");
+        out.add(new WorkRecord(m, sc.getBranch(), s, seg, s.getWorkDate(), r.start(), r.end(), blankToNull(req.notes()), cu.userId(), WorkRecord.Source.MANUAL));
+        return out;
+    }
+
+    /** Tramo libre que más se superpone con [start, end) (o el primero libre); 0 si no queda ninguno. */
+    static int segmentFor(Shift s, Instant start, Instant end, java.util.function.IntPredicate taken) {
+        int best = 0;
+        long bestOverlap = -1;
+        for (int seg = 1; seg <= s.segments(); seg++) {
+            if (taken.test(seg)) continue;
+            Instant a = s.segmentStart(seg).isAfter(start) ? s.segmentStart(seg) : start;
+            Instant b = s.segmentEnd(seg).isBefore(end) ? s.segmentEnd(seg) : end;
+            long overlap = Math.max(0, Duration.between(a, b).toMinutes());
+            if (overlap > bestOverlap) { best = seg; bestOverlap = overlap; }
+        }
+        return best;
     }
 
     private WorkRecord loose(CurrentUser cu, WorkRecordRequest req, ZoneId zone) {
@@ -246,6 +306,6 @@ public class WorkRecordService {
                 name(w.getMembership()), w.getBranch() == null ? null : w.getBranch().getId(),
                 w.getBranch() == null ? null : w.getBranch().getName(), w.getWorkDate(), st.toLocalTime(),
                 en == null ? null : en.toLocalTime(), en != null && en.toLocalDate().isAfter(w.getWorkDate()), w.hours(),
-                w.getNotes(), names.get(w.getRecordedBy()), w.getCreatedAt(), w.getSource().name(), w.isOpen());
+                w.getNotes(), names.get(w.getRecordedBy()), w.getCreatedAt(), w.getSource().name(), w.isOpen(), w.getSegment());
     }
 }

@@ -117,8 +117,7 @@ public class ScheduleIssuesService {
 
         // Turnos vacantes
         own.stream().filter(Shift::isVacant).forEach(x -> out.add(new Issue(Severity.WARNING, "VACANT_SHIFT",
-                "Turno vacante el " + x.getWorkDate().format(DAY) + " (" + x.getStartsAt().atZone(zone).toLocalTime() + "–"
-                        + x.getEndsAt().atZone(zone).toLocalTime() + ").", null, x.getWorkDate())));
+                "Turno vacante el " + x.getWorkDate().format(DAY) + " (" + x.timeLabel(zone) + ").", null, x.getWorkDate())));
 
         // Días sin nadie trabajando en la sucursal
         Set<LocalDate> covered = own.stream().filter(x -> !x.isDayOff() && !x.isVacant()).map(Shift::getWorkDate).collect(Collectors.toSet());

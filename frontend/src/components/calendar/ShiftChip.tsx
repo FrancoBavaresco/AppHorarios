@@ -1,6 +1,6 @@
 import type { CalendarShift } from '../../types/calendar'
 import type { ShiftType } from '../../types/schedule'
-import { hhmm } from '../../utils/dates'
+import { timeRange } from '../../utils/dates'
 
 const FALLBACK = '#64748b'
 
@@ -16,7 +16,7 @@ interface Props {
 export default function ShiftChip({ shift: s, types, showName = false, showBranch = false, onClick }: Props) {
   const t = s.shiftTypeId ? types.get(s.shiftTypeId) : undefined
   const color = s.dayOff ? '#94a3b8' : t?.color ?? FALLBACK
-  const label = s.dayOff ? 'Franco' : `${hhmm(s.startTime)}–${hhmm(s.endTime)}${s.overnight ? '⁺' : ''}`
+  const label = s.dayOff ? 'Franco' : timeRange(s, '⁺')
   const tag = s.status === 'SWAPPED' ? 'intercambiado' : s.status === 'MODIFIED' ? 'modificado' : null
   const Tag = onClick ? 'button' : 'div'
   return (

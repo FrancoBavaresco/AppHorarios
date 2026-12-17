@@ -121,7 +121,7 @@ public class StatisticsService {
             if (onDay.isEmpty() && rec.isEmpty() && ot.isEmpty()) continue;
             boolean dayOff = !onDay.isEmpty() && onDay.stream().allMatch(Shift::isDayOff);
             String label = onDay.isEmpty() ? "Sin turno" : onDay.stream()
-                    .map(s -> s.isDayOff() ? "Franco" : hm(s.getStartsAt(), zone) + "–" + hm(s.getEndsAt(), zone))
+                    .map(s -> s.timeLabel(zone))
                     .collect(Collectors.joining(" / "));
             String branch = onDay.stream().map(month::branchOf).filter(Objects::nonNull).map(Branch::getName).findFirst()
                     .orElse(rec.stream().map(WorkRecord::getBranch).filter(Objects::nonNull).map(Branch::getName).findFirst().orElse(null));
@@ -259,7 +259,7 @@ public class StatisticsService {
     }
 
     private static double hours(Shift s) {
-        return LocalRange.hours(s.getStartsAt(), s.getEndsAt());
+        return Math.round(s.duration().toMinutes() / 6.0) / 10.0; // sin la pausa del horario cortado
     }
 
     private static String hm(java.time.Instant i, ZoneId zone) {

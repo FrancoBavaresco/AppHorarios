@@ -30,7 +30,7 @@ public final class WorkRecordDtos {
     public record WorkRecordResponse(Long id, Long shiftId, Long membershipId, String employeeName, Long branchId,
                                      String branchName, LocalDate workDate, LocalTime startTime, LocalTime endTime,
                                      boolean overnight, double hours, String notes, String recordedByName, Instant createdAt,
-                                     String source, boolean open) {}
+                                     String source, boolean open, int segment) {}
 
     /**
      * Comparación del turno programado con lo registrado. status: NO_RECORD, OPEN, ON_TIME o IRREGULAR (llegó tarde o se
@@ -41,7 +41,8 @@ public final class WorkRecordDtos {
     /** Turno publicado ya empezado, con su registro (si lo tiene). */
     public record SheetRow(Long shiftId, Long membershipId, String employeeName, Long branchId, String branchName,
                            LocalDate workDate, LocalTime startTime, LocalTime endTime, boolean overnight,
-                           double scheduledHours, WorkRecordResponse record, Attendance attendance) {}
+                           double scheduledHours, WorkRecordResponse record, Attendance attendance,
+                           LocalTime breakStart, LocalTime breakEnd, WorkRecordResponse secondRecord) {}
 
     public record SheetTotals(double scheduledHours, double workedHours, int shifts, int recorded, int pending,
                               int late, int earlyLeave, int open, int toleranceMinutes) {}
@@ -51,7 +52,9 @@ public final class WorkRecordDtos {
     // ------------------------------------------------------------------ fichajes
 
     /** Turno de hoy al que se asociaría (o se asoció) el fichaje. */
-    public record ClockShift(Long shiftId, LocalDate workDate, LocalTime startTime, LocalTime endTime, boolean overnight, String branchName) {}
+    /** segment: tramo que corresponde ahora (2 = segundo tramo de un horario cortado). */
+    public record ClockShift(Long shiftId, LocalDate workDate, LocalTime startTime, LocalTime endTime, boolean overnight, String branchName,
+                             LocalTime breakStart, LocalTime breakEnd, int segment) {}
 
     /** Estado de fichaje de la persona: fichaje abierto (si lo hay) y el turno que corresponde ahora. */
     public record ClockStatus(WorkRecordResponse open, ClockShift shift, Instant now) {}

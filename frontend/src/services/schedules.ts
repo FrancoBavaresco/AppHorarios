@@ -34,6 +34,8 @@ export const schedulesApi = {
 export interface ShiftTypeInput {
   name: string
   color: string
+  defaultBreakStart?: string | null
+  defaultBreakEnd?: string | null
   defaultStart: string | null
   defaultEnd: string | null
   dayOff: boolean

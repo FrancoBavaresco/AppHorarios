@@ -27,6 +27,13 @@ public class ShiftType {
     @Column(name = "default_end")
     private LocalTime defaultEnd;
 
+    /** Tipo cortado: pausa por defecto (salida del primer tramo y entrada del segundo). */
+    @Column(name = "default_break_start")
+    private LocalTime defaultBreakStart;
+
+    @Column(name = "default_break_end")
+    private LocalTime defaultBreakEnd;
+
     @Column(name = "is_day_off", nullable = false)
     private boolean dayOff;
 
@@ -44,7 +51,22 @@ public class ShiftType {
         update(name, color, defaultStart, defaultEnd, dayOff);
     }
 
+    public ShiftType(Long companyId, String name, String color, LocalTime defaultStart, LocalTime defaultEnd,
+                     LocalTime breakStart, LocalTime breakEnd) {
+        this.companyId = companyId;
+        update(name, color, defaultStart, defaultEnd, breakStart, breakEnd, false);
+    }
+
+    public void update(String name, String color, LocalTime defaultStart, LocalTime defaultEnd, LocalTime breakStart,
+                       LocalTime breakEnd, boolean dayOff) {
+        update(name, color, defaultStart, defaultEnd, dayOff);
+        this.defaultBreakStart = dayOff || defaultStart == null ? null : breakStart;
+        this.defaultBreakEnd = dayOff || defaultStart == null ? null : breakEnd;
+    }
+
     public void update(String name, String color, LocalTime defaultStart, LocalTime defaultEnd, boolean dayOff) {
+        this.defaultBreakStart = null;
+        this.defaultBreakEnd = null;
         this.name = name.trim();
         this.color = color;
         this.dayOff = dayOff;
@@ -58,6 +80,9 @@ public class ShiftType {
     public String getColor() { return color; }
     public LocalTime getDefaultStart() { return defaultStart; }
     public LocalTime getDefaultEnd() { return defaultEnd; }
+    public LocalTime getDefaultBreakStart() { return defaultBreakStart; }
+    public LocalTime getDefaultBreakEnd() { return defaultBreakEnd; }
+    public boolean isSplit() { return defaultBreakStart != null; }
     public boolean isDayOff() { return dayOff; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }

@@ -51,7 +51,7 @@ public class CalendarService {
     public record CalendarShift(Long id, Long scheduleId, Long branchId, String branchName, Long membershipId,
                                 String employeeName, LocalDate workDate, Long shiftTypeId, LocalTime startTime,
                                 LocalTime endTime, boolean overnight, double hours, boolean dayOff, Shift.Status status,
-                                String notes, boolean mine, boolean swappable) {}
+                                String notes, boolean mine, boolean swappable, LocalTime breakStart, LocalTime breakEnd) {}
 
     public record CalendarPerson(Long membershipId, String name, Long branchId, String branchName, boolean floater, boolean me) {}
 
@@ -125,7 +125,8 @@ public class CalendarService {
                 m.getUser().getFirstName() + " " + m.getUser().getLastName(), s.getWorkDate(),
                 s.getShiftType() == null ? null : s.getShiftType().getId(), start, end, overnight,
                 s.duration().toMinutes() / 60.0, s.isDayOff(), s.getStatus(),
-                mine || cu.isManager() ? s.getNotes() : null, mine, swappable(s, sc, now, today));
+                mine || cu.isManager() ? s.getNotes() : null, mine, swappable(s, sc, now, today),
+                SplitTimes.local(s.getBreakStartsAt(), zone), SplitTimes.local(s.getBreakEndsAt(), zone));
     }
 
     /** Se puede ofrecer en un intercambio: publicado, sin cambios previos, futuro y de alguien activo. */
