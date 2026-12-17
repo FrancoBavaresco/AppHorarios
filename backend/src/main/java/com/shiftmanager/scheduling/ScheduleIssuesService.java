@@ -122,10 +122,11 @@ public class ScheduleIssuesService {
         // Franjas en las que una sola persona está trabajando en la sucursal
         out.addAll(alone(s, own, zone));
 
-        // Días sin nadie trabajando en la sucursal
+        // Días sin nadie trabajando en la sucursal, desde hoy: los que ya pasaron no se pueden cubrir y solo tapan el resto
         Set<LocalDate> covered = own.stream().filter(x -> !x.isDayOff() && !x.isVacant()).map(Shift::getWorkDate).collect(Collectors.toSet());
+        LocalDate today = LocalDate.now(zone);
         if (!own.isEmpty()) {
-            for (LocalDate d = first; !d.isAfter(last); d = d.plusDays(1)) {
+            for (LocalDate d = first.isBefore(today) ? today : first; !d.isAfter(last); d = d.plusDays(1)) {
                 if (!covered.contains(d)) {
                     out.add(new Issue(Severity.INFO, "NO_COVERAGE", "El " + d.format(DAY) + " no tiene personal asignado.", null, d));
                 }

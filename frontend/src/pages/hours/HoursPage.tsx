@@ -30,7 +30,7 @@ export default function HoursPage() {
   useEffect(() => {
     branchesApi.list().then((l) => setBranches(l.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name })))).catch(() => {})
     if (!isManager) return
-    employeesApi.list(true).then((l) => setEmployees(l.map((e) => ({ id: e.id, name: fullName(e) + (e.status === 'INACTIVE' ? ' (baja)' : '') })))).catch(() => {})
+    employeesApi.list(true).then((l) => setEmployees(l.filter((e) => e.role === 'EMPLOYEE').map((e) => ({ id: e.id, name: fullName(e) + (e.status === 'INACTIVE' ? ' (baja)' : '') })))).catch(() => {})
   }, [isManager])
 
   const refreshCount = useCallback(() => {

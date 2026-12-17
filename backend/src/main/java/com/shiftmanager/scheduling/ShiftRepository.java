@@ -14,7 +14,7 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
     @Query("""
             select s from Shift s left join fetch s.membership m left join fetch m.user left join fetch s.shiftType
             where s.scheduleId = :scheduleId and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
-            order by s.workDate, s.startsAt
+            order by s.workDate, s.startsAt, s.id
             """)
     List<Shift> findLiveBySchedule(Long scheduleId);
 

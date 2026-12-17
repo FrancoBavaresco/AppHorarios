@@ -146,13 +146,19 @@ class Phase3SchedulingIntegrationTest {
 
     @Test
     void issuesDetectShortRestAndWeeklyHours() throws Exception {
-        long s = schedule(2026, 12, false);
-        addShift(s, byType(empMember, "2026-12-01", night)).andExpect(status().isCreated());          // termina 06:00 del 2
-        addShift(s, byTime(empMember, "2026-12-02", "14:00", "22:00")).andExpect(status().isCreated()); // 8 h de descanso
-        addShift(s, byType(empMember, "2026-12-03", morning)).andExpect(status().isCreated());        // 24 h esa semana > 16
+        // Un mes futuro (diciembre de 2037 empieza martes, como el de 2026): los días sin personal se avisan desde hoy
+        long s = schedule(2037, 12, false);
+        addShift(s, byType(empMember, "2037-12-01", night)).andExpect(status().isCreated());          // termina 06:00 del 2
+        addShift(s, byTime(empMember, "2037-12-02", "14:00", "22:00")).andExpect(status().isCreated()); // 8 h de descanso
+        addShift(s, byType(empMember, "2037-12-03", morning)).andExpect(status().isCreated());        // 24 h esa semana > 16
 
         List<String> codes = codes(body(call(get("/api/schedules/" + s + "/issues"), mgr, null).andExpect(status().isOk())));
         assertThat(codes).contains("SHORT_REST", "WEEKLY_HOURS", "NO_COVERAGE");
+
+        // Un mes que ya pasó no avisa días sin personal
+        long past = schedule(2020, 3, false);
+        addShift(past, byType(empMember, "2020-03-02", morning)).andExpect(status().isCreated());
+        assertThat(codes(body(call(get("/api/schedules/" + past + "/issues"), mgr, null)))).doesNotContain("NO_COVERAGE");
     }
 
     @Test
@@ -192,6 +198,11 @@ class Phase3SchedulingIntegrationTest {
 
         // Republicar crea la versión 2; la 1 conserva la instantánea original
         call(post("/api/schedules/" + s + "/publish"), mgr, null).andExpect(jsonPath("$.versionNumber").value(2));
+        // Sin cambios no hay versión nueva ni otro aviso
+        long unread = body(call(get("/api/notifications/unread-count"), emp, null)).get("count").asLong();
+        call(post("/api/schedules/" + s + "/publish"), mgr, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("No hay cambios desde la versión 2")));
+        call(get("/api/notifications/unread-count"), emp, null).andExpect(jsonPath("$.count").value(unread));
         call(get("/api/schedules/" + s + "/versions"), mgr, null).andExpect(jsonPath("$.length()").value(2));
         call(get("/api/schedules/" + s + "/versions/1"), mgr, null)
                 .andExpect(jsonPath("$.shifts.length()").value(1))

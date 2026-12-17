@@ -39,6 +39,12 @@ app:
   # URL publica del frontend, usada para armar los enlaces de invitacion
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   invitation-ttl-days: ${INVITATION_TTL_DAYS:7}
+  security:
+    # Intentos fallidos de ingreso antes de bloquear por un rato. Por IP: 0 = apagado (detrás de un túnel
+    # todas las visitas pueden compartir IP); activarlo solo si el proxy entrega la IP real.
+    login-max-failures: ${LOGIN_MAX_FAILURES:5}
+    login-max-failures-per-ip: ${LOGIN_MAX_FAILURES_PER_IP:0}
+    login-lock-minutes: ${LOGIN_LOCK_MINUTES:15}
   google:
     # ID de cliente OAuth de Google (tipo "Aplicación web"). Vacío = sin "Continuar con Google". Ver deploy/GOOGLE.md
     client-id: ${GOOGLE_CLIENT_ID:}
