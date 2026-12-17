@@ -6,6 +6,7 @@ import AppLayout from './layouts/AppLayout'
 import LoginPage from './pages/auth/LoginPage'
 import AcceptInvitationPage from './pages/auth/AcceptInvitationPage'
 import RegisterPage from './pages/auth/RegisterPage'
+import JoinPage from './pages/auth/JoinPage'
 import DashboardPage from './pages/dashboard/DashboardPage'
 import EmployeeDetailPage from './pages/employees/EmployeeDetailPage'
 import EmployeesPage from './pages/employees/EmployeesPage'
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
           <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
           <Route path="/invite/:token" element={<GuestOnly><AcceptInvitationPage /></GuestOnly>} />
+          <Route path="/join/:code" element={<JoinPage />} />
           <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
             <Route index element={<DashboardPage />} />
             <Route path="my-schedule" element={<MySchedulePage />} />

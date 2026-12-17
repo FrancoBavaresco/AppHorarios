@@ -29,6 +29,10 @@ public class User extends AuditedEntity {
     @Column(name = "email_notifications", nullable = false)
     private boolean emailNotifications = true;
 
+    /** Cuenta de Google vinculada (claim "sub"); permite entrar con Google además de (o en vez de) la contraseña. */
+    @Column(name = "google_subject")
+    private String googleSubject;
+
     protected User() {}
 
     public User(String email, String passwordHash, String firstName, String lastName) {
@@ -47,6 +51,10 @@ public class User extends AuditedEntity {
     public void setActive(boolean active) { this.active = active; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public boolean hasPassword() { return passwordHash != null; }
+    /** Tiene cómo entrar (contraseña o Google): ya no es solo un invitado. */
+    public boolean hasAccount() { return passwordHash != null || googleSubject != null; }
+    public String getGoogleSubject() { return googleSubject; }
+    public void linkGoogle(String subject) { this.googleSubject = subject; }
     public boolean isEmailNotifications() { return emailNotifications; }
     public void setEmailNotifications(boolean emailNotifications) { this.emailNotifications = emailNotifications; }
     public void setName(String firstName, String lastName) {

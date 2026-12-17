@@ -53,7 +53,7 @@ public class EmailNotifier {
         String link = base() + path(e.entityType());
         for (User u : users.findAllById(e.userIds())) {
             // Solo personas con cuenta creada, que quieren avisos y siguen activas en esa empresa
-            if (!u.isActive() || !u.hasPassword() || !u.isEmailNotifications()) continue;
+            if (!u.isActive() || !u.hasAccount() || !u.isEmailNotifications()) continue;
             if (memberships.findActive(u.getId(), e.companyId()).isEmpty()) continue;
             mailer.sendAsync(MailTemplates.notification(u.getEmail(), u.getFirstName(), company, e.title(), e.body(), link));
         }

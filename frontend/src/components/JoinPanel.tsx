@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useState } from 'react'
+import { joinAdminApi, type JoinLink, type JoinRequestItem } from '../services/join'
+import { ApiError } from '../services/api'
+import type { Role } from '../types/auth'
+import type { Branch } from '../types/branch'
+import { formatDateTime, fullName } from '../utils/format'
+import { Alert, Card } from './ui'
+
+/**
+ * Alta por link (RF-02): el encargado copia el link de la empresa o lo manda por WhatsApp; quien se registra con él
+ * aparece acá para aprobarlo (eligiendo sucursal y rol) o rechazarlo.
+ */
+export default function JoinPanel({ branches, companyName, onApproved }: {
+  branches: Branch[]
+  companyName?: string
+  onApproved: () => void
+}) {
+  const [link, setLink] = useState<JoinLink | null>(null)
+  const [requests, setRequests] = useState<JoinRequestItem[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const load = useCallback(() => {
+    joinAdminApi.pending().then(setRequests).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    joinAdminApi.link().then(setLink).catch(() => setError('No se pudo obtener el link para sumarse.'))
+    load()
+  }, [load])
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setError(null)
+    try { await fn() } catch (e) { setError(e instanceof ApiError ? e.message : 'No se pudo conectar con el servidor.') }
+  }
+
+  async function copy() {
+    if (!link) return
+    await navigator.clipboard.writeText(link.url)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const message = link ? `Sumate${companyName ? ` a ${companyName}` : ''} en Shift Manager para ver tus turnos: ${link.url}` : ''
+
+  return (
+    <Card className="space-y-4">
+      <div>
+        <h2 className="font-semibold">Link para que se sumen</h2>
+        <p className="text-sm text-slate-500">
+          Mandalo por WhatsApp o donde quieras: cada persona se registra (con Google o con correo) y vos aprobás su ingreso.
+        </p>
+      </div>
+      {error && <Alert>{error}</Alert>}
+      {link && (
+        <>
+          <div className={`flex flex-wrap gap-2 ${link.enabled ? '' : 'opacity-50'}`}>
+            <input readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label="Link para sumarse"
+                   className="min-w-0 flex-1 rounded-md border border-slate-300 bg-slate-50 px-2 py-1.5 font-mono text-xs" />
+            <button type="button" onClick={copy} disabled={!link.enabled}
+                    className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed">
+              {copied ? 'Copiado' : 'Copiar link'}
+            </button>
+            <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer"
+               aria-disabled={!link.enabled} onClick={(e) => { if (!link.enabled) e.preventDefault() }}
+               className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">
+              Enviar por WhatsApp
+            </a>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={link.enabled}
+                     onChange={(e) => run(async () => setLink(await joinAdminApi.setEnabled(e.target.checked)))} />
+              Link activo
+            </label>
+            <button type="button" className="text-indigo-600 hover:underline"
+                    onClick={() => {
+                      if (confirm('El link actual va a dejar de funcionar. ¿Generar uno nuevo?')) run(async () => setLink(await joinAdminApi.regenerate()))
+                    }}>
+              Generar uno nuevo
+            </button>
+          </div>
+        </>
+      )}
+
+      {requests.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Pedidos para sumarse ({requests.length})</h3>
+          <ul className="divide-y divide-slate-100 rounded-lg border border-amber-200 bg-amber-50/40">
+            {requests.map((r) => (
+              <RequestRow key={r.id} request={r} branches={branches.filter((b) => b.active)}
+                          onDone={() => { load(); onApproved() }} onError={setError} />
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function RequestRow({ request: r, branches, onDone, onError }: {
+  request: JoinRequestItem
+  branches: Branch[]
+  onDone: () => void
+  onError: (m: string) => void
+}) {
+  const [branchId, setBranchId] = useState<number | ''>(branches[0]?.id ?? '')
+  const [role, setRole] = useState<Role>('EMPLOYEE')
+  const [busy, setBusy] = useState(false)
+
+  async function act(fn: () => Promise<unknown>) {
+    setBusy(true)
+    try { await fn(); onDone() } catch (e) {
+      onError(e instanceof ApiError ? e.message : 'No se pudo conectar con el servidor.')
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm">
+      <div className="min-w-0">
+        <p className="font-medium">{fullName(r)}</p>
+        <p className="truncate text-xs text-slate-500">
+          {r.email} · {r.via === 'GOOGLE' ? 'con Google' : 'con correo'} · {formatDateTime(r.createdAt)}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {branches.length > 1 && (
+          <select value={branchId} onChange={(e) => setBranchId(Number(e.target.value))} aria-label={`Sucursal de ${fullName(r)}`}
+                  className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        )}
+        <select value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label={`Rol de ${fullName(r)}`}
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+          <option value="EMPLOYEE">Empleado</option>
+          <option value="MANAGER">Encargado</option>
+        </select>
+        <button type="button" disabled={busy}
+                onClick={() => act(() => joinAdminApi.approve(r.id, { role, branchId: branchId === '' ? undefined : branchId }))}
+                className="rounded-md bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">
+          Aprobar
+        </button>
+        <button type="button" disabled={busy}
+                onClick={() => { if (confirm(`¿Rechazar el pedido de ${fullName(r)}?`)) act(() => joinAdminApi.reject(r.id)) }}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+          Rechazar
+        </button>
+      </div>
+    </li>
+  )
+}
