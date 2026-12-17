@@ -10,6 +10,7 @@ import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { statisticsApi } from '../../services/hours'
 import type { CompanyStats, IndividualStats } from '../../types/hours'
+import DownloadButton from '../../components/DownloadButton'
 
 const selectCls = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm'
 
@@ -29,7 +30,7 @@ export default function StatisticsPage() {
         <MonthNav value={month} onChange={setMonth} />
       </div>
       <p className="text-xs text-slate-500">
-        Horas programadas: turnos de calendarios publicados. Horas registradas: cargadas a mano por el encargado (no es un control de asistencia).
+        Horas programadas: turnos de calendarios publicados. Horas registradas: fichajes, importaciones y carga del encargado.
         Horas extras: solo las aprobadas.
       </p>
       {view === 'me' && <Personal month={month} />}
@@ -53,14 +54,24 @@ function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
 function Personal({ month }: { month: YearMonth }) {
   const { data, error } = useLoad<IndividualStats>(() => statisticsApi.me(month.year, month.month), [month])
   if (error) return <Alert>{error}</Alert>
-  return data ? <IndividualStatsView stats={data} /> : <p className="text-slate-500">Cargando…</p>
+  return data ? (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <DownloadButton label="Mi informe (PDF)" download={() => statisticsApi.exportMePdf(month.year, month.month)} />
+      </div>
+      <IndividualStatsView stats={data} />
+    </div>
+  ) : <p className="text-slate-500">Cargando…</p>
 }
 
 function Employee({ id, month, onBack }: { id: number; month: YearMonth; onBack: () => void }) {
   const { data, error } = useLoad<IndividualStats>(() => statisticsApi.employee(id, month.year, month.month), [id, month])
   return (
     <div className="space-y-3">
-      <button onClick={onBack} className="text-sm font-medium text-indigo-600 hover:underline">← Toda la empresa</button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button onClick={onBack} className="text-sm font-medium text-indigo-600 hover:underline">← Toda la empresa</button>
+        <DownloadButton label="Informe individual (PDF)" download={() => statisticsApi.exportEmployeePdf(id, month.year, month.month)} />
+      </div>
       {error && <Alert>{error}</Alert>}
       {data && (
         <>
@@ -100,6 +111,7 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
                 className="ml-auto rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
           {exporting ? 'Exportando…' : 'Informe mensual (Excel)'}
         </button>
+        <DownloadButton label="Informe mensual (PDF)" download={() => statisticsApi.exportCompanyPdf(month.year, month.month, branchId || undefined)} />
       </div>
       {error && <Alert>{error}</Alert>}
       {!data ? !error && <p className="text-slate-500">Cargando…</p> : (

@@ -269,4 +269,40 @@ class Phase5StatisticsIntegrationTest {
         call(put("/api/work-records/" + anaDay3Record), other, "{\"startTime\":\"06:00\",\"endTime\":\"07:00\"}").andExpect(status().isNotFound());
         call(post("/api/overtime/" + ot + "/cancel"), other, null).andExpect(status().isNotFound());
     }
+
+    // ------------------------------------------------------------------ reportes PDF
+
+    private String pdfText(ResultActions r) throws Exception {
+        var res = r.andExpect(status().isOk()).andExpect(content().contentType("application/pdf")).andReturn().getResponse();
+        assertThat(res.getHeader("Content-Disposition")).contains(".pdf");
+        byte[] bytes = res.getContentAsByteArray();
+        assertThat(new String(bytes, 0, 5)).isEqualTo("%PDF-");
+        StringBuilder out = new StringBuilder();
+        try (var reader = new com.lowagie.text.pdf.PdfReader(bytes)) {
+            var ex = new com.lowagie.text.pdf.parser.PdfTextExtractor(reader);
+            for (int p = 1; p <= reader.getNumberOfPages(); p++) out.append(ex.getTextFromPage(p)).append('\n');
+        }
+        return out.toString();
+    }
+
+    @Test
+    void reportsAreExportedAsPdf() throws Exception {
+        call(post("/api/work-records/confirm"), mgr, "{\"shiftIds\":[%d]}".formatted(anaDay3)).andExpect(status().isOk());
+        String period = "?year=%d&month=%d".formatted(prev.getYear(), prev.getMonthValue());
+
+        String grid = pdfText(call(get("/api/schedules/" + schedule + "/export?format=pdf"), mgr, null));
+        assertThat(grid).contains("Sucursal principal", "Test, Ana", "Test, Beto", "06:00", "Personas trabajando", "versión 1");
+        pdfText(call(get("/api/schedules/" + schedule + "/export?format=pdf"), ana, null)); // publicado: el personal también lo baja
+        call(get("/api/schedules/" + schedule + "/export"), mgr, null).andExpect(status().isOk())
+                .andExpect(content().contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+
+        String company = pdfText(call(get("/api/statistics/company/export" + period + "&format=pdf"), mgr, null));
+        assertThat(company).contains("Informe mensual de horas", "Ana Test", "Beto Test", "Total", "Mañana");
+        call(get("/api/statistics/company/export" + period + "&format=pdf"), ana, null).andExpect(status().isForbidden());
+
+        String mine = pdfText(call(get("/api/statistics/me/export" + period), ana, null));
+        assertThat(mine).contains("Ana Test", "Detalle por día", "Firma del empleado", "sin registro");
+        assertThat(pdfText(call(get("/api/statistics/employees/" + betoId + "/export" + period), mgr, null))).contains("Beto Test");
+        call(get("/api/statistics/employees/" + betoId + "/export" + period), ana, null).andExpect(status().isForbidden());
+    }
 }
