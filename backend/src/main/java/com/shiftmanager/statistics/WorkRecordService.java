@@ -23,13 +23,16 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Registro manual de horas trabajadas (RF-08). El encargado confirma los turnos publicados ya ocurridos (con las
- * horas programadas o corrigiéndolas) o carga horas sueltas. No es una comprobación de asistencia.
+ * Horas trabajadas (RF-08) y su comparación con lo planificado. El encargado confirma los turnos publicados ya ocurridos
+ * (con las horas programadas o corrigiéndolas) o carga horas sueltas; además llegan los fichajes que marca cada persona
+ * ({@link ClockService}) y los importados de un archivo ({@link WorkRecordImportService}).
  */
 @Service
 public class WorkRecordService {
     static final String ENTITY = "WorkRecord";
     static final int MAX_DAYS = 62;
+    /** Minutos de tolerancia para considerar una llegada tarde o una salida anticipada. */
+    static final int TOLERANCE_MINUTES = 5;
 
     private final WorkRecordRepository repo;
     private final ShiftRepository shifts;
@@ -79,7 +82,7 @@ public class WorkRecordService {
             LocalDateTime st = s.getStartsAt().atZone(zone).toLocalDateTime(), en = s.getEndsAt().atZone(zone).toLocalDateTime();
             rows.add(new SheetRow(s.getId(), s.getMembership().getId(), name(s.getMembership()), b.getId(), b.getName(),
                     s.getWorkDate(), st.toLocalTime(), en.toLocalTime(), en.toLocalDate().isAfter(s.getWorkDate()),
-                    LocalRange.hours(s.getStartsAt(), s.getEndsAt()), w == null ? null : toResponse(w, zone, names)));
+                    LocalRange.hours(s.getStartsAt(), s.getEndsAt()), w == null ? null : toResponse(w, zone, names), attendance(s, w)));
         }
         // Registros de turnos que hoy no figuran (otro filtro de sucursal, turno cambiado) se listan como sueltos
         Set<Long> listed = past.stream().map(Shift::getId).collect(Collectors.toSet());
@@ -89,7 +92,21 @@ public class WorkRecordService {
         double scheduled = rows.stream().mapToDouble(SheetRow::scheduledHours).sum();
         double worked = records.stream().mapToDouble(WorkRecord::hours).sum();
         int recorded = (int) rows.stream().filter(r -> r.record() != null).count();
-        return new WorkSheet(from, to, rows, extra, new SheetTotals(round(scheduled), round(worked), rows.size(), recorded, rows.size() - recorded));
+        int late = (int) rows.stream().filter(r -> r.attendance().lateMinutes() > TOLERANCE_MINUTES).count();
+        int early = (int) rows.stream().filter(r -> r.attendance().earlyLeaveMinutes() > TOLERANCE_MINUTES).count();
+        int open = (int) records.stream().filter(WorkRecord::isOpen).count();
+        return new WorkSheet(from, to, rows, extra, new SheetTotals(round(scheduled), round(worked), rows.size(), recorded,
+                rows.size() - recorded, late, early, open, TOLERANCE_MINUTES));
+    }
+
+    /** Llegada tarde y salida anticipada frente al turno; llegar antes o quedarse después no se marca (eso son horas extras). */
+    static Attendance attendance(Shift s, WorkRecord w) {
+        if (w == null) return new Attendance("NO_RECORD", 0, 0);
+        int late = (int) Math.max(0, Duration.between(s.getStartsAt(), w.getStartsAt()).toMinutes());
+        if (w.isOpen()) return new Attendance("OPEN", late, 0);
+        int early = (int) Math.max(0, Duration.between(w.getEndsAt(), s.getEndsAt()).toMinutes());
+        boolean irregular = late > TOLERANCE_MINUTES || early > TOLERANCE_MINUTES;
+        return new Attendance(irregular ? "IRREGULAR" : "ON_TIME", late, early);
     }
 
     // ------------------------------------------------------------------ carga
@@ -182,7 +199,7 @@ public class WorkRecordService {
 
     // ------------------------------------------------------------------ apoyo
 
-    private WorkRecord find(CurrentUser cu, Long id) {
+    WorkRecord find(CurrentUser cu, Long id) {
         return repo.findInCompany(id, cu.companyId()).orElseThrow(() -> new NotFoundException("Registro no encontrado"));
     }
 
@@ -193,7 +210,7 @@ public class WorkRecordService {
         return out;
     }
 
-    private Map<Long, String> names(Collection<WorkRecord> list) {
+    Map<Long, String> names(Collection<WorkRecord> list) {
         Set<Long> ids = list.stream().map(WorkRecord::getRecordedBy).collect(Collectors.toSet());
         return users.findAllById(ids).stream().collect(Collectors.toMap(User::getId, u -> u.getFirstName() + " " + u.getLastName()));
     }
@@ -202,7 +219,7 @@ public class WorkRecordService {
         return m.getUser().getFirstName() + " " + m.getUser().getLastName();
     }
 
-    private static String blankToNull(String s) {
+    static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
@@ -210,22 +227,25 @@ public class WorkRecordService {
         return Math.round(v * 10) / 10.0;
     }
 
-    private Map<String, Object> details(WorkRecord w, ZoneId zone) {
+    static Map<String, Object> details(WorkRecord w, ZoneId zone) {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("employee", name(w.getMembership()));
         d.put("date", w.getWorkDate().toString());
         d.put("from", w.getStartsAt().atZone(zone).toLocalTime().toString());
-        d.put("to", w.getEndsAt().atZone(zone).toLocalTime().toString());
+        if (w.getEndsAt() != null) d.put("to", w.getEndsAt().atZone(zone).toLocalTime().toString());
         d.put("hours", w.hours());
+        if (w.getSource() != WorkRecord.Source.MANUAL) d.put("source", w.getSource().name());
         if (w.getShift() != null) d.put("shiftId", w.getShift().getId());
         return d;
     }
 
-    private WorkRecordResponse toResponse(WorkRecord w, ZoneId zone, Map<Long, String> names) {
-        LocalDateTime st = w.getStartsAt().atZone(zone).toLocalDateTime(), en = w.getEndsAt().atZone(zone).toLocalDateTime();
+    static WorkRecordResponse toResponse(WorkRecord w, ZoneId zone, Map<Long, String> names) {
+        LocalDateTime st = w.getStartsAt().atZone(zone).toLocalDateTime();
+        LocalDateTime en = w.isOpen() ? null : w.getEndsAt().atZone(zone).toLocalDateTime();
         return new WorkRecordResponse(w.getId(), w.getShift() == null ? null : w.getShift().getId(), w.getMembership().getId(),
                 name(w.getMembership()), w.getBranch() == null ? null : w.getBranch().getId(),
-                w.getBranch() == null ? null : w.getBranch().getName(), w.getWorkDate(), st.toLocalTime(), en.toLocalTime(),
-                en.toLocalDate().isAfter(w.getWorkDate()), w.hours(), w.getNotes(), names.get(w.getRecordedBy()), w.getCreatedAt());
+                w.getBranch() == null ? null : w.getBranch().getName(), w.getWorkDate(), st.toLocalTime(),
+                en == null ? null : en.toLocalTime(), en != null && en.toLocalDate().isAfter(w.getWorkDate()), w.hours(),
+                w.getNotes(), names.get(w.getRecordedBy()), w.getCreatedAt(), w.getSource().name(), w.isOpen());
     }
 }

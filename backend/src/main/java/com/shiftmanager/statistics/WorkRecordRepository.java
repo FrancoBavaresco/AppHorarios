@@ -26,8 +26,11 @@ public interface WorkRecordRepository extends JpaRepository<WorkRecord, Long> {
 
     @Query("""
             select count(w) > 0 from WorkRecord w
-            where w.membership.id = :membershipId and w.startsAt < :end and w.endsAt > :start
+            where w.membership.id = :membershipId and w.startsAt < :end and (w.endsAt is null or w.endsAt > :start)
               and (:excludeId is null or w.id <> :excludeId)
             """)
     boolean overlaps(Long membershipId, Instant start, Instant end, Long excludeId);
+
+    @Query(FETCH + "where m.id = :membershipId and w.endsAt is null")
+    Optional<WorkRecord> findOpen(Long membershipId);
 }

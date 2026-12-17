@@ -1,4 +1,4 @@
-import type { CompanyStats, IndividualStats, Overtime, OvertimeInput, OvertimeStatus, WorkRecord, WorkSheet } from '../types/hours'
+import type { ClockStatus, CompanyStats, ImportResult, IndividualStats, Overtime, OvertimeInput, OvertimeStatus, WorkRecord, WorkSheet } from '../types/hours'
 import { api, download } from './api'
 
 const json = (body: unknown) => JSON.stringify(body)
@@ -38,6 +38,14 @@ export const workRecordsApi = {
   update: (id: number, startTime: string, endTime: string, notes: string) =>
     api<WorkRecord>(`/work-records/${id}`, { method: 'PUT', body: json({ startTime, endTime, notes }) }),
   remove: (id: number) => api<void>(`/work-records/${id}`, { method: 'DELETE' }),
+  /** CSV de fichajes: email, fecha, entrada, salida[, nota]. */
+  importCsv: (content: string) => api<ImportResult>('/work-records/import', { method: 'POST', body: json({ content }) }),
+}
+
+export const clockApi = {
+  status: () => api<ClockStatus>('/clock'),
+  clockIn: () => api<WorkRecord>('/clock/in', { method: 'POST' }),
+  clockOut: () => api<WorkRecord>('/clock/out', { method: 'POST' }),
 }
 
 export const statisticsApi = {
