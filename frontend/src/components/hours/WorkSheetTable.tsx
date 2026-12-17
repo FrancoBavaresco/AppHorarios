@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../services/api'
 import { workRecordsApi } from '../../services/hours'
-import type { SheetRow, WorkRecord, WorkSheet } from '../../types/hours'
+import type { Attendance, SheetRow, WorkRecord, WorkSheet } from '../../types/hours'
 import { hhmm, shortDate, todayIso, weekdayShort } from '../../utils/dates'
 import { Alert, Button, Field, Modal, SelectField } from '../ui'
 
@@ -15,8 +15,32 @@ interface Props {
 
 const diffCls = (d: number) => (d === 0 ? 'text-slate-500' : d > 0 ? 'text-sky-700' : 'text-amber-700')
 const signed = (d: number) => `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}`
+const SOURCE: Record<string, string> = { CLOCK: 'fichaje', IMPORT: 'importado' }
 
-/** Horas trabajadas registradas frente a las programadas, turno por turno. El encargado confirma o corrige. */
+/** Franja registrada; un fichaje abierto se muestra «en curso». */
+function RecordTimes({ w }: { w: WorkRecord }) {
+  return (
+    <>
+      {hhmm(w.startTime)}–{w.open ? <span className="text-green-700">en curso</span> : <>{hhmm(w.endTime)}{w.overnight && ' (+1)'}</>}
+      {!w.open && <span className="text-slate-400"> · {w.hours} h</span>}
+      {SOURCE[w.source] && <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">{SOURCE[w.source]}</span>}
+    </>
+  )
+}
+
+/** Llegada tarde / salida anticipada por encima de la tolerancia. */
+function AttendanceBadges({ a, tolerance }: { a: Attendance; tolerance: number }) {
+  const late = a.lateMinutes > tolerance, early = a.earlyLeaveMinutes > tolerance
+  if (!late && !early) return null
+  return (
+    <span className="mt-0.5 flex flex-wrap gap-1">
+      {late && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">Tarde {a.lateMinutes} min</span>}
+      {early && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">Salió {a.earlyLeaveMinutes} min antes</span>}
+    </span>
+  )
+}
+
+/** Horas trabajadas (a mano, fichadas o importadas) frente a las programadas, turno por turno. El encargado confirma o corrige. */
 export default function WorkSheetTable({ sheet, editable, showName, employees = [], onChange }: Props) {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [editing, setEditing] = useState<{ key: string; start: string; end: string } | null>(null)
@@ -111,7 +135,8 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
             )}
             {sheet.rows.map((r) => {
               const key = `s${r.shiftId}`
-              const diff = r.record ? r.record.hours - r.scheduledHours : 0
+              const closed = r.record != null && !r.record.open
+              const diff = closed ? r.record!.hours - r.scheduledHours : 0
               return (
                 <tr key={key} className={!r.record ? 'bg-amber-50/40' : ''}>
                   {editable && (
@@ -127,15 +152,15 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{hhmm(r.startTime)}–{hhmm(r.endTime)}{r.overnight && ' (+1)'} <span className="text-slate-400">· {r.scheduledHours} h</span></td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                     {editing?.key === key ? timeInputs(r, r.record) : r.record ? (
-                      <>{hhmm(r.record.startTime)}–{hhmm(r.record.endTime)}{r.record.overnight && ' (+1)'} <span className="text-slate-400">· {r.record.hours} h</span></>
+                      <><RecordTimes w={r.record} /><AttendanceBadges a={r.attendance} tolerance={sheet.totals.toleranceMinutes} /></>
                     ) : <span className="text-amber-700">Sin registrar</span>}
                   </td>
-                  <td className={`px-3 py-2 text-right tabular-nums ${diffCls(diff)}`}>{r.record ? signed(diff) : '—'}</td>
+                  <td className={`px-3 py-2 text-right tabular-nums ${diffCls(diff)}`}>{closed ? signed(diff) : '—'}</td>
                   {editable && (
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       {editing?.key !== key && (r.record ? (
                         <span className="flex justify-end gap-3">
-                          <button className={actions} onClick={() => setEditing({ key, start: hhmm(r.record!.startTime), end: hhmm(r.record!.endTime) })}>Corregir</button>
+                          <button className={actions} onClick={() => setEditing({ key, start: hhmm(r.record!.startTime), end: hhmm(r.record!.endTime) })}>{r.record.open ? 'Cerrar' : 'Corregir'}</button>
                           <button className="text-xs text-slate-500 hover:text-red-700" disabled={busy}
                                   onClick={() => { if (confirm('¿Quitar el registro de este turno?')) run(() => workRecordsApi.remove(r.record!.id)) }}>Quitar</button>
                         </span>
@@ -165,6 +190,13 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
           </tfoot>
         </table>
       </div>
+      {(sheet.totals.late > 0 || sheet.totals.earlyLeave > 0 || sheet.totals.open > 0) && (
+        <p className="text-xs text-slate-600">
+          {[sheet.totals.late > 0 && `${sheet.totals.late} llegada(s) tarde`, sheet.totals.earlyLeave > 0 && `${sheet.totals.earlyLeave} salida(s) anticipada(s)`,
+            sheet.totals.open > 0 && `${sheet.totals.open} fichaje(s) sin salida`].filter(Boolean).join(' · ')}
+          <span className="text-slate-400"> (tolerancia de {sheet.totals.toleranceMinutes} min)</span>
+        </p>
+      )}
       {sheet.totals.pending > 0 && (
         <p className="text-xs text-amber-700">{sheet.totals.pending} turno(s) sin registrar: la diferencia los cuenta como no trabajados hasta que se registren.</p>
       )}
@@ -179,12 +211,12 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                 <li key={key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                   <span>
                     {weekdayShort(w.workDate)} {shortDate(w.workDate)}{showName && ` · ${w.employeeName}`} ·{' '}
-                    {editing?.key === key ? timeInputs(null, w) : <span className="tabular-nums">{hhmm(w.startTime)}–{hhmm(w.endTime)}{w.overnight && ' (+1)'} · {w.hours} h</span>}
+                    {editing?.key === key ? timeInputs(null, w) : <span className="tabular-nums"><RecordTimes w={w} /></span>}
                     {w.notes && <span className="text-slate-500"> · {w.notes}</span>}
                   </span>
                   {editable && editing?.key !== key && (
                     <span className="flex gap-3">
-                      <button className={actions} onClick={() => setEditing({ key, start: hhmm(w.startTime), end: hhmm(w.endTime) })}>Corregir</button>
+                      <button className={actions} onClick={() => setEditing({ key, start: hhmm(w.startTime), end: hhmm(w.endTime) })}>{w.open ? 'Cerrar' : 'Corregir'}</button>
                       <button className="text-xs text-slate-500 hover:text-red-700" disabled={busy}
                               onClick={() => { if (confirm('¿Quitar este registro?')) run(() => workRecordsApi.remove(w.id)) }}>Quitar</button>
                     </span>

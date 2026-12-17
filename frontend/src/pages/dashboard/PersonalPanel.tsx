@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ShiftChip from '../../components/calendar/ShiftChip'
+import ClockCard from '../../components/hours/ClockCard'
 import { Card } from '../../components/ui'
 import { calendarApi, swapsApi } from '../../services/calendar'
 import type { CalendarView, Swap } from '../../types/calendar'
 import { addDays, shortDate, todayIso, weekdayShort } from '../../utils/dates'
 
-/** Panel personal (Fase 4): próximos turnos y solicitudes de intercambio que esperan una respuesta. */
+/** Panel personal: fichaje, próximos turnos y solicitudes de intercambio que esperan una respuesta. */
 export default function PersonalPanel({ isManager }: { isManager: boolean }) {
   const today = todayIso()
   const [next, setNext] = useState<CalendarView | null>(null)
@@ -26,6 +27,7 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
+      <div className="lg:col-span-3"><ClockCard /></div>
       <Card className="lg:col-span-2">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">Tus próximos turnos</h2>

@@ -10,15 +10,17 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 
-/** Horas trabajadas registradas: el encargado carga y corrige; cada empleado consulta las suyas. */
+/** Horas trabajadas registradas: el encargado carga, importa y corrige; cada empleado consulta las suyas. */
 @RestController
 @RequestMapping("/api/work-records")
 public class WorkRecordController {
     private final WorkRecordService service;
+    private final WorkRecordImportService importer;
     private final CurrentUserProvider currentUser;
 
-    public WorkRecordController(WorkRecordService service, CurrentUserProvider currentUser) {
+    public WorkRecordController(WorkRecordService service, WorkRecordImportService importer, CurrentUserProvider currentUser) {
         this.service = service;
+        this.importer = importer;
         this.currentUser = currentUser;
     }
 
@@ -49,6 +51,13 @@ public class WorkRecordController {
     @PreAuthorize("hasRole('MANAGER')")
     public ConfirmResult confirm(@Valid @RequestBody ConfirmRequest req) {
         return service.confirm(currentUser.get(), req);
+    }
+
+    /** Importa fichajes de un CSV (email, fecha, entrada, salida[, nota]); informa las filas omitidas. */
+    @PostMapping("/import")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ImportResult importCsv(@Valid @RequestBody ImportRequest req) {
+        return importer.importCsv(currentUser.get(), req);
     }
 
     @PutMapping("/{id}")

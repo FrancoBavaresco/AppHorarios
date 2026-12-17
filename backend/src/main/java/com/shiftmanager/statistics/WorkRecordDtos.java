@@ -1,5 +1,6 @@
 package com.shiftmanager.statistics;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 
@@ -25,16 +26,43 @@ public final class WorkRecordDtos {
 
     public record ConfirmResult(int created, int skipped) {}
 
+    /** source: MANUAL, IMPORT o CLOCK. open: fichaje con entrada y sin salida (endTime null, 0 horas). */
     public record WorkRecordResponse(Long id, Long shiftId, Long membershipId, String employeeName, Long branchId,
                                      String branchName, LocalDate workDate, LocalTime startTime, LocalTime endTime,
-                                     boolean overnight, double hours, String notes, String recordedByName, Instant createdAt) {}
+                                     boolean overnight, double hours, String notes, String recordedByName, Instant createdAt,
+                                     String source, boolean open) {}
 
-    /** Turno publicado ya ocurrido, con su registro (si lo tiene). */
+    /**
+     * Comparación del turno programado con lo registrado. status: NO_RECORD, OPEN, ON_TIME o IRREGULAR (llegó tarde o se
+     * fue antes más allá de la tolerancia). Los minutos son los de diferencia (0 si llegó antes o se quedó después).
+     */
+    public record Attendance(String status, int lateMinutes, int earlyLeaveMinutes) {}
+
+    /** Turno publicado ya empezado, con su registro (si lo tiene). */
     public record SheetRow(Long shiftId, Long membershipId, String employeeName, Long branchId, String branchName,
                            LocalDate workDate, LocalTime startTime, LocalTime endTime, boolean overnight,
-                           double scheduledHours, WorkRecordResponse record) {}
+                           double scheduledHours, WorkRecordResponse record, Attendance attendance) {}
 
-    public record SheetTotals(double scheduledHours, double workedHours, int shifts, int recorded, int pending) {}
+    public record SheetTotals(double scheduledHours, double workedHours, int shifts, int recorded, int pending,
+                              int late, int earlyLeave, int open, int toleranceMinutes) {}
 
     public record WorkSheet(LocalDate from, LocalDate to, List<SheetRow> rows, List<WorkRecordResponse> extra, SheetTotals totals) {}
+
+    // ------------------------------------------------------------------ fichajes
+
+    /** Turno de hoy al que se asociaría (o se asoció) el fichaje. */
+    public record ClockShift(Long shiftId, LocalDate workDate, LocalTime startTime, LocalTime endTime, boolean overnight, String branchName) {}
+
+    /** Estado de fichaje de la persona: fichaje abierto (si lo hay) y el turno que corresponde ahora. */
+    public record ClockStatus(WorkRecordResponse open, ClockShift shift, Instant now) {}
+
+    /**
+     * Archivo de fichajes como texto CSV (separado por coma o punto y coma), con encabezado
+     * email, fecha, entrada, salida y opcionalmente nota. Fecha AAAA-MM-DD o DD/MM/AAAA; horas HH:MM.
+     */
+    public record ImportRequest(@NotBlank @Size(max = 1_000_000) String content) {}
+
+    public record ImportError(int line, String message) {}
+
+    public record ImportResult(int created, int linked, List<ImportError> errors) {}
 }

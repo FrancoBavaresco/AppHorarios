@@ -42,12 +42,24 @@ export interface WorkRecord {
   branchName: string | null
   workDate: string
   startTime: string
-  endTime: string
+  /** null mientras el fichaje está abierto (entrada sin salida). */
+  endTime: string | null
   overnight: boolean
   hours: number
   notes: string | null
   recordedByName: string | null
   createdAt: string
+  source: WorkRecordSource
+  open: boolean
+}
+
+export type WorkRecordSource = 'MANUAL' | 'IMPORT' | 'CLOCK'
+
+/** Turno programado frente a lo registrado. Los minutos se marcan si superan la tolerancia. */
+export interface Attendance {
+  status: 'NO_RECORD' | 'OPEN' | 'ON_TIME' | 'IRREGULAR'
+  lateMinutes: number
+  earlyLeaveMinutes: number
 }
 
 export interface SheetRow {
@@ -62,6 +74,7 @@ export interface SheetRow {
   overnight: boolean
   scheduledHours: number
   record: WorkRecord | null
+  attendance: Attendance
 }
 
 export interface WorkSheet {
@@ -69,8 +82,18 @@ export interface WorkSheet {
   to: string
   rows: SheetRow[]
   extra: WorkRecord[]
-  totals: { scheduledHours: number; workedHours: number; shifts: number; recorded: number; pending: number }
+  totals: {
+    scheduledHours: number; workedHours: number; shifts: number; recorded: number; pending: number
+    late: number; earlyLeave: number; open: number; toleranceMinutes: number
+  }
 }
+
+export interface ClockShift { shiftId: number; workDate: string; startTime: string; endTime: string; overnight: boolean; branchName: string | null }
+
+/** Estado de fichaje propio: entrada abierta (si la hay) y el turno que corresponde ahora. */
+export interface ClockStatus { open: WorkRecord | null; shift: ClockShift | null; now: string }
+
+export interface ImportResult { created: number; linked: number; errors: { line: number; message: string }[] }
 
 /** RF-08: resumen de horas. Programadas = calendarios publicados; trabajadas = registradas a mano. */
 export interface StatsSummary {
