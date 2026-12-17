@@ -52,7 +52,7 @@ export default function SwapCard({ swap: w, onChange }: { swap: Swap; onChange: 
 
   const btn = 'rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-50'
   return (
-    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm"><span className="font-semibold">{w.requesterName}</span> ↔ <span className="font-semibold">{w.targetName}</span></p>
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${st.cls}`}>{st.label}</span>
@@ -73,13 +73,13 @@ export default function SwapCard({ swap: w, onChange }: { swap: Swap; onChange: 
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
           {w.canAccept && <>
             <button disabled={busy} onClick={() => run(() => swapsApi.accept(w.id))} className={`${btn} bg-indigo-600 text-white hover:bg-indigo-500`}>Aceptar</button>
-            <button disabled={busy} onClick={() => run(() => swapsApi.reject(w.id))} className={`${btn} border border-slate-300 bg-white hover:bg-slate-50`}>Rechazar</button>
+            <button disabled={busy} onClick={() => run(() => swapsApi.reject(w.id))} className={`${btn} border border-slate-300 bg-surface hover:bg-slate-50`}>Rechazar</button>
           </>}
           {w.canDecide && <>
             <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder="Comentario (opcional)"
                    aria-label="Comentario para los empleados" className="min-w-48 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
             <button disabled={busy} onClick={() => run(() => swapsApi.approve(w.id, comment))} className={`${btn} bg-green-600 text-white hover:bg-green-500`}>Aprobar</button>
-            <button disabled={busy} onClick={() => run(() => swapsApi.decline(w.id, comment))} className={`${btn} border border-red-300 bg-white text-red-700 hover:bg-red-50`}>Rechazar</button>
+            <button disabled={busy} onClick={() => run(() => swapsApi.decline(w.id, comment))} className={`${btn} border border-red-300 bg-surface text-red-700 hover:bg-red-50`}>Rechazar</button>
           </>}
           {w.canCancel && (
             <button disabled={busy} onClick={() => { if (confirm('¿Cancelar la solicitud?')) run(() => swapsApi.cancel(w.id)) }}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-const base = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50'
+const base = 'rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50'
 
 /** Botón que descarga un archivo (Excel o PDF) y muestra «…» mientras tanto. */
 export default function DownloadButton({ label, download, onError, className = base, ariaLabel }: {

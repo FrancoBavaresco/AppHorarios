@@ -101,7 +101,7 @@ function ClockLive() {
         </div>
         {status && (open
           ? <button disabled={busy} onClick={() => punch('out')}
-                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-sm hover:bg-slate-50 disabled:opacity-60">
+                    className="rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm font-semibold text-slate-800 shadow-sm hover:bg-slate-50 disabled:opacity-60">
               {busy ? 'Guardando…' : 'Fichar salida'}
             </button>
           : <Button disabled={busy} onClick={() => punch('in')}>{busy ? 'Guardando…' : 'Fichar entrada'}</Button>)}

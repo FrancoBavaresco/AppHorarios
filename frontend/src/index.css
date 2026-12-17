@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * Paleta «Rojo intenso». Las clases indigo-* del proyecto son el color de marca (rojo) y slate-* los neutros (gris).
  * Rojo principal #DC2626 · Rojo oscuro #991B1B · Negro #171717 · Blanco #FFFFFF · Fondo #F9FAFB · Bordes #D1D5DB
@@ -26,7 +28,77 @@
   --color-slate-700: #374151;
   --color-slate-800: #262626;
   --color-slate-900: #171717;
+
+  /* superficie de tarjetas, modales y tablas (bg-surface): blanco en claro */
+  --color-surface: #ffffff;
 }
 
 html { color-scheme: light; }
+
+/*
+ * Modo oscuro: misma paleta, con los neutros invertidos (fondo casi negro, texto claro), el rojo de marca
+ * aclarado para texto y los tonos de estado (rojo, ámbar, verde, celeste, violeta, verde azulado) oscurecidos.
+ */
+html.dark {
+  color-scheme: dark;
+
+  --color-surface: #1c1c1e;
+
+  --color-slate-50: #121213;
+  --color-slate-100: #26262a;
+  --color-slate-200: #2f2f33;
+  --color-slate-300: #424248;
+  --color-slate-400: #74747c;
+  --color-slate-500: #a1a1aa;
+  --color-slate-600: #babac1;
+  --color-slate-700: #d4d4d8;
+  --color-slate-800: #e4e4e7;
+  --color-slate-900: #f4f4f5;
+
+  --color-indigo-50: #2c1212;
+  --color-indigo-100: #3b1515;
+  --color-indigo-200: #5c1b1b;
+  --color-indigo-300: #7f1d1d;
+  --color-indigo-400: #b91c1c;
+  --color-indigo-500: #ef4444;
+  --color-indigo-600: #dc2626;
+  --color-indigo-700: #f87171;
+  --color-indigo-800: #fca5a5;
+  --color-indigo-900: #fecaca;
+
+  --color-red-50: #2b1313;
+  --color-red-100: #3d1717;
+  --color-red-200: #5b1d1d;
+  --color-red-300: #7f2424;
+  --color-red-400: #dc4a4a;
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+
+  --color-amber-50: #2a2010;
+  --color-amber-100: #3a2b10;
+  --color-amber-200: #5c4414;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+
+  --color-green-50: #0f2417;
+  --color-green-200: #1a4a2b;
+  --color-green-300: #22603a;
+  --color-green-700: #86efac;
+  --color-green-800: #bbf7d0;
+
+  --color-sky-50: #0c2230;
+  --color-sky-200: #164660;
+  --color-sky-700: #7dd3fc;
+  --color-sky-800: #bae6fd;
+
+  --color-violet-50: #1f1633;
+  --color-violet-200: #3b2a63;
+  --color-violet-700: #c4b5fd;
+
+  --color-teal-50: #0c2624;
+  --color-teal-200: #134e48;
+  --color-teal-700: #5eead4;
+  --color-teal-800: #99f6e4;
+}
 body { @apply bg-slate-50 text-slate-900 antialiased; }

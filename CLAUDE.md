@@ -4,7 +4,7 @@ SaaS multiempresa de gestión de horarios laborales. Fuente de verdad funcional:
 
 ## Stack
 - `backend/`: Java 21, Spring Boot 4, Spring Security (JWT HS256 vía oauth2-resource-server), Spring Data JPA, PostgreSQL, Flyway, springdoc (Swagger en `/swagger-ui.html`).
-- `frontend/`: React + TypeScript + Vite + Tailwind. Paleta «Rojo intenso» en `src/index.css` (`@theme`): las clases `indigo-*` son el rojo de marca y `slate-*` los grises; cambiar colores ahí, no clase por clase. (shadcn/ui, FullCalendar y Recharts se incorporan en las fases que los necesitan.)
+- `frontend/`: React + TypeScript + Vite + Tailwind. Paleta «Rojo intenso» en `src/index.css` (`@theme`): las clases `indigo-*` son el rojo de marca y `slate-*` los grises; cambiar colores ahí, no clase por clase. Modo oscuro: `html.dark` redefine esas variables en el mismo archivo (botón `ThemeToggle`, preferencia en `utils/theme.ts`, `sm.theme`); para fondos de tarjetas usar `bg-surface`, no `bg-white`. (shadcn/ui, FullCalendar y Recharts se incorporan en las fases que los necesitan.)
 - `docker-compose.yml`: PostgreSQL local.
 
 ## Comandos

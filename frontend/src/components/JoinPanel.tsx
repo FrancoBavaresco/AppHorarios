@@ -126,12 +126,12 @@ function RequestRow({ request: r, branches, onDone, onError }: {
       <div className="flex flex-wrap items-center gap-2">
         {branches.length > 1 && (
           <select value={branchId} onChange={(e) => setBranchId(Number(e.target.value))} aria-label={`Sucursal de ${fullName(r)}`}
-                  className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+                  className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-xs">
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         )}
         <select value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label={`Rol de ${fullName(r)}`}
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+                className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-xs">
           <option value="EMPLOYEE">Empleado</option>
           <option value="MANAGER">Encargado</option>
         </select>
@@ -142,7 +142,7 @@ function RequestRow({ request: r, branches, onDone, onError }: {
         </button>
         <button type="button" disabled={busy}
                 onClick={() => { if (confirm(`¿Rechazar el pedido de ${fullName(r)}?`)) act(() => joinAdminApi.reject(r.id)) }}
-                className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                className="rounded-md border border-slate-300 bg-surface px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
           Rechazar
         </button>
       </div>

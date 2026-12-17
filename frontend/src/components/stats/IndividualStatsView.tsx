@@ -20,7 +20,7 @@ export default function IndividualStatsView({ stats: s }: { stats: IndividualSta
           {s.days.length === 0 ? <p className="px-4 py-3 text-sm text-slate-500">Sin turnos ni horas en {s.periodLabel}.</p> : (
             <div className="max-h-80 overflow-y-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-white text-left text-xs uppercase text-slate-500">
+                <thead className="sticky top-0 bg-surface text-left text-xs uppercase text-slate-500">
                   <tr><th className="px-4 py-2">Día</th><th className="px-2 py-2">Turno</th>
                     <th className="px-2 py-2 text-right">Prog.</th><th className="px-2 py-2 text-right">Reg.</th><th className="px-4 py-2 text-right">Extra</th></tr>
                 </thead>

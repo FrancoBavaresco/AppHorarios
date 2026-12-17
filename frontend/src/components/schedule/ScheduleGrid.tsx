@@ -44,7 +44,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
   const hoursOf = (m: number) => shifts.filter((s) => s.membershipId === m && daySet.has(s.workDate)).reduce((a, s) => a + s.hours, 0)
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-surface">
       <table className="border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
@@ -63,7 +63,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
         <tbody>
           {employees.map((e) => (
             <tr key={e.membershipId}>
-              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-3 py-1 text-left font-medium">
+              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-surface px-3 py-1 text-left font-medium">
                 <div className="truncate">{e.firstName} {e.lastName}</div>
                 <div className="flex items-center gap-1 truncate font-normal text-slate-400">
                   {e.floater && <span className="rounded bg-violet-50 px-1 text-[10px] font-medium text-violet-700 ring-1 ring-violet-200">Franquero</span>}
@@ -140,7 +140,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                       {list.map((s) => (
                         <button key={s.id} type="button" disabled={!editable && !onShiftClick} onClick={() => onShiftClick?.(s)}
                                 title={`Vacante: ${timeRange(s, '')}${s.notes ? ` · ${s.notes}` : ''}`}
-                                className="w-full rounded border border-dashed border-red-400 bg-white px-1 py-0.5 text-left leading-tight text-red-700 hover:bg-red-50">
+                                className="w-full rounded border border-dashed border-red-400 bg-surface px-1 py-0.5 text-left leading-tight text-red-700 hover:bg-red-50">
                           <span className="block font-semibold">{s.breakStart ? `${hhmm(s.startTime)}–${hhmm(s.breakStart)}` : hhmm(s.startTime)}</span>
                           <span className="block">{s.breakStart ? `${hhmm(s.breakEnd)}–${hhmm(s.endTime)}` : hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
                         </button>

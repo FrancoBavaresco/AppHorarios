@@ -71,9 +71,9 @@ export default function BranchDetailPage() {
           </div>
           <div className="flex gap-2">
             <button onClick={() => setEditing(true)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-50">Editar</button>
+                    className="rounded-lg border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium hover:bg-slate-50">Editar</button>
             <button onClick={toggleActive}
-                    className={`rounded-lg border bg-white px-3 py-1.5 text-sm font-medium ${branch.active ? 'border-red-300 text-red-700 hover:bg-red-50' : 'border-green-300 text-green-700 hover:bg-green-50'}`}>
+                    className={`rounded-lg border bg-surface px-3 py-1.5 text-sm font-medium ${branch.active ? 'border-red-300 text-red-700 hover:bg-red-50' : 'border-green-300 text-green-700 hover:bg-green-50'}`}>
               {branch.active ? 'Desactivar' : 'Reactivar'}
             </button>
           </div>

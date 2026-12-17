@@ -51,7 +51,7 @@ export default function CompanySettingsPage() {
           <div className="space-y-1">
             <label htmlFor="timeZone" className="block text-sm font-medium text-slate-700">Zona horaria</label>
             <select id="timeZone" value={company.timeZone} onChange={set('timeZone')}
-                    className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                    className="block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm">
               {TIME_ZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
             </select>
           </div>

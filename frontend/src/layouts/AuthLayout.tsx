@@ -6,7 +6,7 @@ export default function AuthLayout({ title, children }: { title: string; childre
       <div className="w-full max-w-md">
         <p className="mb-2 text-center text-sm font-semibold tracking-wide text-indigo-600">SHIFT MANAGER</p>
         <h1 className="mb-6 text-center text-2xl font-bold">{title}</h1>
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">{children}</div>
+        <div className="rounded-xl border border-slate-200 bg-surface p-6 shadow-sm">{children}</div>
       </div>
     </main>
   )

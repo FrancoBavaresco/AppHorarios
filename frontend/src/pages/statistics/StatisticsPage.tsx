@@ -12,7 +12,7 @@ import { statisticsApi } from '../../services/hours'
 import type { CompanyStats, IndividualStats } from '../../types/hours'
 import DownloadButton from '../../components/DownloadButton'
 
-const selectCls = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm'
+const selectCls = 'rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm'
 
 /** RF-08: estadísticas personales y, para encargados, de la empresa e individuales de cada empleado. */
 export default function StatisticsPage() {
@@ -108,7 +108,7 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
           </select>
         )}
         <button onClick={exportExcel} disabled={exporting}
-                className="ml-auto rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
+                className="ml-auto rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
           {exporting ? 'Exportando…' : 'Informe mensual (Excel)'}
         </button>
         <DownloadButton label="Informe mensual (PDF)" download={() => statisticsApi.exportCompanyPdf(month.year, month.month, branchId || undefined)} />
