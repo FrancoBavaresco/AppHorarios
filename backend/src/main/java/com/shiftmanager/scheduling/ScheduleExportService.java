@@ -132,7 +132,7 @@ public class ScheduleExportService {
     private void detail(XSSFWorkbook wb, Styles st, ScheduleDetail d, String title, Map<Long, ShiftTypeResponse> types) {
         XSSFSheet sh = wb.createSheet("Turnos");
         cell(sh.createRow(0), 0, title, st.title);
-        String[] cols = {"Fecha", "Día", "Empleado", "Tipo", "Entrada", "Salida", "Horas", "Estado", "Observaciones"};
+        String[] cols = {"Fecha", "Día", "Empleado", "Tipo", "Entrada", "Salida", "Pausa (cortado)", "Horas", "Estado", "Observaciones"};
         Row h = sh.createRow(2);
         for (int i = 0; i < cols.length; i++) cell(h, i, cols[i], st.header);
         int r = 3;
@@ -148,18 +148,19 @@ public class ScheduleExportService {
             cell(row, 3, s.dayOff() ? "Franco" : type == null ? "Personalizado" : type.name(), null);
             cell(row, 4, s.startTime() == null ? "" : s.startTime().format(HM), null);
             cell(row, 5, s.endTime() == null ? "" : s.endTime().format(HM) + (s.overnight() ? " (+1)" : ""), null);
-            Cell hours = row.createCell(6);
+            cell(row, 6, s.breakStart() == null ? "" : s.breakStart().format(HM) + "–" + s.breakEnd().format(HM), null);
+            Cell hours = row.createCell(7);
             hours.setCellValue(s.hours());
             hours.setCellStyle(st.number);
-            cell(row, 7, switch (s.status()) {
+            cell(row, 8, switch (s.status()) {
                 case ACTIVE -> "Vigente";
                 case MODIFIED -> "Modificado";
                 case SWAPPED -> "Intercambiado";
                 case CANCELLED -> "Cancelado";
             }, null);
-            cell(row, 8, s.notes() == null ? "" : s.notes(), null);
+            cell(row, 9, s.notes() == null ? "" : s.notes(), null);
         }
-        int[] widths = {12, 12, 28, 16, 9, 12, 8, 14, 40};
+        int[] widths = {12, 12, 28, 16, 9, 12, 14, 8, 14, 40};
         for (int i = 0; i < widths.length; i++) sh.setColumnWidth(i, widths[i] * 256);
         sh.createFreezePane(0, 3);
         if (r > 3) sh.setAutoFilter(new CellRangeAddress(2, r - 1, 0, cols.length - 1));
@@ -168,7 +169,9 @@ public class ScheduleExportService {
     private static String text(List<ShiftResponse> list) {
         StringJoiner j = new StringJoiner("\n");
         for (ShiftResponse s : list) {
-            j.add(s.dayOff() ? "Franco" : s.startTime().format(HM) + "-" + s.endTime().format(HM) + (s.overnight() ? "*" : ""));
+            j.add(s.dayOff() ? "Franco" : s.breakStart() != null
+                    ? s.startTime().format(HM) + "-" + s.breakStart().format(HM) + " / " + s.breakEnd().format(HM) + "-" + s.endTime().format(HM) + (s.overnight() ? "*" : "")
+                    : s.startTime().format(HM) + "-" + s.endTime().format(HM) + (s.overnight() ? "*" : ""));
         }
         return j.toString();
     }

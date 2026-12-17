@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../../services/api'
 import { clockApi } from '../../services/hours'
 import type { ClockStatus } from '../../types/hours'
-import { hhmm } from '../../utils/dates'
+import { hhmm, timeRange } from '../../utils/dates'
 import { Alert, Button, Card } from '../ui'
 
 const elapsed = (fromIso: string, offsetMs: number) => {
@@ -62,7 +62,7 @@ export default function ClockCard() {
           )}
           {status && (shift ? (
             <p className="text-xs text-slate-500">
-              Turno {hhmm(shift.startTime)}–{hhmm(shift.endTime)}{shift.overnight && ' (+1)'}{shift.branchName && ` · ${shift.branchName}`}
+              Turno {timeRange(shift)}{shift.breakStart && ` · tramo ${shift.segment}`}{shift.branchName && ` · ${shift.branchName}`}
             </p>
           ) : (
             <p className="text-xs text-slate-500">{open ? 'Sin turno asociado: cuenta como horas sin turno.' : 'No tenés un turno ahora: la entrada quedará como horas sin turno.'}</p>

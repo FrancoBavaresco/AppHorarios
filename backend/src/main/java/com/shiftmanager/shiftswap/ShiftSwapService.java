@@ -272,8 +272,7 @@ public class ShiftSwapService {
 
     private static String when(Shift s, ZoneId zone) {
         String day = String.format("%02d/%02d", s.getWorkDate().getDayOfMonth(), s.getWorkDate().getMonthValue());
-        return s.isDayOff() ? day + " franco"
-                : day + " " + s.getStartsAt().atZone(zone).toLocalTime() + "–" + s.getEndsAt().atZone(zone).toLocalTime();
+        return s.isDayOff() ? day + " franco" : day + " " + s.timeLabel(zone);
     }
 
     private Map<Long, String> names(Collection<Long> userIds) {
@@ -315,6 +314,8 @@ public class ShiftSwapService {
         }
         var t = s.getShiftType();
         return new SwapShift(s.getId(), s.getScheduleId(), branch, s.getWorkDate(), start, end, overnight, s.isDayOff(),
-                t == null ? null : t.getName(), t == null ? null : t.getColor());
+                t == null ? null : t.getName(), t == null ? null : t.getColor(),
+                com.shiftmanager.scheduling.SplitTimes.local(s.getBreakStartsAt(), zone),
+                com.shiftmanager.scheduling.SplitTimes.local(s.getBreakEndsAt(), zone));
     }
 }

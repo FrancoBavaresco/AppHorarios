@@ -37,6 +37,10 @@ public class WorkRecord extends AuditedEntity {
     @JoinColumn(name = "shift_id", updatable = false)
     private Shift shift;
 
+    /** Tramo del turno al que corresponde (1, o 2 en el segundo tramo de un horario cortado). */
+    @Column(nullable = false, updatable = false)
+    private int segment = 1;
+
     @Column(name = "work_date", nullable = false, updatable = false)
     private LocalDate workDate;
 
@@ -78,6 +82,14 @@ public class WorkRecord extends AuditedEntity {
         this.notes = notes;
         this.recordedBy = recordedBy;
     }
+
+    public WorkRecord(Membership membership, Branch branch, Shift shift, int segment, LocalDate workDate, Instant startsAt,
+                      Instant endsAt, String notes, Long recordedBy, Source source) {
+        this(membership, branch, shift, workDate, startsAt, endsAt, notes, recordedBy, source);
+        this.segment = shift == null ? 1 : segment;
+    }
+
+    public int getSegment() { return segment; }
 
     void update(Instant startsAt, Instant endsAt, String notes, Long actor) {
         this.startsAt = startsAt;

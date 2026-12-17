@@ -6,7 +6,7 @@ import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
 import { Alert, Card, Modal } from '../../components/ui'
 import { calendarApi } from '../../services/calendar'
 import type { CalendarShift, CalendarView } from '../../types/calendar'
-import { addDays, hhmm, lastDayOfMonth, mondayOf, monthLabel, shiftMonth, shortDate, todayIso, weekdayShort } from '../../utils/dates'
+import { addDays, lastDayOfMonth, mondayOf, monthLabel, shiftMonth, shortDate, timeRange, todayIso, weekdayShort } from '../../utils/dates'
 
 type View = 'month' | 'week'
 
@@ -110,7 +110,7 @@ export default function MySchedulePage() {
         <Modal title="Turno" onClose={() => setSelected(null)}>
           <div className="space-y-3 text-sm">
             <p className="text-lg font-semibold">
-              {weekdayShort(selected.workDate)} {shortDate(selected.workDate)} · {selected.dayOff ? 'Franco' : `${hhmm(selected.startTime)}–${hhmm(selected.endTime)}`}
+              {weekdayShort(selected.workDate)} {shortDate(selected.workDate)} · {selected.dayOff ? 'Franco' : timeRange(selected)}
               {selected.overnight && <span className="text-sm font-normal text-indigo-700"> (termina al día siguiente)</span>}
             </p>
             <dl className="grid grid-cols-2 gap-2">

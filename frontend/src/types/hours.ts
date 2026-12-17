@@ -51,6 +51,8 @@ export interface WorkRecord {
   createdAt: string
   source: WorkRecordSource
   open: boolean
+  /** Tramo del turno (2 = segundo tramo de un horario cortado). */
+  segment: number
 }
 
 export type WorkRecordSource = 'MANUAL' | 'IMPORT' | 'CLOCK'
@@ -75,6 +77,10 @@ export interface SheetRow {
   scheduledHours: number
   record: WorkRecord | null
   attendance: Attendance
+  breakStart: string | null
+  breakEnd: string | null
+  /** Registro del segundo tramo de un horario cortado. */
+  secondRecord: WorkRecord | null
 }
 
 export interface WorkSheet {
@@ -88,7 +94,12 @@ export interface WorkSheet {
   }
 }
 
-export interface ClockShift { shiftId: number; workDate: string; startTime: string; endTime: string; overnight: boolean; branchName: string | null }
+export interface ClockShift {
+  shiftId: number; workDate: string; startTime: string; endTime: string; overnight: boolean; branchName: string | null
+  breakStart: string | null; breakEnd: string | null
+  /** Tramo que corresponde ahora (2 = segundo tramo de un horario cortado). */
+  segment: number
+}
 
 /** Estado de fichaje propio: entrada abierta (si la hay) y el turno que corresponde ahora. */
 export interface ClockStatus { open: WorkRecord | null; shift: ClockShift | null; now: string }

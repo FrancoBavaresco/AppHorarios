@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../../services/api'
 import { calendarApi, swapsApi } from '../../services/calendar'
 import type { CalendarShift } from '../../types/calendar'
-import { hhmm, lastDayOfMonth, shortDate, weekdayShort } from '../../utils/dates'
+import { lastDayOfMonth, shortDate, timeRange, weekdayShort } from '../../utils/dates'
 import { Alert, Button, Modal, SelectField } from '../ui'
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
 }
 
 const describe = (s: CalendarShift) =>
-  `${weekdayShort(s.workDate)} ${shortDate(s.workDate)} · ${s.dayOff ? 'Franco' : `${hhmm(s.startTime)}–${hhmm(s.endTime)}${s.overnight ? ' (+1)' : ''}`}`
+  `${weekdayShort(s.workDate)} ${shortDate(s.workDate)} · ${s.dayOff ? 'Franco' : timeRange(s)}`
 
 /** RF-06, pasos 1 a 3: elegir el turno propio y el del compañero, y enviar la solicitud. */
 export default function SwapRequestDialog({ fixed, onDone, onClose }: Props) {

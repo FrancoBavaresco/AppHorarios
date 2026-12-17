@@ -104,7 +104,7 @@ class Phase3SchedulingIntegrationTest {
 
     @Test
     void newCompanyGetsDefaultShiftTypes() throws Exception {
-        call(get("/api/shift-types"), mgr, null).andExpect(jsonPath("$.length()").value(4));
+        call(get("/api/shift-types"), mgr, null).andExpect(jsonPath("$.length()").value(5)); // Mañana, Tarde, Noche, Cortado y Franco
         call(post("/api/shift-types"), emp, "{\"name\":\"Partido\",\"color\":\"#000000\"}").andExpect(status().isForbidden());
         call(post("/api/shift-types"), mgr, "{\"name\":\"mañana\",\"color\":\"#000000\"}").andExpect(status().isConflict());
         call(post("/api/shift-types"), mgr, "{\"name\":\"Partido\",\"color\":\"rojo\"}").andExpect(status().isBadRequest());

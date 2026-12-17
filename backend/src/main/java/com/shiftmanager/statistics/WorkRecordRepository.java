@@ -24,6 +24,8 @@ public interface WorkRecordRepository extends JpaRepository<WorkRecord, Long> {
 
     boolean existsByShiftId(Long shiftId);
 
+    boolean existsByShiftIdAndSegment(Long shiftId, int segment);
+
     @Query("""
             select count(w) > 0 from WorkRecord w
             where w.membership.id = :membershipId and w.startsAt < :end and (w.endsAt is null or w.endsAt > :start)

@@ -10,11 +10,12 @@ public final class SchedulingDtos {
 
     // ---------------------------------------------------------------- tipos de turno
 
+    /** defaultBreakStart/defaultBreakEnd: solo en tipos cortados (salida del 1.er tramo y entrada del 2.º). */
     public record ShiftTypeResponse(Long id, String name, String color, LocalTime defaultStart, LocalTime defaultEnd,
-                                    boolean dayOff, boolean active) {
+                                    boolean dayOff, boolean active, LocalTime defaultBreakStart, LocalTime defaultBreakEnd) {
         public static ShiftTypeResponse from(ShiftType t) {
             return new ShiftTypeResponse(t.getId(), t.getName(), t.getColor(), t.getDefaultStart(), t.getDefaultEnd(),
-                    t.isDayOff(), t.isActive());
+                    t.isDayOff(), t.isActive(), t.getDefaultBreakStart(), t.getDefaultBreakEnd());
         }
     }
 
@@ -24,7 +25,9 @@ public final class SchedulingDtos {
             LocalTime defaultStart,
             LocalTime defaultEnd,
             boolean dayOff,
-            Boolean active) {}
+            Boolean active,
+            LocalTime defaultBreakStart,
+            LocalTime defaultBreakEnd) {}
 
     // ---------------------------------------------------------------- calendarios
 
@@ -50,7 +53,7 @@ public final class SchedulingDtos {
 
     /** Turno del mismo empleado en otra sucursal (para no planificarlo dos veces). */
     public record ExternalShift(Long membershipId, LocalDate workDate, String branchName, LocalTime startTime,
-                                LocalTime endTime, boolean dayOff) {}
+                                LocalTime endTime, boolean dayOff, LocalTime breakStart, LocalTime breakEnd) {}
 
     public record ScheduleDetail(ScheduleSummary schedule, String timeZone, List<ShiftResponse> shifts,
                                  List<PlanEmployee> employees, List<ShiftTypeResponse> shiftTypes,
@@ -61,6 +64,7 @@ public final class SchedulingDtos {
     /**
      * startTime/endTime en hora local de la empresa. Si endTime <= startTime el turno termina al día siguiente.
      * Si se indica un tipo de turno y no se envían horas, se usan las del tipo. Sin membershipId = vacante.
+     * Horario cortado: breakStart (salida del 1.er tramo) y breakEnd (entrada del 2.º); sin ellos el turno es corrido.
      */
     public record ShiftRequest(
             Long membershipId,
@@ -69,11 +73,14 @@ public final class SchedulingDtos {
             LocalTime startTime,
             LocalTime endTime,
             boolean dayOff,
-            @Size(max = 500) String notes) {}
+            @Size(max = 500) String notes,
+            LocalTime breakStart,
+            LocalTime breakEnd) {}
 
     public record ShiftResponse(Long id, Long membershipId, String employeeName, LocalDate workDate, Long shiftTypeId,
                                 LocalTime startTime, LocalTime endTime, boolean overnight, double hours,
-                                boolean dayOff, Shift.Status status, String notes, Instant startsAt, Instant endsAt) {
+                                boolean dayOff, Shift.Status status, String notes, Instant startsAt, Instant endsAt,
+                                LocalTime breakStart, LocalTime breakEnd) {
         public static ShiftResponse from(Shift s, ZoneId zone) {
             var m = s.getMembership();
             LocalTime start = null, end = null;
@@ -88,7 +95,8 @@ public final class SchedulingDtos {
             return new ShiftResponse(s.getId(), m == null ? null : m.getId(),
                     m == null ? null : m.getUser().getFirstName() + " " + m.getUser().getLastName(),
                     s.getWorkDate(), s.getShiftType() == null ? null : s.getShiftType().getId(), start, end, overnight,
-                    hours, s.isDayOff(), s.getStatus(), s.getNotes(), s.getStartsAt(), s.getEndsAt());
+                    hours, s.isDayOff(), s.getStatus(), s.getNotes(), s.getStartsAt(), s.getEndsAt(),
+                    SplitTimes.local(s.getBreakStartsAt(), zone), SplitTimes.local(s.getBreakEndsAt(), zone));
         }
     }
 

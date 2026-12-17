@@ -42,6 +42,14 @@ export const shortDate = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`
 /** "06:00:00" → "06:00" */
 export const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '')
 
+/** «06:00–14:00» o, en un horario cortado, «09:00–13:00 / 17:00–21:00». overnight agrega la marca (+1). */
+export function timeRange(s: { startTime: string | null; endTime: string | null; breakStart?: string | null; breakEnd?: string | null; overnight?: boolean }, mark = ' (+1)') {
+  const tail = s.overnight ? mark : ''
+  return s.breakStart && s.breakEnd
+    ? `${hhmm(s.startTime)}–${hhmm(s.breakStart)} / ${hhmm(s.breakEnd)}–${hhmm(s.endTime)}${tail}`
+    : `${hhmm(s.startTime)}–${hhmm(s.endTime)}${tail}`
+}
+
 /** Hoy en la zona horaria del navegador. */
 export const todayIso = () => toIso(new Date())
 

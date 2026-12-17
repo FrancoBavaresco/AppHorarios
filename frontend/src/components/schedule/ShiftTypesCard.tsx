@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError } from '../../services/api'
 import { shiftTypesApi, type ShiftTypeInput } from '../../services/schedules'
 import type { ShiftType } from '../../types/schedule'
-import { hhmm } from '../../utils/dates'
+import { hhmm, timeRange } from '../../utils/dates'
 import { Alert, Button, Card, Field, Modal } from '../ui'
 
 const empty: ShiftTypeInput = { name: '', color: '#3b82f6', defaultStart: '09:00', defaultEnd: '17:00', dayOff: false }
@@ -18,8 +18,7 @@ export default function ShiftTypesCard() {
 
   async function toggle(t: ShiftType) {
     try {
-      await shiftTypesApi.update(t.id, { name: t.name, color: t.color, defaultStart: hhmm(t.defaultStart) || null,
-        defaultEnd: hhmm(t.defaultEnd) || null, dayOff: t.dayOff, active: !t.active })
+      await shiftTypesApi.update(t.id, { ...inputOf(t), active: !t.active })
       await load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Error de conexión.')
@@ -39,10 +38,11 @@ export default function ShiftTypesCard() {
             <li key={t.id} className={`flex flex-wrap items-center gap-3 py-2 ${t.active ? '' : 'opacity-50'}`}>
               <span className="h-4 w-4 rounded" style={{ backgroundColor: t.color }} />
               <span className="font-medium">{t.name}</span>
-              <span className="text-slate-500">{t.dayOff ? 'Franco' : `${hhmm(t.defaultStart) || '—'} – ${hhmm(t.defaultEnd) || '—'}`}</span>
+              <span className="text-slate-500">{t.dayOff ? 'Franco' : t.defaultStart ? timeRange({ startTime: t.defaultStart, endTime: t.defaultEnd, breakStart: t.defaultBreakStart, breakEnd: t.defaultBreakEnd }) : '—'}</span>
+              {t.defaultBreakStart && <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-700 ring-1 ring-teal-200">cortado</span>}
               <span className="ml-auto flex gap-3">
                 <button className="text-indigo-600 hover:underline" onClick={() => setEditing({
-                  id: t.id, input: { name: t.name, color: t.color, defaultStart: hhmm(t.defaultStart) || null, defaultEnd: hhmm(t.defaultEnd) || null, dayOff: t.dayOff, active: t.active },
+                  id: t.id, input: inputOf(t),
                 })}>Editar</button>
                 <button className="text-slate-500 hover:underline" onClick={() => toggle(t)}>{t.active ? 'Desactivar' : 'Activar'}</button>
               </span>
@@ -55,8 +55,14 @@ export default function ShiftTypesCard() {
   )
 }
 
+const inputOf = (t: ShiftType): ShiftTypeInput => ({
+  name: t.name, color: t.color, defaultStart: hhmm(t.defaultStart) || null, defaultEnd: hhmm(t.defaultEnd) || null,
+  defaultBreakStart: hhmm(t.defaultBreakStart) || null, defaultBreakEnd: hhmm(t.defaultBreakEnd) || null, dayOff: t.dayOff, active: t.active,
+})
+
 function ShiftTypeDialog({ initial, id, onClose, onSaved }: { initial: ShiftTypeInput; id?: number; onClose: () => void; onSaved: () => void }) {
   const [input, setInput] = useState(initial)
+  const [split, setSplit] = useState(!!initial.defaultBreakStart)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -66,7 +72,9 @@ function ShiftTypeDialog({ initial, id, onClose, onSaved }: { initial: ShiftType
     setBusy(true)
     setError(null)
     try {
-      const body = { ...input, defaultStart: input.dayOff ? null : input.defaultStart || null, defaultEnd: input.dayOff ? null : input.defaultEnd || null }
+      const cut = !input.dayOff && split
+      const body = { ...input, defaultStart: input.dayOff ? null : input.defaultStart || null, defaultEnd: input.dayOff ? null : input.defaultEnd || null,
+        defaultBreakStart: cut ? input.defaultBreakStart || null : null, defaultBreakEnd: cut ? input.defaultBreakEnd || null : null }
       if (id) await shiftTypesApi.update(id, body)
       else await shiftTypesApi.create(body)
       onSaved()
@@ -91,9 +99,17 @@ function ShiftTypeDialog({ initial, id, onClose, onSaved }: { initial: ShiftType
           Es un franco (sin horario)
         </label>
         {!input.dayOff && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} />
+            Horario cortado (dos tramos)
+          </label>
+        )}
+        {!input.dayOff && (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Entrada sugerida" name="defaultStart" type="time" value={input.defaultStart ?? ''} onChange={(e) => setInput({ ...input, defaultStart: e.target.value })} />
-            <Field label="Salida sugerida" name="defaultEnd" type="time" value={input.defaultEnd ?? ''} onChange={(e) => setInput({ ...input, defaultEnd: e.target.value })} />
+            <Field label={split ? 'Entrada 1.er tramo' : 'Entrada sugerida'} name="defaultStart" type="time" value={input.defaultStart ?? ''} onChange={(e) => setInput({ ...input, defaultStart: e.target.value })} />
+            {split && <Field label="Salida 1.er tramo" name="defaultBreakStart" type="time" value={input.defaultBreakStart ?? ''} onChange={(e) => setInput({ ...input, defaultBreakStart: e.target.value })} />}
+            {split && <Field label="Entrada 2.º tramo" name="defaultBreakEnd" type="time" value={input.defaultBreakEnd ?? ''} onChange={(e) => setInput({ ...input, defaultBreakEnd: e.target.value })} />}
+            <Field label={split ? 'Salida 2.º tramo' : 'Salida sugerida'} name="defaultEnd" type="time" value={input.defaultEnd ?? ''} onChange={(e) => setInput({ ...input, defaultEnd: e.target.value })} />
           </div>
         )}
         <p className="text-xs text-slate-500">Cambiar un tipo no modifica los turnos ya asignados.</p>
