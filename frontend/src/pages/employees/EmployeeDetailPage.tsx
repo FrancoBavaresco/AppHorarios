@@ -127,19 +127,19 @@ export default function EmployeeDetailPage() {
         : <Alert>{message.text}</Alert>)}
 
       <div className="flex flex-wrap gap-2">
-        {!editing && <button className={`${btn} border-slate-300 bg-white hover:bg-slate-50`} onClick={() => setEditing(true)}>Editar</button>}
+        {!editing && <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => setEditing(true)}>Editar</button>}
         {employee.status === 'INVITED' && (
-          <button className={`${btn} border-indigo-300 bg-white text-indigo-700 hover:bg-indigo-50`} disabled={busy}
+          <button className={`${btn} border-indigo-300 bg-surface text-indigo-700 hover:bg-indigo-50`} disabled={busy}
                   onClick={() => run(async () => setInvite(await employeesApi.resendInvitation(id)), 'Nueva invitación generada; la anterior dejó de funcionar.')}>
             Generar nueva invitación
           </button>
         )}
         {employee.status !== 'INACTIVE' && branches.filter((b) => b.active).length > 1 && (
-          <button className={`${btn} border-slate-300 bg-white hover:bg-slate-50`} onClick={() => setTransferring(true)}>Trasladar de sucursal</button>
+          <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => setTransferring(true)}>Trasladar de sucursal</button>
         )}
         {!isSelf && (
           <button disabled={busy} onClick={toggleActive}
-                  className={`${btn} ${employee.status === 'INACTIVE' ? 'border-green-300 text-green-700 hover:bg-green-50' : 'border-red-300 text-red-700 hover:bg-red-50'} bg-white`}>
+                  className={`${btn} ${employee.status === 'INACTIVE' ? 'border-green-300 text-green-700 hover:bg-green-50' : 'border-red-300 text-red-700 hover:bg-red-50'} bg-surface`}>
             {employee.status === 'INACTIVE' ? 'Reactivar' : 'Dar de baja'}
           </button>
         )}

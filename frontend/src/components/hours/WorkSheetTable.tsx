@@ -106,17 +106,17 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
           </Button>
           {selected.size > 0 && (
             <button disabled={busy} onClick={() => confirmIds([...selected])}
-                    className="rounded-lg border border-indigo-300 bg-white px-3 py-2 font-medium text-indigo-700 hover:bg-indigo-50">
+                    className="rounded-lg border border-indigo-300 bg-surface px-3 py-2 font-medium text-indigo-700 hover:bg-indigo-50">
               Confirmar {selected.size} seleccionados
             </button>
           )}
-          <button onClick={() => setAdding(true)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium hover:bg-slate-50">
+          <button onClick={() => setAdding(true)} className="rounded-lg border border-slate-300 bg-surface px-3 py-2 font-medium hover:bg-slate-50">
             Agregar horas sin turno
           </button>
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-surface">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
             <tr>
@@ -216,7 +216,7 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
       {sheet.extra.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Horas sin turno asociado</h3>
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white text-sm">
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-surface text-sm">
             {sheet.extra.map((w) => {
               const key = `w${w.id}`
               return (

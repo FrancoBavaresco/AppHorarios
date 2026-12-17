@@ -54,7 +54,7 @@ export default function TeamPage() {
           <label className="space-y-1">
             <span className="block font-medium text-slate-700">Sucursal</span>
             <select value={branchId} onChange={(e) => { setBranchId(e.target.value ? Number(e.target.value) : ''); setPerson('') }}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2">
+                    className="rounded-lg border border-slate-300 bg-surface px-3 py-2">
               <option value="">Todas</option>
               {data.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
@@ -63,7 +63,7 @@ export default function TeamPage() {
         <label className="space-y-1">
           <span className="block font-medium text-slate-700">Empleado</span>
           <select value={person} onChange={(e) => setPerson(e.target.value ? Number(e.target.value) : '')}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2">
+                  className="rounded-lg border border-slate-300 bg-surface px-3 py-2">
             <option value="">Todos</option>
             {(data?.people ?? []).map((p) => <option key={p.membershipId} value={p.membershipId}>{p.name}{p.me ? ' (vos)' : ''}</option>)}
           </select>
@@ -71,9 +71,9 @@ export default function TeamPage() {
         <label className="space-y-1">
           <span className="block font-medium text-slate-700">Desde</span>
           <input type="date" value={start} onChange={(e) => e.target.value && setStart(e.target.value)}
-                 className="rounded-lg border border-slate-300 bg-white px-3 py-2" />
+                 className="rounded-lg border border-slate-300 bg-surface px-3 py-2" />
         </label>
-        <div className="flex rounded-lg border border-slate-300 bg-white p-0.5" role="tablist" aria-label="Período">
+        <div className="flex rounded-lg border border-slate-300 bg-surface p-0.5" role="tablist" aria-label="Período">
           {(['week', 'fortnight'] as const).map((k) => (
             <button key={k} role="tab" aria-selected={span === k} onClick={() => setSpan(k)}
                     className={`rounded-md px-3 py-1.5 ${span === k ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
@@ -82,9 +82,9 @@ export default function TeamPage() {
           ))}
         </div>
         <div className="flex items-center gap-1">
-          <button className="rounded-md border border-slate-300 bg-white px-2 py-2" aria-label="Anterior" onClick={() => setStart(addDays(start, -SPAN[span]))}>‹</button>
+          <button className="rounded-md border border-slate-300 bg-surface px-2 py-2" aria-label="Anterior" onClick={() => setStart(addDays(start, -SPAN[span]))}>‹</button>
           <span className="px-1">{shortDate(start)} – {shortDate(to)}</span>
-          <button className="rounded-md border border-slate-300 bg-white px-2 py-2" aria-label="Siguiente" onClick={() => setStart(addDays(start, SPAN[span]))}>›</button>
+          <button className="rounded-md border border-slate-300 bg-surface px-2 py-2" aria-label="Siguiente" onClick={() => setStart(addDays(start, SPAN[span]))}>›</button>
         </div>
       </div>
 

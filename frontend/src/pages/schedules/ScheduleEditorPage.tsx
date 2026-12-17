@@ -90,7 +90,7 @@ export default function ScheduleEditorPage() {
       {message && <Notice ok={message.ok}>{message.text}</Notice>}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm" role="tablist" aria-label="Vista">
+        <div className="flex rounded-lg border border-slate-300 bg-surface p-0.5 text-sm" role="tablist" aria-label="Vista">
           {(['month', 'week'] as const).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
                     className={`rounded-md px-3 py-1 ${view === v ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
@@ -100,16 +100,16 @@ export default function ScheduleEditorPage() {
         </div>
         {view === 'week' && (
           <div className="flex items-center gap-1 text-sm">
-            <button className="rounded-md border border-slate-300 bg-white px-2 py-1 disabled:opacity-40" aria-label="Semana anterior"
+            <button className="rounded-md border border-slate-300 bg-surface px-2 py-1 disabled:opacity-40" aria-label="Semana anterior"
                     disabled={week <= first} onClick={() => setWeekStart(addDays(week, -7))}>‹</button>
             <span className="px-1">{shortDate(week)} – {shortDate(addDays(week, 6))}</span>
-            <button className="rounded-md border border-slate-300 bg-white px-2 py-1 disabled:opacity-40" aria-label="Semana siguiente"
+            <button className="rounded-md border border-slate-300 bg-surface px-2 py-1 disabled:opacity-40" aria-label="Semana siguiente"
                     disabled={addDays(week, 7) > last} onClick={() => setWeekStart(addDays(week, 7))}>›</button>
           </div>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
           <button onClick={() => setDialog({ kind: 'copy' })}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
+                  className="rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium hover:bg-slate-50">
             Copiar horarios
           </button>
           <button disabled={exporting}
@@ -117,7 +117,7 @@ export default function ScheduleEditorPage() {
                     setExporting(true)
                     try { await schedulesApi.exportExcel(id) } catch { setMessage({ ok: false, text: 'No se pudo exportar.' }) } finally { setExporting(false) }
                   }}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
+                  className="rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
             {exporting ? 'Exportando…' : 'Exportar Excel'}
           </button>
           <DownloadButton label="Imprimir (PDF)" download={() => schedulesApi.exportPdf(id)}

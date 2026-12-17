@@ -60,7 +60,7 @@ function Item({ o, showName, onChange }: { o: Overtime; showName: boolean; onCha
             <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder="Comentario (opcional)"
                    aria-label="Comentario para el empleado" className="min-w-40 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
             <button disabled={busy} onClick={() => run(() => overtimeApi.approve(o.id, comment))} className={`${btn} bg-green-600 text-white hover:bg-green-500`}>Aprobar</button>
-            <button disabled={busy} onClick={() => run(() => overtimeApi.reject(o.id, comment))} className={`${btn} border border-red-300 bg-white text-red-700 hover:bg-red-50`}>Rechazar</button>
+            <button disabled={busy} onClick={() => run(() => overtimeApi.reject(o.id, comment))} className={`${btn} border border-red-300 bg-surface text-red-700 hover:bg-red-50`}>Rechazar</button>
           </>}
           {o.canCancel && (
             <button disabled={busy} className={`${btn} text-slate-500 hover:text-slate-900`}
@@ -79,7 +79,7 @@ export default function OvertimeList({ items, showName = false, empty, onChange 
 }) {
   if (items.length === 0) return <p className="text-sm text-slate-500">{empty}</p>
   return (
-    <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+    <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-surface">
       {items.map((o) => <Item key={o.id} o={o} showName={showName} onChange={onChange} />)}
     </ul>
   )

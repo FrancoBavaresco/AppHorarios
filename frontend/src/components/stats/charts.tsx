@@ -1,5 +1,6 @@
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { MonthPoint } from '../../types/hours'
+import { useTheme } from '../../utils/theme'
 
 /** Primeras tres posiciones de la paleta categórica validada (orden fijo, nunca rotado). */
 export const SERIES = [
@@ -8,11 +9,21 @@ export const SERIES = [
   { key: 'overtimeHours', name: 'Extras', color: '#00b894' },
 ] as const
 
-const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false }
-const tooltipProps = {
-  formatter: (v: number | string) => [`${v} h`],
-  contentStyle: { borderRadius: 8, borderColor: '#e2e8f0', fontSize: 12 },
-  labelStyle: { color: '#0f172a', fontWeight: 600 },
+/** Ejes, grilla y tooltip según el modo claro u oscuro (las series no cambian de color). */
+function useChrome() {
+  const dark = useTheme() === 'dark'
+  const c = dark
+    ? { axis: '#74747c', grid: '#2f2f33', cursor: '#424248', hover: '#26262a', tick: '#d4d4d8', surface: '#1c1c1e', border: '#2f2f33', text: '#f4f4f5' }
+    : { axis: '#94a3b8', grid: '#f1f5f9', cursor: '#cbd5e1', hover: '#f8fafc', tick: '#334155', surface: '#ffffff', border: '#e2e8f0', text: '#0f172a' }
+  return {
+    ...c,
+    axis: { stroke: c.axis, fontSize: 12, tickLine: false },
+    tooltipProps: {
+      formatter: (v: number | string) => [`${v} h`],
+      contentStyle: { borderRadius: 8, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontSize: 12 },
+      labelStyle: { color: c.text, fontWeight: 600 },
+    },
+  }
 }
 /** Leyenda propia: respeta el orden fijo de las series (la de Recharts las ordena alfabéticamente). */
 export function SeriesLegend() {
@@ -29,19 +40,20 @@ export function SeriesLegend() {
 
 /** Evolución mensual (últimos 6 meses): tres series en un solo eje de horas. */
 export function TrendChart({ data }: { data: MonthPoint[] }) {
+  const { axis, tooltipProps, grid, cursor, surface } = useChrome()
   return (
     <figure className="space-y-2">
       <SeriesLegend />
       <div className="h-64" role="img" aria-label="Horas programadas, registradas y extras de los últimos seis meses">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
-            <CartesianGrid stroke="#f1f5f9" vertical={false} />
+            <CartesianGrid stroke={grid} vertical={false} />
             <XAxis dataKey="label" {...axis} axisLine={false} />
             <YAxis {...axis} axisLine={false} unit=" h" width={56} />
-            <Tooltip {...tooltipProps} cursor={{ stroke: '#cbd5e1' }} formatter={(v, n) => [`${v} h`, n]} />
+            <Tooltip {...tooltipProps} cursor={{ stroke: cursor }} formatter={(v, n) => [`${v} h`, n]} />
             {SERIES.map((s) => (
               <Line key={s.key} type="linear" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2}
-                    dot={{ r: 4, strokeWidth: 2, stroke: '#fff', fill: s.color }} activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }} />
+                    dot={{ r: 4, strokeWidth: 2, stroke: surface, fill: s.color }} activeDot={{ r: 6, stroke: surface, strokeWidth: 2 }} />
             ))}
           </LineChart>
         </ResponsiveContainer>
@@ -64,6 +76,7 @@ export interface ComparisonRow { name: string; scheduledHours: number; workedHou
 
 /** Comparación entre empleados: barras horizontales agrupadas (programadas, registradas, extras). */
 export function ComparisonChart({ rows }: { rows: ComparisonRow[] }) {
+  const { axis, tooltipProps, grid, hover, tick } = useChrome()
   const height = Math.max(160, rows.length * 56 + 48)
   return (
     <div className="space-y-2">
@@ -71,10 +84,10 @@ export function ComparisonChart({ rows }: { rows: ComparisonRow[] }) {
       <div style={{ height }} role="img" aria-label="Comparación de horas por empleado; el detalle está en la tabla de empleados">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} layout="vertical" barGap={2} barCategoryGap="24%" margin={{ top: 0, right: 16, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke="#f1f5f9" horizontal={false} />
+          <CartesianGrid stroke={grid} horizontal={false} />
           <XAxis type="number" {...axis} axisLine={false} unit=" h" />
-          <YAxis type="category" dataKey="name" {...axis} axisLine={false} width={120} tick={{ fill: '#334155', fontSize: 12 }} />
-          <Tooltip {...tooltipProps} cursor={{ fill: '#f8fafc' }} formatter={(v, n) => [`${v} h`, n]} />
+          <YAxis type="category" dataKey="name" {...axis} axisLine={false} width={120} tick={{ fill: tick, fontSize: 12 }} />
+          <Tooltip {...tooltipProps} cursor={{ fill: hover }} formatter={(v, n) => [`${v} h`, n]} />
           {SERIES.map((s) => (
             <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[0, 4, 4, 0]} maxBarSize={12} />
           ))}

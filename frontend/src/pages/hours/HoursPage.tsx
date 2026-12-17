@@ -16,7 +16,7 @@ import { fullName } from '../../utils/format'
 type Tab = 'approve' | 'overtime' | 'worked' | 'mine'
 type Option = { id: number; name: string }
 
-const selectCls = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm'
+const selectCls = 'rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm'
 
 /** RF-07 y horas registradas (RF-08). Empleado: sus pedidos y sus horas. Encargado: aprobación, carga, fichajes e importación. */
 export default function HoursPage() {
@@ -167,7 +167,7 @@ function ManagerWorked({ employees, branches }: { employees: Option[]; branches:
           <option value="">Todos los empleados</option>
           {employees.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
-        <button onClick={() => setImporting(true)} className="ml-auto rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
+        <button onClick={() => setImporting(true)} className="ml-auto rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium hover:bg-slate-50">
           Importar fichajes (CSV)
         </button>
       </div>

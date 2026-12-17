@@ -95,12 +95,12 @@ export default function BranchSchedules({ branch }: { branch: Branch }) {
                           setExporting(s.id)
                           try { await schedulesApi.exportExcel(s.id) } catch { setError('No se pudo exportar.') } finally { setExporting(null) }
                         }}
-                        className="mr-3 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50">
+                        className="mr-3 rounded-md border border-slate-300 bg-surface px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50">
                   {exporting === s.id ? '…' : 'Excel'}
                 </button>
                 <DownloadButton label="PDF" ariaLabel={`Exportar ${monthLabel(s.year, s.month)} a PDF`}
                                 download={() => schedulesApi.exportPdf(s.id)} onError={() => setError('No se pudo exportar.')}
-                                className="mr-3 -ml-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50" />
+                                className="mr-3 -ml-1 rounded-md border border-slate-300 bg-surface px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50" />
               </li>
             ))}
           </ul>

@@ -82,7 +82,7 @@ export default function EmployeeForm({
       <div className="space-y-1">
         <label htmlFor="role" className="block text-sm font-medium text-slate-700">Rol</label>
         <select id="role" value={role} disabled={!roleEditable} onChange={(e) => setRole(e.target.value as Role)}
-                className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100">
+                className="block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm disabled:bg-slate-100">
           <option value="EMPLOYEE">Empleado</option>
           <option value="MANAGER">Encargado</option>
         </select>
@@ -111,7 +111,7 @@ export default function EmployeeForm({
         <div className="space-y-1">
           <label htmlFor="notes" className="block text-sm font-medium text-slate-700">Observaciones</label>
           <textarea id="notes" rows={3} value={work.notes ?? ''} onChange={w('notes')} maxLength={2000}
-                    className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+                    className="block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm" />
         </div>
       </fieldset>
       <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : submitLabel}</Button>

@@ -33,7 +33,7 @@ export default function BranchesPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {branches.map((b) => (
             <Link key={b.id} to={`/branches/${b.id}`}
-                  className={`rounded-xl border bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow ${b.active ? 'border-slate-200' : 'border-dashed border-slate-300 opacity-70'}`}>
+                  className={`rounded-xl border bg-surface p-5 shadow-sm transition hover:border-indigo-300 hover:shadow ${b.active ? 'border-slate-200' : 'border-dashed border-slate-300 opacity-70'}`}>
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-lg font-semibold">{b.name}</h2>
                 {!b.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Inactiva</span>}
