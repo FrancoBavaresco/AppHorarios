@@ -1,0 +1,97 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Alert, Button, Card, SelectField } from '../../components/ui'
+import { ApiError } from '../../services/api'
+import { schedulesApi } from '../../services/schedules'
+import type { ScheduleSummary } from '../../types/schedule'
+import { monthLabel, monthName } from '../../utils/dates'
+import { formatDateTime } from '../../utils/format'
+
+export function StatusPill({ s }: { s: ScheduleSummary }) {
+  return s.status === 'PUBLISHED'
+    ? <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 ring-1 ring-green-200">Publicado · v{s.currentVersion}</span>
+    : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">Borrador</span>
+}
+
+export default function SchedulesPage() {
+  const navigate = useNavigate()
+  const [list, setList] = useState<ScheduleSummary[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const now = new Date()
+  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+  const [year, setYear] = useState(next.getFullYear())
+  const [month, setMonth] = useState(next.getMonth() + 1)
+  const [copyPrevious, setCopyPrevious] = useState(true)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    schedulesApi.list().then(setList).catch(() => setError('No se pudieron cargar los calendarios.'))
+  }, [])
+
+  const exists = list?.some((s) => s.year === year && s.month === month)
+  const previousExists = list?.some((s) => (month === 1 ? s.year === year - 1 && s.month === 12 : s.year === year && s.month === month - 1))
+
+  async function create(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await schedulesApi.create(year, month, copyPrevious && !!previousExists)
+      const copied = r.copied ? `?copied=${r.copied.created}` : ''
+      navigate(`/schedules/${r.schedule.id}${copied}`)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Horarios</h1>
+      {error && <Alert>{error}</Alert>}
+
+      <Card>
+        <h2 className="mb-3 font-semibold">Nuevo calendario mensual</h2>
+        <form onSubmit={create} className="flex flex-wrap items-end gap-3">
+          <div className="w-40">
+            <SelectField label="Mes" name="month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+              {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{monthName(i + 1)}</option>)}
+            </SelectField>
+          </div>
+          <div className="w-28">
+            <SelectField label="Año" name="year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+              {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => <option key={y} value={y}>{y}</option>)}
+            </SelectField>
+          </div>
+          <label className={`flex items-center gap-2 pb-2 text-sm ${previousExists ? '' : 'text-slate-400'}`}>
+            <input type="checkbox" checked={copyPrevious && !!previousExists} disabled={!previousExists}
+                   onChange={(e) => setCopyPrevious(e.target.checked)} />
+            Duplicar el mes anterior
+          </label>
+          <Button type="submit" disabled={busy || !!exists}>{exists ? 'Ya existe' : busy ? 'Creando…' : 'Crear'}</Button>
+        </form>
+        <p className="mt-2 text-xs text-slate-500">Al duplicar, cada día toma los turnos del mismo día de la semana del mes anterior.</p>
+      </Card>
+
+      <Card className="p-0">
+        {!list ? <p className="p-6 text-slate-500">Cargando…</p> : list.length === 0 ? (
+          <p className="p-6 text-sm text-slate-500">Todavía no hay calendarios.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {list.map((s) => (
+              <li key={s.id}>
+                <Link to={`/schedules/${s.id}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-slate-50">
+                  <span className="font-medium">{monthLabel(s.year, s.month)}</span>
+                  <span className="flex items-center gap-3 text-xs text-slate-500">
+                    {s.publishedAt && <span className="hidden sm:inline">Publicado {formatDateTime(s.publishedAt)}</span>}
+                    <StatusPill s={s} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}

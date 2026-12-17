@@ -36,4 +36,7 @@ SaaS multiempresa de gestión de horarios laborales. Fuente de verdad funcional:
 - Fase 1 (fundamentos) implementada: registro de empresa + encargado, login, cambio de empresa, `/api/me`, datos de empresa, listado de membresías, auditoría.
 - Fase 2 (administración) implementada: alta por invitación (enlace con token de un solo uso, guardado como SHA-256), edición de datos laborales y rol, baja/reactivación sin borrado físico, historial por empleado desde `audit_logs`, panel del encargado.
 - Reglas de empleados: siempre queda al menos un encargado activo; nadie se da de baja ni cambia su propio rol; el nombre de un usuario que pertenece a varias empresas no lo edita un encargado.
+- Fase 3 (calendarios) implementada: tipos de turno, calendario mensual en borrador, grilla empleados × días, copia de día/semana, duplicar mes anterior, publicación con versiones (`schedule_versions.snapshot`), historial (`audit_logs` con entityType `Schedule`), alertas de planificación y notificaciones in-app.
+- Reglas de calendarios: cambios posteriores a la publicación ⇒ auditar + `MODIFIED`/`CANCELLED` + notificar (ver `ShiftService`); validar siempre con `ShiftService.apply`, no duplicar reglas.
+- Config: Jackson 3 trata booleanos omitidos como `false` (`fail-on-null-for-primitives: false`); no usar `hibernate.jdbc.time_zone` (corre las columnas `TIME`).
 - El esquema V1 ya incluye las tablas de fases siguientes (turnos, intercambios, horas extras, notificaciones).

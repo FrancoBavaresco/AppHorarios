@@ -1,0 +1,130 @@
+package com.shiftmanager.scheduling;
+
+import com.shiftmanager.common.security.CurrentUser;
+import com.shiftmanager.employee.EmployeeProfile;
+import com.shiftmanager.employee.EmployeeProfileRepository;
+import com.shiftmanager.employee.Membership;
+import com.shiftmanager.scheduling.SchedulingDtos.Issue;
+import com.shiftmanager.scheduling.SchedulingDtos.Severity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * RF-03: detección de posibles errores de planificación. Las superposiciones se bloquean al guardar;
+ * acá se informan situaciones válidas pero sospechosas. Mira también la semana anterior y posterior
+ * al mes para no perder descansos cortos ni semanas partidas.
+ */
+@Service
+public class ScheduleIssuesService {
+    static final Duration MIN_REST = Duration.ofHours(12);
+    static final int MAX_CONSECUTIVE_DAYS = 6;
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM");
+
+    private final ShiftRepository shifts;
+    private final EmployeeProfileRepository profiles;
+    private final SchedulingSupport support;
+
+    public ScheduleIssuesService(ShiftRepository shifts, EmployeeProfileRepository profiles, SchedulingSupport support) {
+        this.shifts = shifts;
+        this.profiles = profiles;
+        this.support = support;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Issue> issues(CurrentUser cu, Long scheduleId) {
+        Schedule s = support.schedule(cu, scheduleId);
+        YearMonth period = s.period();
+        LocalDate first = period.atDay(1), last = period.atEndOfMonth();
+        LocalDate from = first.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusDays(1);
+        LocalDate to = last.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+        List<Shift> all = shifts.findLiveByCompanyAndDates(cu.companyId(), from, to);
+        Map<Long, EmployeeProfile> profileByMember = profiles.findByCompanyId(cu.companyId()).stream()
+                .collect(Collectors.toMap(p -> p.getMembership().getId(), Function.identity()));
+
+        List<Issue> out = new ArrayList<>();
+        Map<Membership, List<Shift>> byEmployee = all.stream()
+                .collect(Collectors.groupingBy(Shift::getMembership, LinkedHashMap::new, Collectors.toList()));
+
+        byEmployee.forEach((m, list) -> {
+            String who = m.getUser().getFirstName() + " " + m.getUser().getLastName();
+            List<Shift> inMonth = list.stream().filter(x -> s.contains(x.getWorkDate())).toList();
+            if (inMonth.isEmpty()) return;
+
+            if (!m.isActive()) {
+                out.add(new Issue(Severity.ERROR, "INACTIVE_EMPLOYEE",
+                        who + " está dado de baja y tiene turnos asignados.", m.getId(), inMonth.getFirst().getWorkDate()));
+            }
+
+            List<Shift> work = list.stream().filter(x -> !x.isDayOff())
+                    .sorted(Comparator.comparing(Shift::getStartsAt)).toList();
+
+            // Descanso entre turnos
+            for (int i = 1; i < work.size(); i++) {
+                Shift prev = work.get(i - 1), next = work.get(i);
+                Duration rest = Duration.between(prev.getEndsAt(), next.getStartsAt());
+                if (rest.compareTo(MIN_REST) < 0 && s.contains(next.getWorkDate())) {
+                    out.add(new Issue(Severity.WARNING, "SHORT_REST",
+                            who + " descansa solo " + hours(rest) + " h antes del turno del " + next.getWorkDate().format(DAY) + ".",
+                            m.getId(), next.getWorkDate()));
+                }
+            }
+
+            // Días consecutivos trabajados
+            TreeSet<LocalDate> days = work.stream().map(Shift::getWorkDate).collect(Collectors.toCollection(TreeSet::new));
+            int streak = 0;
+            LocalDate prevDay = null;
+            for (LocalDate d : days) {
+                streak = prevDay != null && prevDay.plusDays(1).equals(d) ? streak + 1 : 1;
+                if (streak == MAX_CONSECUTIVE_DAYS + 1 && s.contains(d)) {
+                    out.add(new Issue(Severity.WARNING, "TOO_MANY_DAYS",
+                            who + " trabaja más de " + MAX_CONSECUTIVE_DAYS + " días seguidos (hasta el " + d.format(DAY) + ").",
+                            m.getId(), d));
+                }
+                prevDay = d;
+            }
+
+            // Horas semanales contra lo pactado
+            EmployeeProfile p = profileByMember.get(m.getId());
+            BigDecimal limit = p == null ? null : p.getWeeklyHours();
+            if (limit != null) {
+                Map<LocalDate, Duration> perWeek = new TreeMap<>();
+                work.forEach(x -> perWeek.merge(x.getWorkDate().with(DayOfWeek.MONDAY), x.duration(), Duration::plus));
+                perWeek.forEach((monday, total) -> {
+                    boolean touchesMonth = !monday.plusDays(6).isBefore(first) && !monday.isAfter(last);
+                    if (touchesMonth && total.toMinutes() > limit.multiply(BigDecimal.valueOf(60)).longValue()) {
+                        out.add(new Issue(Severity.WARNING, "WEEKLY_HOURS",
+                                who + " tiene " + hours(total) + " h la semana del " + monday.format(DAY)
+                                        + " (pactadas: " + limit.stripTrailingZeros().toPlainString() + " h).",
+                                m.getId(), monday.isBefore(first) ? first : monday));
+                    }
+                });
+            }
+        });
+
+        // Días sin nadie trabajando
+        Set<LocalDate> covered = all.stream().filter(x -> !x.isDayOff()).map(Shift::getWorkDate).collect(Collectors.toSet());
+        if (all.stream().anyMatch(x -> s.contains(x.getWorkDate()))) {
+            for (LocalDate d = first; !d.isAfter(last); d = d.plusDays(1)) {
+                if (!covered.contains(d)) {
+                    out.add(new Issue(Severity.INFO, "NO_COVERAGE", "El " + d.format(DAY) + " no tiene personal asignado.", null, d));
+                }
+            }
+        }
+
+        out.sort(Comparator.comparing(Issue::severity).thenComparing(Issue::date, Comparator.nullsLast(Comparator.naturalOrder())));
+        return out;
+    }
+
+    private static String hours(Duration d) {
+        long min = d.toMinutes();
+        return min % 60 == 0 ? String.valueOf(min / 60) : String.format(Locale.ROOT, "%.1f", min / 60.0);
+    }
+}
