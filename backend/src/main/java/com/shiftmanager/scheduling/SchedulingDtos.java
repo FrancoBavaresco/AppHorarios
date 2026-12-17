@@ -28,35 +28,42 @@ public final class SchedulingDtos {
 
     // ---------------------------------------------------------------- calendarios
 
-    public record ScheduleSummary(Long id, int year, int month, Schedule.Status status, int currentVersion,
+    public record ScheduleSummary(Long id, Long branchId, String branchName, int year, int month, Schedule.Status status, int currentVersion,
                                   Instant publishedAt) {
         public static ScheduleSummary from(Schedule s) {
-            return new ScheduleSummary(s.getId(), s.period().getYear(), s.period().getMonthValue(), s.getStatus(),
+            return new ScheduleSummary(s.getId(), s.getBranch().getId(), s.getBranch().getName(), s.period().getYear(), s.period().getMonthValue(), s.getStatus(),
                     s.getCurrentVersion(), s.getPublishedAt());
         }
     }
 
     public record CreateScheduleRequest(
+            Long branchId,
             @NotNull @Min(2000) @Max(2100) Integer year,
             @NotNull @Min(1) @Max(12) Integer month,
             boolean copyPreviousMonth) {}
 
     public record CreateScheduleResponse(ScheduleSummary schedule, CopyResult copied) {}
 
+    /** member: pertenece a la sucursal en el mes; floater: franquero; otherBranch: sucursal base si es de otra. */
     public record PlanEmployee(Long membershipId, String firstName, String lastName, String position,
-                               java.math.BigDecimal weeklyHours, boolean active) {}
+                               java.math.BigDecimal weeklyHours, boolean active, boolean floater, String otherBranch) {}
+
+    /** Turno del mismo empleado en otra sucursal (para no planificarlo dos veces). */
+    public record ExternalShift(Long membershipId, LocalDate workDate, String branchName, LocalTime startTime,
+                                LocalTime endTime, boolean dayOff) {}
 
     public record ScheduleDetail(ScheduleSummary schedule, String timeZone, List<ShiftResponse> shifts,
-                                 List<PlanEmployee> employees, List<ShiftTypeResponse> shiftTypes) {}
+                                 List<PlanEmployee> employees, List<ShiftTypeResponse> shiftTypes,
+                                 List<ExternalShift> elsewhere) {}
 
     // ---------------------------------------------------------------- turnos
 
     /**
      * startTime/endTime en hora local de la empresa. Si endTime <= startTime el turno termina al día siguiente.
-     * Si se indica un tipo de turno y no se envían horas, se usan las del tipo.
+     * Si se indica un tipo de turno y no se envían horas, se usan las del tipo. Sin membershipId = vacante.
      */
     public record ShiftRequest(
-            @NotNull Long membershipId,
+            Long membershipId,
             @NotNull LocalDate workDate,
             Long shiftTypeId,
             LocalTime startTime,
@@ -68,7 +75,7 @@ public final class SchedulingDtos {
                                 LocalTime startTime, LocalTime endTime, boolean overnight, double hours,
                                 boolean dayOff, Shift.Status status, String notes, Instant startsAt, Instant endsAt) {
         public static ShiftResponse from(Shift s, ZoneId zone) {
-            var u = s.getMembership().getUser();
+            var m = s.getMembership();
             LocalTime start = null, end = null;
             boolean overnight = false;
             if (!s.isDayOff()) {
@@ -78,14 +85,19 @@ public final class SchedulingDtos {
                 overnight = ze.toLocalDate().isAfter(s.getWorkDate());
             }
             double hours = s.duration().toMinutes() / 60.0;
-            return new ShiftResponse(s.getId(), s.getMembership().getId(), u.getFirstName() + " " + u.getLastName(),
+            return new ShiftResponse(s.getId(), m == null ? null : m.getId(),
+                    m == null ? null : m.getUser().getFirstName() + " " + m.getUser().getLastName(),
                     s.getWorkDate(), s.getShiftType() == null ? null : s.getShiftType().getId(), start, end, overnight,
                     hours, s.isDayOff(), s.getStatus(), s.getNotes(), s.getStartsAt(), s.getEndsAt());
         }
     }
 
-    /** Copia los turnos de [sourceFrom, sourceTo] a partir de targetFrom, conservando el desplazamiento de días. */
-    public record CopyRequest(@NotNull LocalDate sourceFrom, @NotNull LocalDate sourceTo, @NotNull LocalDate targetFrom) {}
+    /**
+     * Copia los turnos de [sourceFrom, sourceTo] a partir de targetFrom, conservando el desplazamiento de días.
+     * sourceBranchId: sucursal de origen (por defecto la del calendario). Desde otra sucursal se copian como vacantes.
+     */
+    public record CopyRequest(@NotNull LocalDate sourceFrom, @NotNull LocalDate sourceTo, @NotNull LocalDate targetFrom,
+                              Long sourceBranchId) {}
 
     public record CopyResult(int created, int skipped, List<String> skippedReasons) {}
 
@@ -94,6 +106,9 @@ public final class SchedulingDtos {
     public record PublishRequest(@Size(max = 500) String summary) {}
 
     public record VersionSummary(int versionNumber, Instant publishedAt, String publishedBy, String changeSummary) {}
+
+    public record BranchHistoryEntry(Instant at, String action, String actorName, String details, Long scheduleId,
+                                     String scheduleLabel) {}
 
     public record VersionDetail(VersionSummary version, List<ShiftResponse> shifts) {}
 

@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Turno asignado a un empleado. work_date es el día de planificación; starts_at/ends_at son instantes
+ * Turno asignado a un empleado (o vacante). work_date es el día de planificación; starts_at/ends_at son instantes
  * absolutos, por lo que un turno puede terminar al día siguiente. Los francos no tienen horario.
  */
 @Entity
@@ -26,7 +26,8 @@ public class Shift extends AuditedEntity {
     @Column(name = "schedule_id", nullable = false, updatable = false)
     private Long scheduleId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    /** NULL = turno vacante (sin empleado asignado). */
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "membership_id")
     private Membership membership;
 
@@ -86,6 +87,8 @@ public class Shift extends AuditedEntity {
 
     public void markModified() { if (status == Status.ACTIVE) status = Status.MODIFIED; }
     public void cancel(Long actor) { status = Status.CANCELLED; updatedBy = actor; }
+
+    public boolean isVacant() { return membership == null; }
 
     public Duration duration() {
         return dayOff ? Duration.ZERO : Duration.between(startsAt, endsAt);

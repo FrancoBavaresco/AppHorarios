@@ -1,0 +1,263 @@
+package com.shiftmanager;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** Sucursales: personal por sucursal, franqueros, traslados, copia entre sucursales, estadísticas y exportación. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfig.class)
+class BranchesIntegrationTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired JsonMapper json;
+
+    String mgr;
+    long main, centro;                 // sucursales
+    long mgrMember, ana, beto, floater; // ana: principal, beto: centro, floater: franquero (base principal)
+    String anaToken, betoToken;
+    long morning, afternoon, dayOff;
+
+    private static String email(String p) {
+        return p + "-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
+    }
+
+    private ResultActions call(MockHttpServletRequestBuilder req, String token, String content) throws Exception {
+        if (token != null) req.header("Authorization", "Bearer " + token);
+        if (content != null) req.contentType(MediaType.APPLICATION_JSON).content(content);
+        return mvc.perform(req);
+    }
+
+    private JsonNode body(ResultActions r) throws Exception {
+        return json.readTree(r.andReturn().getResponse().getContentAsString());
+    }
+
+    private long typeId(String name) throws Exception {
+        for (JsonNode t : body(call(get("/api/shift-types"), mgr, null))) {
+            if (t.get("name").asString().equals(name)) return t.get("id").asLong();
+        }
+        throw new IllegalStateException(name);
+    }
+
+    private JsonNode hire(String first, Long branchId, boolean isFloater) throws Exception {
+        return body(call(post("/api/employees"), mgr, """
+            {"firstName":"%s","lastName":"Test","email":"%s","branchId":%s,"work":{"weeklyHours":40,"floater":%s}}"""
+                .formatted(first, email(first.toLowerCase()), branchId, isFloater)).andExpect(status().isCreated()));
+    }
+
+    private String accept(JsonNode created) throws Exception {
+        String url = created.get("invitation").get("inviteUrl").asString();
+        return body(call(post("/api/invitations/" + url.substring(url.lastIndexOf('/') + 1) + "/accept"), null,
+                "{\"password\":\"empleado123\"}")).get("accessToken").asString();
+    }
+
+    private long schedule(long branchId, int year, int month) throws Exception {
+        return body(call(post("/api/schedules"), mgr, "{\"branchId\":%d,\"year\":%d,\"month\":%d}".formatted(branchId, year, month))
+                .andExpect(status().isCreated())).get("schedule").get("id").asLong();
+    }
+
+    private ResultActions shift(long scheduleId, Long member, String date, long type) throws Exception {
+        return call(post("/api/schedules/" + scheduleId + "/shifts"), mgr,
+                "{\"membershipId\":%s,\"workDate\":\"%s\",\"shiftTypeId\":%d}".formatted(member, date, type));
+    }
+
+    private List<Long> planned(long scheduleId) throws Exception {
+        List<Long> ids = new ArrayList<>();
+        body(call(get("/api/schedules/" + scheduleId), mgr, null)).get("employees").forEach(e -> ids.add(e.get("membershipId").asLong()));
+        return ids;
+    }
+
+    private List<String> codes(JsonNode issues) {
+        List<String> out = new ArrayList<>();
+        issues.forEach(i -> out.add(i.get("code").asString()));
+        return out;
+    }
+
+    @BeforeEach
+    void setUp() throws Exception {
+        mgr = body(call(post("/api/auth/register"), null, """
+            {"companyName":"Panadería","timeZone":"America/Argentina/Buenos_Aires","firstName":"Eva","lastName":"Encargada",
+             "email":"%s","password":"secreta123"}""".formatted(email("mgr")))).get("accessToken").asString();
+        JsonNode branches = body(call(get("/api/branches"), mgr, null));
+        assertThat(branches.size()).isEqualTo(1);
+        main = branches.get(0).get("id").asLong();
+        centro = body(call(post("/api/branches"), mgr, "{\"name\":\"Centro\",\"address\":\"Av. 1\"}")
+                .andExpect(status().isCreated())).get("id").asLong();
+        for (JsonNode e : body(call(get("/api/employees"), mgr, null))) {
+            if (e.get("role").asString().equals("MANAGER")) mgrMember = e.get("id").asLong();
+        }
+
+        JsonNode a = hire("Ana", main, false), b = hire("Beto", centro, false);
+        ana = a.get("employee").get("id").asLong();
+        beto = b.get("employee").get("id").asLong();
+        anaToken = accept(a);
+        betoToken = accept(b);
+        floater = hire("Fran", main, true).get("employee").get("id").asLong();
+        morning = typeId("Mañana");
+        afternoon = typeId("Tarde");
+        dayOff = typeId("Franco");
+    }
+
+    @Test
+    void companyStartsWithMainBranchAndBranchesAreManaged() throws Exception {
+        call(get("/api/branches"), mgr, null)
+                .andExpect(jsonPath("$[?(@.name=='Sucursal principal')].employees").value(3))
+                .andExpect(jsonPath("$[?(@.name=='Centro')].employees").value(1));
+        call(get("/api/employees/" + beto), mgr, null)
+                .andExpect(jsonPath("$.branchName").value("Centro"))
+                .andExpect(jsonPath("$.floater").value(false));
+        call(get("/api/employees/" + floater), mgr, null).andExpect(jsonPath("$.floater").value(true));
+
+        call(post("/api/branches"), mgr, "{\"name\":\"centro\"}").andExpect(status().isConflict());
+        call(post("/api/branches"), anaToken, "{\"name\":\"Norte\"}").andExpect(status().isForbidden());
+        call(post("/api/branches"), mgr, "{\"name\":\"\"}").andExpect(status().isBadRequest());
+        // Con personal no se puede desactivar
+        call(post("/api/branches/" + centro + "/deactivate"), mgr, null).andExpect(status().isConflict());
+        long norte = body(call(post("/api/branches"), mgr, "{\"name\":\"Norte\"}")).get("id").asLong();
+        call(post("/api/branches/" + norte + "/deactivate"), mgr, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+        call(post("/api/employees"), mgr, """
+            {"firstName":"X","lastName":"Y","email":"%s","branchId":%d}""".formatted(email("x"), norte))
+                .andExpect(status().isConflict());
+        call(get("/api/schedules/branch-history?branchId=" + norte), mgr, null)
+                .andExpect(jsonPath("$[0].action").value("BRANCH_DEACTIVATED"));
+    }
+
+    @Test
+    void schedulesBelongToABranchAndPlanItsStaffPlusFloaters() throws Exception {
+        // Con más de una sucursal hay que indicarla
+        call(post("/api/schedules"), mgr, "{\"year\":2027,\"month\":3}").andExpect(status().isBadRequest());
+        long sMain = schedule(main, 2027, 3), sCentro = schedule(centro, 2027, 3);
+        call(post("/api/schedules"), mgr, "{\"branchId\":%d,\"year\":2027,\"month\":3}".formatted(centro)).andExpect(status().isConflict());
+
+        assertThat(planned(sMain)).contains(mgrMember, ana, floater).doesNotContain(beto);
+        assertThat(planned(sCentro)).contains(beto, floater).doesNotContain(ana, mgrMember);
+        call(get("/api/schedules?branchId=" + centro), mgr, null).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].branchName").value("Centro"));
+
+        // El franquero cubre el franco de Beto en Centro; no puede estar a la vez en la principal
+        shift(sCentro, beto, "2027-03-02", dayOff).andExpect(status().isCreated());
+        shift(sCentro, floater, "2027-03-02", morning).andExpect(status().isCreated());
+        shift(sMain, floater, "2027-03-02", morning).andExpect(status().isConflict());
+        shift(sMain, floater, "2027-03-03", morning).andExpect(status().isCreated());
+        call(get("/api/schedules/" + sMain), mgr, null)
+                .andExpect(jsonPath("$.elsewhere[0].branchName").value("Centro"))
+                .andExpect(jsonPath("$.elsewhere[0].workDate").value("2027-03-02"));
+
+        // Al publicar Centro se avisa a su personal (y al franquero), no a Ana
+        call(post("/api/schedules/" + sCentro + "/publish"), mgr, "{}").andExpect(status().isOk());
+        assertThat(body(call(get("/api/notifications/unread-count"), betoToken, null)).get("count").asInt()).isEqualTo(1);
+        assertThat(body(call(get("/api/notifications/unread-count"), anaToken, null)).get("count").asInt()).isZero();
+    }
+
+    @Test
+    void transfersRotateStaffBetweenBranchesKeepingHistory() throws Exception {
+        long janMain = schedule(main, 2027, 1), febMain = schedule(main, 2027, 2), febCentro = schedule(centro, 2027, 2);
+        call(post("/api/employees/" + ana + "/transfer"), mgr, "{\"branchId\":%d,\"startDate\":\"2027-02-01\"}".formatted(centro))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.branchName").value("Centro"));
+        call(post("/api/employees/" + ana + "/transfer"), mgr, "{\"branchId\":%d,\"startDate\":\"2027-03-01\"}".formatted(centro))
+                .andExpect(status().isConflict());
+        call(post("/api/employees/" + ana + "/transfer"), mgr, "{\"branchId\":%d,\"startDate\":\"2027-01-15\"}".formatted(main))
+                .andExpect(status().isBadRequest());
+
+        assertThat(planned(janMain)).contains(ana);
+        assertThat(planned(febMain)).doesNotContain(ana);
+        assertThat(planned(febCentro)).contains(ana);
+
+        call(get("/api/employees/" + ana + "/branches"), mgr, null)
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].branchName").value("Centro"))
+                .andExpect(jsonPath("$[1].endDate").value("2027-01-31"));
+        call(get("/api/schedules/branch-history?branchId=" + centro), mgr, null)
+                .andExpect(jsonPath("$[?(@.action=='EMPLOYEE_TRANSFERRED_IN')]").exists());
+        call(get("/api/employees/" + ana + "/history"), mgr, null)
+                .andExpect(jsonPath("$[?(@.action=='EMPLOYEE_TRANSFERRED')]").exists());
+    }
+
+    @Test
+    void copyingFromAnotherBranchCreatesVacantShifts() throws Exception {
+        long sMain = schedule(main, 2027, 4), sCentro = schedule(centro, 2027, 4);
+        shift(sMain, ana, "2027-04-05", morning).andExpect(status().isCreated());
+        shift(sMain, mgrMember, "2027-04-05", afternoon).andExpect(status().isCreated());
+        shift(sMain, ana, "2027-04-06", dayOff).andExpect(status().isCreated());
+
+        JsonNode r = body(call(post("/api/schedules/" + sCentro + "/copy"), mgr,
+                "{\"sourceFrom\":\"2027-04-05\",\"sourceTo\":\"2027-04-11\",\"targetFrom\":\"2027-04-12\",\"sourceBranchId\":%d}".formatted(main))
+                .andExpect(status().isOk()));
+        assertThat(r.get("created").asInt()).isEqualTo(2); // el franco no se copia
+
+        JsonNode detail = body(call(get("/api/schedules/" + sCentro), mgr, null));
+        assertThat(detail.get("shifts").size()).isEqualTo(2);
+        detail.get("shifts").forEach(s -> assertThat(s.get("membershipId").isNull()).isTrue());
+        assertThat(codes(body(call(get("/api/schedules/" + sCentro + "/issues"), mgr, null)))).contains("VACANT_SHIFT");
+
+        // Asignar la vacante a Beto
+        long vacantId = detail.get("shifts").get(0).get("id").asLong();
+        call(put("/api/schedules/" + sCentro + "/shifts/" + vacantId), mgr,
+                "{\"membershipId\":%d,\"workDate\":\"2027-04-12\",\"shiftTypeId\":%d}".formatted(beto, morning))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.employeeName").value("Beto Test"));
+        // Una vacante no puede ser franco
+        call(post("/api/schedules/" + sCentro + "/shifts"), mgr, "{\"workDate\":\"2027-04-20\",\"dayOff\":true}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void statsAndExcelExport() throws Exception {
+        long s = schedule(main, 2027, 5);
+        shift(s, ana, "2027-05-03", morning).andExpect(status().isCreated());
+        shift(s, ana, "2027-05-04", morning).andExpect(status().isCreated());
+        shift(s, ana, "2027-05-05", dayOff).andExpect(status().isCreated());
+        call(post("/api/schedules/" + s + "/shifts"), mgr, "{\"workDate\":\"2027-05-08\",\"shiftTypeId\":%d}".formatted(morning))
+                .andExpect(status().isCreated());
+
+        call(get("/api/schedules/" + s + "/stats"), mgr, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.hours").value(16.0))
+                .andExpect(jsonPath("$.totals.shifts").value(2))
+                .andExpect(jsonPath("$.totals.dayOffs").value(1))
+                .andExpect(jsonPath("$.totals.vacantShifts").value(1))
+                .andExpect(jsonPath("$.totals.uncoveredDays").value(29))
+                .andExpect(jsonPath("$.employees[0].name").value("Ana Test"))
+                .andExpect(jsonPath("$.days[2].people").value(1));
+        call(get("/api/schedules/" + s + "/stats"), anaToken, null).andExpect(status().isForbidden());
+
+        var res = call(get("/api/schedules/" + s + "/export"), mgr, null).andExpect(status().isOk())
+                .andReturn().getResponse();
+        assertThat(res.getHeader("Content-Disposition")).contains("horario-sucursal-principal-2027-05.xlsx");
+        byte[] bytes = res.getContentAsByteArray();
+        assertThat(bytes.length).isGreaterThan(1000);
+        assertThat(new String(bytes, 0, 2)).isEqualTo("PK"); // zip (xlsx)
+        // Un empleado no ve borradores
+        call(get("/api/schedules/" + s + "/export"), anaToken, null).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void branchesAreIsolatedBetweenCompanies() throws Exception {
+        String other = body(call(post("/api/auth/register"), null, """
+            {"companyName":"Otra","timeZone":"UTC","firstName":"O","lastName":"T","email":"%s","password":"secreta123"}"""
+                .formatted(email("other")))).get("accessToken").asString();
+        call(get("/api/branches/" + centro), other, null).andExpect(status().isNotFound());
+        call(post("/api/schedules"), other, "{\"branchId\":%d,\"year\":2027,\"month\":6}".formatted(centro)).andExpect(status().isNotFound());
+        call(post("/api/employees/" + ana + "/transfer"), other, "{\"branchId\":%d,\"startDate\":\"2027-06-01\"}".formatted(centro))
+                .andExpect(status().isNotFound());
+        call(get("/api/schedules/branch-history?branchId=" + centro), other, null).andExpect(status().isNotFound());
+    }
+}

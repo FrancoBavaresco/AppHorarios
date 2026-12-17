@@ -45,7 +45,12 @@ public class ScheduleIssuesService {
         LocalDate first = period.atDay(1), last = period.atEndOfMonth();
         LocalDate from = first.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusDays(1);
         LocalDate to = last.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
-        List<Shift> all = shifts.findLiveByCompanyAndDates(cu.companyId(), from, to);
+        // Personas: se miran todos sus turnos (cualquier sucursal). Cobertura y vacantes: solo este calendario.
+        List<Shift> own = shifts.findLiveBySchedule(s.getId());
+        Set<Long> planned = own.stream().filter(x -> !x.isVacant()).map(x -> x.getMembership().getId()).collect(Collectors.toSet());
+        List<Shift> all = shifts.findLiveByCompanyAndDates(cu.companyId(), from, to).stream()
+                .filter(x -> planned.contains(x.getMembership().getId())).toList();
+        ZoneId zone = support.zone(cu.companyId());
         Map<Long, EmployeeProfile> profileByMember = profiles.findByCompanyId(cu.companyId()).stream()
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), Function.identity()));
 
@@ -55,7 +60,7 @@ public class ScheduleIssuesService {
 
         byEmployee.forEach((m, list) -> {
             String who = m.getUser().getFirstName() + " " + m.getUser().getLastName();
-            List<Shift> inMonth = list.stream().filter(x -> s.contains(x.getWorkDate())).toList();
+            List<Shift> inMonth = list.stream().filter(x -> x.getScheduleId().equals(s.getId())).toList();
             if (inMonth.isEmpty()) return;
 
             if (!m.isActive()) {
@@ -70,7 +75,8 @@ public class ScheduleIssuesService {
             for (int i = 1; i < work.size(); i++) {
                 Shift prev = work.get(i - 1), next = work.get(i);
                 Duration rest = Duration.between(prev.getEndsAt(), next.getStartsAt());
-                if (rest.compareTo(MIN_REST) < 0 && s.contains(next.getWorkDate())) {
+                if (rest.compareTo(MIN_REST) < 0 && (next.getScheduleId().equals(s.getId()) || prev.getScheduleId().equals(s.getId()))
+                        && s.contains(next.getWorkDate())) {
                     out.add(new Issue(Severity.WARNING, "SHORT_REST",
                             who + " descansa solo " + hours(rest) + " h antes del turno del " + next.getWorkDate().format(DAY) + ".",
                             m.getId(), next.getWorkDate()));
@@ -109,9 +115,14 @@ public class ScheduleIssuesService {
             }
         });
 
-        // Días sin nadie trabajando
-        Set<LocalDate> covered = all.stream().filter(x -> !x.isDayOff()).map(Shift::getWorkDate).collect(Collectors.toSet());
-        if (all.stream().anyMatch(x -> s.contains(x.getWorkDate()))) {
+        // Turnos vacantes
+        own.stream().filter(Shift::isVacant).forEach(x -> out.add(new Issue(Severity.WARNING, "VACANT_SHIFT",
+                "Turno vacante el " + x.getWorkDate().format(DAY) + " (" + x.getStartsAt().atZone(zone).toLocalTime() + "–"
+                        + x.getEndsAt().atZone(zone).toLocalTime() + ").", null, x.getWorkDate())));
+
+        // Días sin nadie trabajando en la sucursal
+        Set<LocalDate> covered = own.stream().filter(x -> !x.isDayOff() && !x.isVacant()).map(Shift::getWorkDate).collect(Collectors.toSet());
+        if (!own.isEmpty()) {
             for (LocalDate d = first; !d.isAfter(last); d = d.plusDays(1)) {
                 if (!covered.contains(d)) {
                     out.add(new Issue(Severity.INFO, "NO_COVERAGE", "El " + d.format(DAY) + " no tiene personal asignado.", null, d));

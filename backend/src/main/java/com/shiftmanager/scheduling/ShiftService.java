@@ -1,6 +1,7 @@
 package com.shiftmanager.scheduling;
 
 import com.shiftmanager.audit.AuditService;
+import com.shiftmanager.branch.BranchService;
 import com.shiftmanager.common.error.ConflictException;
 import com.shiftmanager.common.error.InvalidRequestException;
 import com.shiftmanager.common.error.NotFoundException;
@@ -35,15 +36,18 @@ public class ShiftService {
     private final SchedulingSupport support;
     private final AuditService audit;
     private final NotificationService notifications;
+    private final BranchService branches;
 
     public ShiftService(ShiftRepository shifts, MembershipRepository memberships, ShiftTypeService shiftTypes,
-                        SchedulingSupport support, AuditService audit, NotificationService notifications) {
+                        SchedulingSupport support, AuditService audit, NotificationService notifications,
+                        BranchService branches) {
         this.shifts = shifts;
         this.memberships = memberships;
         this.shiftTypes = shiftTypes;
         this.support = support;
         this.audit = audit;
         this.notifications = notifications;
+        this.branches = branches;
     }
 
     // ------------------------------------------------------------------ alta / modificación / baja
@@ -52,7 +56,7 @@ public class ShiftService {
     public ShiftResponse create(CurrentUser cu, Long scheduleId, ShiftRequest req) {
         Schedule s = support.schedule(cu, scheduleId);
         ZoneId zone = support.zone(cu.companyId());
-        Membership m = member(cu, req.membershipId());
+        Membership m = req.membershipId() == null ? null : member(cu, req.membershipId());
         Shift shift = new Shift(s, m, cu.userId());
         apply(cu, s, shift, req, zone);
         shifts.save(shift);
@@ -61,7 +65,7 @@ public class ShiftService {
             String desc = describe(shift, zone);
             audit.record(cu.companyId(), cu.userId(), "SHIFT_CREATED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
                     Map.of("shiftId", shift.getId(), "after", desc));
-            notifyChange(cu, s, List.of(m), "Se agregó un turno a tu horario", desc);
+            notifyChange(cu, s, Collections.singletonList(m), "Se agregó un turno a tu horario", desc);
         }
         return ShiftResponse.from(shift, zone);
     }
@@ -84,7 +88,7 @@ public class ShiftService {
             details.put("before", beforeDesc);
             details.put("after", afterDesc);
             audit.record(cu.companyId(), cu.userId(), "SHIFT_UPDATED", SchedulingSupport.AUDIT_ENTITY, s.getId(), details);
-            notifyChange(cu, s, List.of(before, shift.getMembership()), "Se modificó tu turno",
+            notifyChange(cu, s, Arrays.asList(before, shift.getMembership()), "Se modificó tu turno",
                     beforeDesc + " → " + afterDesc);
         }
         return ShiftResponse.from(shift, zone);
@@ -104,7 +108,7 @@ public class ShiftService {
         shift.cancel(cu.userId());
         audit.record(cu.companyId(), cu.userId(), "SHIFT_DELETED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
                 Map.of("shiftId", shift.getId(), "before", desc));
-        notifyChange(cu, s, List.of(shift.getMembership()), "Se quitó un turno de tu horario", desc);
+        notifyChange(cu, s, Collections.singletonList(shift.getMembership()), "Se quitó un turno de tu horario", desc);
     }
 
     // ------------------------------------------------------------------ copias
@@ -117,15 +121,20 @@ public class ShiftService {
             throw new InvalidRequestException("Se pueden copiar como máximo 31 días por vez.");
         }
         long offset = ChronoUnit.DAYS.between(req.sourceFrom(), req.targetFrom());
-        if (offset == 0) throw new InvalidRequestException("El destino debe ser distinto del origen.");
 
         Schedule s = support.schedule(cu, scheduleId);
-        List<Shift> source = shifts.findLiveByCompanyAndDates(cu.companyId(), req.sourceFrom(), req.sourceTo());
-        CopyResult result = copyShifts(cu, s, source, d -> List.of(d.plusDays(offset)));
+        Long branchId = s.getBranch().getId();
+        Long sourceBranchId = req.sourceBranchId() == null ? branchId : branches.find(cu.companyId(), req.sourceBranchId()).getId();
+        boolean otherBranch = !sourceBranchId.equals(branchId);
+        if (offset == 0 && !otherBranch) throw new InvalidRequestException("El destino debe ser distinto del origen.");
+        List<Shift> source = shifts.findLiveByBranchAndDates(sourceBranchId, req.sourceFrom(), req.sourceTo());
+        // Desde otra sucursal el personal es distinto: los turnos llegan como vacantes para asignar.
+        CopyResult result = copyShifts(cu, s, source, d -> List.of(d.plusDays(offset)), otherBranch);
         if (s.isPublished() && result.created() > 0) {
             audit.record(cu.companyId(), cu.userId(), "SHIFTS_COPIED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
                     Map.of("from", req.sourceFrom().toString(), "to", req.sourceTo().toString(),
-                            "target", req.targetFrom().toString(), "created", result.created()));
+                            "target", req.targetFrom().toString(), "created", result.created(),
+                            "sourceBranch", otherBranch ? branches.find(cu.companyId(), sourceBranchId).getName() : ""));
         }
         return result;
     }
@@ -143,11 +152,11 @@ public class ShiftService {
             if (YearMonth.from(d.plusDays(28)).equals(next)) out.add(d.plusDays(28));
             if (YearMonth.from(d.plusDays(35)).equals(next) && YearMonth.from(d.plusDays(7)).equals(next)) out.add(d.plusDays(35));
             return out;
-        });
+        }, false);
     }
 
     private CopyResult copyShifts(CurrentUser cu, Schedule s, List<Shift> source,
-                                  Function<LocalDate, List<LocalDate>> targets) {
+                                  Function<LocalDate, List<LocalDate>> targets, boolean asVacant) {
         ZoneId zone = support.zone(cu.companyId());
         int created = 0, skipped = 0;
         List<String> reasons = new ArrayList<>();
@@ -156,19 +165,20 @@ public class ShiftService {
         for (Shift src : source) {
             for (LocalDate date : targets.apply(src.getWorkDate())) {
                 if (!s.contains(date)) continue; // fuera del mes del calendario: no aplica
-                Membership m = src.getMembership();
-                String who = m.getUser().getFirstName() + " " + m.getUser().getLastName();
+                if (asVacant && src.isDayOff()) continue; // un franco sin persona no tiene sentido
+                Membership m = asVacant ? null : src.getMembership();
+                String who = m == null ? "Vacante" : m.getUser().getFirstName() + " " + m.getUser().getLastName();
                 LocalTime st = src.isDayOff() ? null : src.getStartsAt().atZone(zone).toLocalTime();
                 LocalTime et = src.isDayOff() ? null : src.getEndsAt().atZone(zone).toLocalTime();
-                ShiftRequest req = new ShiftRequest(m.getId(), date,
+                ShiftRequest req = new ShiftRequest(m == null ? null : m.getId(), date,
                         src.getShiftType() == null ? null : src.getShiftType().getId(), st, et, src.isDayOff(), src.getNotes());
                 try {
-                    if (!m.isActive()) throw new ConflictException("está dado de baja");
+                    if (m != null && !m.isActive()) throw new ConflictException("está dado de baja");
                     Shift copy = new Shift(s, m, cu.userId());
                     apply(cu, s, copy, req, zone);
                     shifts.save(copy);
                     created++;
-                    affected.put(m.getId(), m);
+                    if (m != null) affected.put(m.getId(), m);
                 } catch (ConflictException | InvalidRequestException | NotFoundException e) {
                     skipped++;
                     if (reasons.size() < MAX_REASONS) reasons.add(who + " (" + date.format(DAY) + "): " + e.getMessage());
@@ -188,8 +198,8 @@ public class ShiftService {
     private void apply(CurrentUser cu, Schedule s, Shift shift, ShiftRequest req, ZoneId zone) {
         LocalDate date = req.workDate();
         if (!s.contains(date)) throw new InvalidRequestException("La fecha no pertenece al mes del calendario.");
-        Membership m = member(cu, req.membershipId());
-        if (!m.isActive() && !m.equals(shift.getMembership())) {
+        Membership m = req.membershipId() == null ? null : member(cu, req.membershipId());
+        if (m != null && !m.isActive() && !m.equals(shift.getMembership())) {
             throw new ConflictException("El empleado está dado de baja.");
         }
         ShiftType type = req.shiftTypeId() == null ? null : shiftTypes.find(cu.companyId(), req.shiftTypeId());
@@ -197,8 +207,9 @@ public class ShiftService {
             throw new ConflictException("El tipo de turno \"" + type.getName() + "\" está desactivado.");
         }
         boolean dayOff = req.dayOff() || (type != null && type.isDayOff());
+        if (m == null && dayOff) throw new InvalidRequestException("Un franco necesita un empleado asignado.");
         Long excludeId = shift.getId();
-        String who = m.getUser().getFirstName() + " " + m.getUser().getLastName();
+        String who = m == null ? null : m.getUser().getFirstName() + " " + m.getUser().getLastName();
 
         Instant start = null, end = null;
         if (!dayOff) {
@@ -209,11 +220,11 @@ public class ShiftService {
             LocalDate endDate = et.isAfter(st) ? date : date.plusDays(1); // turno nocturno
             start = ZonedDateTime.of(date, st, zone).toInstant();
             end = ZonedDateTime.of(endDate, et, zone).toInstant();
-            if (shifts.overlaps(m.getId(), start, end, excludeId)) {
+            if (m != null && shifts.overlaps(m.getId(), start, end, excludeId)) {
                 throw new ConflictException(who + " ya tiene un turno que se superpone con ese horario.");
             }
         }
-        List<Shift> sameDay = shifts.findOthersOnDate(m.getId(), date, excludeId);
+        List<Shift> sameDay = m == null ? List.of() : shifts.findOthersOnDate(m.getId(), date, excludeId);
         if (dayOff && !sameDay.isEmpty()) {
             throw new ConflictException(who + " ya tiene turnos asignados ese día.");
         }
@@ -237,8 +248,8 @@ public class ShiftService {
 
     /** Texto legible del turno para historial y notificaciones. */
     static String describe(Shift s, ZoneId zone) {
-        var u = s.getMembership().getUser();
-        String who = u.getFirstName() + " " + u.getLastName();
+        var mm = s.getMembership();
+        String who = mm == null ? "Vacante" : mm.getUser().getFirstName() + " " + mm.getUser().getLastName();
         String what = s.isDayOff() ? "Franco"
                 : s.getStartsAt().atZone(zone).toLocalTime() + "–" + s.getEndsAt().atZone(zone).toLocalTime()
                   + (s.getShiftType() == null ? "" : " (" + s.getShiftType().getName() + ")");
@@ -250,7 +261,7 @@ public class ShiftService {
     }
 
     private void notifyChange(CurrentUser cu, Schedule s, Collection<Membership> members, String title, String body) {
-        List<Long> userIds = members.stream().filter(Membership::isActive)
+        List<Long> userIds = members.stream().filter(Objects::nonNull).filter(Membership::isActive).distinct()
                 .map(m -> m.getUser().getId()).filter(id -> !id.equals(cu.userId())).toList();
         notifications.notify(cu.companyId(), userIds, NotificationType.SHIFT_CHANGED,
                 title + " (" + SchedulingSupport.monthLabel(s.period()) + ")", body, SchedulingSupport.AUDIT_ENTITY, s.getId());
