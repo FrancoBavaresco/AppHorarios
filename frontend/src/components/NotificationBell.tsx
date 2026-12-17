@@ -8,7 +8,7 @@ import { formatDateTime } from '../utils/format'
 const POLL_MS = 60_000
 
 /** Notificaciones (RF-09): lista, contador (cada minuto) y preferencia de recibirlas también por correo. */
-export default function NotificationBell() {
+export default function NotificationBell({ onDark = false }: { onDark?: boolean }) {
   const { me } = useAuth()
   const navigate = useNavigate()
   const [count, setCount] = useState(0)
@@ -56,12 +56,12 @@ export default function NotificationBell() {
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen(!open)} aria-label={`Notificaciones${count ? ` (${count} sin leer)` : ''}`} aria-expanded={open}
-              className="relative rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+              className={`relative rounded-md p-1.5 ${onDark ? 'text-white/90 hover:bg-white/15 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white">
+          <span className={`absolute -right-0.5 -top-0.5 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 ${onDark ? 'bg-white text-indigo-700' : 'bg-red-600 text-white'}`}>
             {count > 9 ? '9+' : count}
           </span>
         )}
