@@ -1,0 +1,49 @@
+package com.shiftmanager.employee;
+
+import jakarta.validation.constraints.*;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+
+public final class EmployeeDtos {
+    private EmployeeDtos() {}
+
+    /** ACTIVE: puede ingresar · INVITED: aún no aceptó la invitación · INACTIVE: dado de baja. */
+    public enum EmployeeStatus { ACTIVE, INVITED, INACTIVE }
+
+    public record EmployeeResponse(
+            Long id, Long userId, String email, String firstName, String lastName, Role role, EmployeeStatus status,
+            String employeeCode, String position, String phone, LocalDate hireDate, BigDecimal weeklyHours,
+            String notes, Instant createdAt, boolean namesEditable) {}
+
+    public record WorkData(
+            @Size(max = 40) String employeeCode,
+            @Size(max = 100) String position,
+            @Size(max = 40) @Pattern(regexp = "^[0-9+()\\-\\s]*$", message = "Teléfono inválido") String phone,
+            @PastOrPresent(message = "La fecha de ingreso no puede ser futura") LocalDate hireDate,
+            @DecimalMin(value = "0", message = "No puede ser negativo")
+            @DecimalMax(value = "168", message = "Una semana tiene 168 horas")
+            @Digits(integer = 3, fraction = 2) BigDecimal weeklyHours,
+            @Size(max = 2000) String notes) {}
+
+    public record CreateEmployeeRequest(
+            @NotBlank @Size(max = 100) String firstName,
+            @NotBlank @Size(max = 100) String lastName,
+            @NotBlank @Email @Size(max = 254) String email,
+            Role role,
+            @jakarta.validation.Valid WorkData work) {}
+
+    public record UpdateEmployeeRequest(
+            @NotBlank @Size(max = 100) String firstName,
+            @NotBlank @Size(max = 100) String lastName,
+            @NotNull Role role,
+            @jakarta.validation.Valid WorkData work) {}
+
+    /** inviteUrl solo se devuelve en el momento de generarla: el token no se puede recuperar después. */
+    public record InvitationLink(String inviteUrl, Instant expiresAt) {}
+
+    public record CreateEmployeeResponse(EmployeeResponse employee, InvitationLink invitation) {}
+
+    public record HistoryEntry(Instant at, String action, String actorName, String details) {}
+}
