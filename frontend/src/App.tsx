@@ -10,6 +10,9 @@ import EmployeeDetailPage from './pages/employees/EmployeeDetailPage'
 import EmployeesPage from './pages/employees/EmployeesPage'
 import NewEmployeePage from './pages/employees/NewEmployeePage'
 import BranchDetailPage from './pages/branches/BranchDetailPage'
+import MySchedulePage from './pages/me/MySchedulePage'
+import SwapsPage from './pages/swaps/SwapsPage'
+import TeamPage from './pages/team/TeamPage'
 import BranchesPage from './pages/branches/BranchesPage'
 import ScheduleEditorPage from './pages/schedules/ScheduleEditorPage'
 import CompanySettingsPage from './pages/settings/CompanySettingsPage'
@@ -39,6 +42,9 @@ export default function App() {
           <Route path="/invite/:token" element={<GuestOnly><AcceptInvitationPage /></GuestOnly>} />
           <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
             <Route index element={<DashboardPage />} />
+            <Route path="my-schedule" element={<MySchedulePage />} />
+            <Route path="team" element={<TeamPage />} />
+            <Route path="swaps" element={<SwapsPage />} />
             <Route path="employees" element={<RequireAuth role="MANAGER"><EmployeesPage /></RequireAuth>} />
             <Route path="employees/new" element={<RequireAuth role="MANAGER"><NewEmployeePage /></RequireAuth>} />
             <Route path="employees/:id" element={<RequireAuth role="MANAGER"><EmployeeDetailPage /></RequireAuth>} />

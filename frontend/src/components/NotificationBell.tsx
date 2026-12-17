@@ -38,7 +38,8 @@ export default function NotificationBell() {
     if (!n.read) await notificationsApi.markRead(n.id).catch(() => {})
     setOpen(false)
     refresh()
-    if (n.entityType === 'Schedule' && n.entityId && me?.role === 'MANAGER') navigate(`/schedules/${n.entityId}`)
+    if (n.entityType === 'ShiftSwap') navigate('/swaps')
+    else if (n.entityType === 'Schedule' && n.entityId) navigate(me?.role === 'MANAGER' ? `/schedules/${n.entityId}` : '/my-schedule')
   }
 
   async function readAll() {
