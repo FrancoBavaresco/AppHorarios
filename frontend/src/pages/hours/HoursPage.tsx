@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import ImportClockForm from '../../components/hours/ImportClockForm'
 import OvertimeForm from '../../components/hours/OvertimeForm'
 import OvertimeList from '../../components/hours/OvertimeList'
 import WorkSheetTable from '../../components/hours/WorkSheetTable'
@@ -17,7 +18,7 @@ type Option = { id: number; name: string }
 
 const selectCls = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm'
 
-/** RF-07 y horas registradas (RF-08). Empleado: sus pedidos y sus horas. Encargado: aprobación, carga y registro. */
+/** RF-07 y horas registradas (RF-08). Empleado: sus pedidos y sus horas. Encargado: aprobación, carga, fichajes e importación. */
 export default function HoursPage() {
   const { me } = useAuth()
   const isManager = me?.role === 'MANAGER'
@@ -144,6 +145,7 @@ function ManagerWorked({ employees, branches }: { employees: Option[]; branches:
   const [person, setPerson] = useState<number | ''>('')
   const [sheet, setSheet] = useState<WorkSheet | null>(null)
   const [error, setError] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   const load = useCallback(() => {
     const [from, to] = monthRange(month)
@@ -165,14 +167,19 @@ function ManagerWorked({ employees, branches }: { employees: Option[]; branches:
           <option value="">Todos los empleados</option>
           {employees.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
+        <button onClick={() => setImporting(true)} className="ml-auto rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
+          Importar fichajes (CSV)
+        </button>
       </div>
       <p className="text-xs text-slate-500">
-        Las horas trabajadas se registran a mano a partir de los turnos publicados que ya ocurrieron: no es un control de asistencia.
+        Las horas llegan de los fichajes de cada persona (entrada y salida desde el inicio), de un archivo importado o de tu carga manual,
+        y se comparan con los turnos publicados.
       </p>
       {error && <Alert>No se pudo cargar la planilla.</Alert>}
       {!sheet ? <p className="text-slate-500">Cargando…</p> : (
         <WorkSheetTable sheet={sheet} editable showName employees={employees} onChange={load} />
       )}
+      {importing && <ImportClockForm onDone={load} onClose={() => setImporting(false)} />}
     </div>
   )
 }
@@ -188,7 +195,7 @@ function MyWorked() {
   return (
     <div className="max-w-3xl space-y-3">
       <MonthNav value={month} onChange={setMonth} />
-      <p className="text-xs text-slate-500">Horas que registró el encargado frente a tus turnos publicados. Si algo no coincide, avisale.</p>
+      <p className="text-xs text-slate-500">Tus fichajes y las horas que registró el encargado, frente a tus turnos publicados. Si algo no coincide, avisale.</p>
       {error && <Alert>No se pudieron cargar tus horas.</Alert>}
       {!sheet ? <p className="text-slate-500">Cargando…</p> : <WorkSheetTable sheet={sheet} editable={false} showName={false} onChange={() => {}} />}
     </div>

@@ -135,10 +135,25 @@ Reglas:
 | GET | `/api/statistics/company/export?year&month&branchId` | MANAGER | Informe mensual en Excel |
 
 Reglas:
-- **Programadas ≠ registradas.** Programadas: turnos de calendarios publicados. Registradas: cargadas a mano por el encargado (no es un control de asistencia). La diferencia compara lo registrado con lo programado **hasta hoy**.
+- **Programadas ≠ registradas.** Programadas: turnos de calendarios publicados. Registradas: fichadas, importadas o cargadas a mano por el encargado. La diferencia compara lo registrado con lo programado **hasta hoy**.
 - Horas extras: hasta 3 meses atrás y 1 mes adelante, máximo 16 h, sin superponerse con turnos ni con otras horas extras; solo las aprobadas cuentan. Cada paso notifica y se audita (`Overtime`).
 - Un registro por turno; solo turnos de trabajo publicados, asignados y ya ocurridos. Las correcciones y bajas quedan en la auditoría (`WorkRecord`).
 - Las horas extras y los registros guardan la sucursal (la del turno o la base de ese día) para filtrar por sucursal.
+
+## API (Fase 6 — fichajes)
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| GET | `/api/clock` | autenticado | Estado propio: entrada abierta (si la hay) y turno que corresponde ahora |
+| POST | `/api/clock/in`, `/api/clock/out` | autenticado | Fichar entrada / salida |
+| POST | `/api/work-records/import` | MANAGER | Importar un CSV de fichajes (`content`): `email, fecha, entrada, salida[, nota]`; devuelve creados, asociados a turno y filas omitidas |
+
+Reglas:
+- Los fichajes son registros de horas (`work_records`) con origen `CLOCK` o `IMPORT` (`MANUAL` = carga del encargado). Una entrada sin salida queda abierta (`ends_at` NULL, 0 h) y hay a lo sumo una por persona.
+- La entrada se asocia al turno publicado propio que abarca ese momento (desde 2 h antes de que empiece hasta que termina) y que todavía no tiene registro; si no hay, queda como horas sin turno. Marcas al minuto.
+- La salida no puede pasar de 16 h desde la entrada: si alguien se olvidó de fichar, el encargado cierra el registro con «Cerrar» (PUT) y queda auditado.
+- Importación: separador coma o punto y coma, fecha `AAAA-MM-DD` o `DD/MM/AAAA`, horas `HH:MM[:SS]`; cada fila se asocia al turno publicado de esa persona ese día que se superpone con la franja. Las filas inválidas o superpuestas con horas ya registradas se informan y se omiten (reimportar no duplica).
+- Planilla: cada turno trae `attendance` (`NO_RECORD`, `OPEN`, `ON_TIME`, `IRREGULAR`) con minutos de llegada tarde y salida anticipada; tolerancia de 5 min. Llegar antes o quedarse después no se marca (eso son horas extras).
 
 ## Despliegue
 
@@ -147,4 +162,4 @@ CI en GitHub Actions: tests del backend y build del frontend en cada push; en `m
 
 ## Plan
 
-Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 5 completas (más sucursales) y despliegue de la Fase 6. Pendiente de la Fase 6: notificaciones avanzadas, reportes PDF e integración de fichajes.
+Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 5 completas (más sucursales); de la Fase 6, despliegue y fichajes. Pendiente de la Fase 6: notificaciones avanzadas y reportes PDF.
