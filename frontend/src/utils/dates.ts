@@ -41,3 +41,25 @@ export const shortDate = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`
 
 /** "06:00:00" → "06:00" */
 export const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '')
+
+/** Hoy en la zona horaria del navegador. */
+export const todayIso = () => toIso(new Date())
+
+export const lastDayOfMonth = (y: number, m: number) => isoDate(y, m, new Date(y, m, 0).getDate())
+
+/** Mes anterior o siguiente: { year, month } */
+export function shiftMonth(year: number, month: number, delta: number) {
+  const d = new Date(year, month - 1 + delta, 1)
+  return { year: d.getFullYear(), month: d.getMonth() + 1 }
+}
+
+/** Semanas (lunes a domingo) que cubren el mes; los días de otros meses quedan incluidos. */
+export function weeksOfMonth(year: number, month: number): string[][] {
+  const first = mondayOf(isoDate(year, month, 1))
+  const last = lastDayOfMonth(year, month)
+  const weeks: string[][] = []
+  for (let w = first; w <= last; w = addDays(w, 7)) weeks.push(Array.from({ length: 7 }, (_, i) => addDays(w, i)))
+  return weeks
+}
+
+export const WEEKDAY_HEADERS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do']

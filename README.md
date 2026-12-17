@@ -97,6 +97,23 @@ Reglas:
 - Copiar desde otra sucursal (`sourceBranchId` en `/copy`) crea **turnos vacantes** (sin empleado) para asignar; los francos no se copian. Las vacantes generan la alerta `VACANT_SHIFT`.
 - Al publicar se notifica al personal de la sucursal y a quien tenga turnos en ese calendario.
 
+## API (Fase 4 — empleados e intercambios)
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| GET | `/api/calendar?from&to[&branchId][&membershipId][&mine]` | autenticado | Turnos propios y de compañeros (máx. 62 días). Los empleados ven solo calendarios publicados y no ven observaciones ajenas |
+| GET | `/api/swaps/mine` | autenticado | Solicitudes enviadas y recibidas |
+| GET | `/api/swaps[?pending=true]` | MANAGER | Todas las solicitudes de la empresa / pendientes de aprobación |
+| POST | `/api/swaps` | autenticado | Pedir un intercambio (`requesterShiftId`, `targetShiftId`, `message`) |
+| POST | `/api/swaps/{id}/accept`, `/reject` | compañero | Respuesta del compañero |
+| POST | `/api/swaps/{id}/cancel` | solicitante | Cancelar mientras esté pendiente |
+| POST | `/api/swaps/{id}/approve`, `/decline` | MANAGER | Decisión final (`comment` opcional) |
+
+Reglas:
+- Flujo: `PENDING_PEER` → `PENDING_MANAGER` → `APPROVED` (o `PEER_REJECTED` / `MANAGER_REJECTED` / `CANCELLED` / `INVALIDATED`). Cada paso notifica y queda auditado (`ShiftSwap`); al aprobar, ambos turnos pasan a `SWAPPED` y el cambio aparece en el historial del calendario (`SHIFT_SWAPPED`).
+- Solo se intercambian turnos publicados, futuros, activos (ni modificados ni ya intercambiados) y de personas activas; no dos francos.
+- Se revalida al aceptar y al aprobar: si el intercambio dejaría superposiciones o un franco con turno, o si un turno cambió, la solicitud queda `INVALIDATED`. Al aprobar uno se invalidan las demás solicitudes abiertas sobre esos turnos, y modificar o quitar un turno publicado invalida las suyas.
+
 ## Plan
 
-Ver SRS v1.0 — Fases 1 a 6. Fases 1, 2 y 3 completas; siguiente: Fase 4 (vistas del empleado e intercambios).
+Ver SRS v1.0 — Fases 1 a 6. Fases 1 a 4 completas (más sucursales); siguiente: Fase 5 (horas extras y estadísticas).

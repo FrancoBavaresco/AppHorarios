@@ -26,8 +26,11 @@ export default function AppLayout() {
           ) : (
             <span className="text-sm text-slate-500">{me.companyName}</span>
           )}
-          <nav className="flex gap-1">
+          <nav className="flex flex-wrap gap-1">
             <NavLink to="/" end className={linkCls}>Inicio</NavLink>
+            <NavLink to="/my-schedule" className={linkCls}>Mi horario</NavLink>
+            <NavLink to="/team" className={linkCls}>Compañeros</NavLink>
+            <NavLink to="/swaps" className={linkCls}>Intercambios</NavLink>
             {me.role === 'MANAGER' && <NavLink to="/branches" className={linkCls}>Sucursales</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/employees" className={linkCls}>Empleados</NavLink>}
             {me.role === 'MANAGER' && <NavLink to="/settings" className={linkCls}>Empresa</NavLink>}
