@@ -240,6 +240,37 @@ class Phase3SchedulingIntegrationTest {
     }
 
     @Test
+    void issuesWarnWhenSomeoneWorksAlone() throws Exception {
+        long other = body(call(post("/api/employees"), mgr, """
+            {"firstName":"Diego","lastName":"Sosa","email":"%s"}""".formatted(email("diego")))).get("employee").get("id").asLong();
+        long s = schedule(2026, 12, false);
+        // Lunes 14: Juan 09-17 y Diego 13-21 ⇒ Juan solo de 9 a 13, Diego solo de 17 a 21
+        addShift(s, byTime(empMember, "2026-12-14", "09:00", "17:00")).andExpect(status().isCreated());
+        addShift(s, byTime(other, "2026-12-14", "13:00", "21:00")).andExpect(status().isCreated());
+        // Martes 15: relevo exacto (Juan 06-14, Diego 14-22) ⇒ cada uno solo en su turno
+        addShift(s, byTime(empMember, "2026-12-15", "06:00", "14:00")).andExpect(status().isCreated());
+        addShift(s, byTime(other, "2026-12-15", "14:00", "22:00")).andExpect(status().isCreated());
+        // Miércoles 16: Juan cortado 09-13 / 17-21 y Diego 12-18 ⇒ la pausa de Juan deja a Diego solo de 13 a 17
+        addShift(s, """
+            {"membershipId":%d,"workDate":"2026-12-16","startTime":"09:00","breakStart":"13:00","breakEnd":"17:00","endTime":"21:00"}"""
+                .formatted(empMember)).andExpect(status().isCreated());
+        addShift(s, byTime(other, "2026-12-16", "12:00", "18:00")).andExpect(status().isCreated());
+
+        List<String> alone = new ArrayList<>();
+        body(call(get("/api/schedules/" + s + "/issues"), mgr, null)).forEach(i -> {
+            if (i.get("code").asString().equals("ALONE")) alone.add(i.get("message").asString());
+        });
+        assertThat(alone).containsExactly(
+                "Juan Pérez trabaja sin compañeros el lu 14/12 de 09:00 a 13:00 (es la única persona en la sucursal).",
+                "Diego Sosa trabaja sin compañeros el lu 14/12 de 17:00 a 21:00 (es la única persona en la sucursal).",
+                "Juan Pérez trabaja sin compañeros el ma 15/12 de 06:00 a 14:00 (es la única persona en la sucursal).",
+                "Diego Sosa trabaja sin compañeros el ma 15/12 de 14:00 a 22:00 (es la única persona en la sucursal).",
+                "Juan Pérez trabaja sin compañeros el mi 16/12 de 09:00 a 12:00 (es la única persona en la sucursal).",
+                "Diego Sosa trabaja sin compañeros el mi 16/12 de 13:00 a 17:00 (es la única persona en la sucursal).",
+                "Juan Pérez trabaja sin compañeros el mi 16/12 de 18:00 a 21:00 (es la única persona en la sucursal).");
+    }
+
+    @Test
     void draftShiftsAreDeletedPhysically() throws Exception {
         long s = schedule(2026, 12, false);
         long shiftId = body(addShift(s, byType(empMember, "2026-12-01", morning))).get("id").asLong();
