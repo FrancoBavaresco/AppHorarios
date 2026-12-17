@@ -42,6 +42,8 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
       REMINDER_LEAD_HOURS: ${REMINDER_LEAD_HOURS:-12}
+      # «Continuar con Google» (opcional, ver GOOGLE.md)
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
 
   web:
     build: ../frontend

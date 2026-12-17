@@ -177,6 +177,24 @@ Sin `format` (o `format=xlsx`) las exportaciones siguen devolviendo Excel. Los P
 - Recordatorio de turno (`SHIFT_REMINDER`): una vez por turno publicado, `REMINDER_LEAD_HOURS` (12) antes; si el turno cambia o se intercambia, se vuelve a avisar.
 - Configuración por variables `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`: ver [deploy/CORREO.md](deploy/CORREO.md).
 
+## API (link para sumarse e inicio de sesión con Google)
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| GET | `/api/auth/config` | público | `googleClientId` (null = Google apagado) |
+| POST | `/api/auth/google` | público | Entrar con el ID token de Google (`credential`) |
+| POST | `/api/auth/register/google` | público | Registrar empresa con Google (`credential`, `companyName`, `timeZone`) |
+| GET | `/api/join/{code}` | público | Empresa del link y si Google está activo |
+| POST | `/api/join/{code}` · `/api/join/{code}/google` | público | Pedir unirse con correo y contraseña o con Google ⇒ `PENDING` (o `MEMBER` + token si ya pertenecía) |
+| GET · PUT | `/api/join-link` | MANAGER | Link de la empresa (se crea la primera vez) · activarlo/desactivarlo |
+| POST | `/api/join-link/regenerate` | MANAGER | Código nuevo: el link anterior deja de funcionar |
+| GET | `/api/join-requests` | MANAGER | Pedidos pendientes |
+| POST | `/api/join-requests/{id}/approve` · `/reject` | MANAGER | Aprobar (`role`, `branchId`; mismo alta que la manual) o rechazar |
+
+- El alta manual con invitación sigue disponible: el encargado elige entre cargar a la persona o compartir el link.
+- Un pedido avisa a los encargados (`JOIN_REQUESTED`); al aprobarlo, la persona recibe `JOIN_APPROVED`. Mientras está pendiente, el inicio de sesión responde 403 con ese motivo.
+- Configurar Google: [deploy/GOOGLE.md](deploy/GOOGLE.md).
+
 ## Despliegue
 
 Producción en un VPS con Docker Compose (Caddy con HTTPS automático, backend, PostgreSQL y copias de seguridad): ver [deploy/README.md](deploy/README.md) (MVP gratis en tu PC con Tailscale Funnel: [deploy/PC-LOCAL.md](deploy/PC-LOCAL.md); Oracle Cloud + DuckDNS: [deploy/ORACLE-CLOUD.md](deploy/ORACLE-CLOUD.md)).

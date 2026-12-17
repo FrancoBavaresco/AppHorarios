@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import GoogleButton from '../../components/GoogleButton'
 import { Alert, Button, Field } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import AuthLayout from '../../layouts/AuthLayout'
@@ -9,7 +10,7 @@ import { DEFAULT_TIME_ZONE, TIME_ZONES } from '../../utils/timezones'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function RegisterPage() {
-  const { register } = useAuth()
+  const { register, registerWithGoogle } = useAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState({
     companyName: '', timeZone: DEFAULT_TIME_ZONE, firstName: '', lastName: '', email: '', password: '',
@@ -50,6 +51,24 @@ export default function RegisterPage() {
     }
   }
 
+  /** Con Google solo hacen falta la empresa y la zona: nombre y correo salen de la cuenta de Google. */
+  async function onGoogle(credential: string) {
+    setError(null)
+    if (!form.companyName.trim()) {
+      setErrors({ companyName: 'Ingresá el nombre de la empresa' })
+      return setError('Completá el nombre de la empresa y volvé a tocar «Continuar con Google».')
+    }
+    setBusy(true)
+    try {
+      await registerWithGoogle(credential, form.companyName, form.timeZone)
+      navigate('/')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <AuthLayout title="Registrar empresa">
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
@@ -63,6 +82,7 @@ export default function RegisterPage() {
           </select>
           {errors.timeZone && <p className="text-xs text-red-600">{errors.timeZone}</p>}
         </div>
+        <GoogleButton text="signup_with" divider="below" onCredential={onGoogle} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nombre" name="firstName" autoComplete="given-name" value={form.firstName} onChange={set('firstName')} error={errors.firstName} />
           <Field label="Apellido" name="lastName" autoComplete="family-name" value={form.lastName} onChange={set('lastName')} error={errors.lastName} />

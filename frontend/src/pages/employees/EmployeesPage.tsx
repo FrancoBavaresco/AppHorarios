@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { roleLabel, StatusBadge } from '../../components/EmployeeBadges'
+import JoinPanel from '../../components/JoinPanel'
 import { Alert, Card } from '../../components/ui'
+import { useAuth } from '../../hooks/useAuth'
 import { branchesApi } from '../../services/branches'
 import { employeesApi } from '../../services/employees'
 import type { Branch } from '../../types/branch'
@@ -19,12 +21,14 @@ export default function EmployeesPage() {
   const [params, setParams] = useSearchParams()
   const branchFilter = params.get('branchId') ?? ''
   const [branches, setBranches] = useState<Branch[]>([])
+  const { me } = useAuth()
+  const [reload, setReload] = useState(0)
 
   useEffect(() => { branchesApi.list().then(setBranches).catch(() => {}) }, [])
 
   useEffect(() => {
     employeesApi.list(showInactive).then(setEmployees).catch(() => setError('No se pudieron cargar los empleados.'))
-  }, [showInactive])
+  }, [showInactive, reload])
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -39,9 +43,11 @@ export default function EmployeesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Empleados</h1>
         <Link to="/employees/new" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
-          Nuevo empleado
+          Cargar empleado a mano
         </Link>
       </div>
+
+      <JoinPanel branches={branches} companyName={me?.companyName} onApproved={() => setReload((n) => n + 1)} />
 
       <div className="flex flex-wrap items-center gap-3">
         <input type="search" placeholder="Buscar por nombre, correo, puesto o código" value={query}

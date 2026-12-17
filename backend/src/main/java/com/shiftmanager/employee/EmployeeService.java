@@ -121,12 +121,12 @@ public class EmployeeService {
         BranchAssignment assignment = branches.assignInitial(cu.userId(), m, branch, start);
 
         // Un usuario que ya tiene cuenta (en otra empresa) entra con su contraseña: no necesita invitación.
-        InvitationLink link = user.hasPassword() ? null : issueInvitation(cu, m);
+        InvitationLink link = user.hasAccount() ? null : issueInvitation(cu, m);
 
         Map<String, Object> details = new HashMap<>();
         details.put("email", user.getEmail());
         details.put("role", role.name());
-        details.put("existingAccount", user.hasPassword());
+        details.put("existingAccount", user.hasAccount());
         details.put("branch", branch.getName());
         audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_CREATED", ENTITY, m.getId(), details);
         return new CreateEmployeeResponse(toResponse(m, profile, assignment), link);
@@ -202,7 +202,7 @@ public class EmployeeService {
     public InvitationLink resendInvitation(CurrentUser cu, Long id) {
         Membership m = find(cu, id);
         if (!m.isActive()) throw new ConflictException("Reactivá al empleado antes de invitarlo.");
-        if (m.getUser().hasPassword()) throw new ConflictException("Esta persona ya tiene su cuenta activa.");
+        if (m.getUser().hasAccount()) throw new ConflictException("Esta persona ya tiene su cuenta activa.");
         InvitationLink link = issueInvitation(cu, m);
         audit.record(cu.companyId(), cu.userId(), "INVITATION_RESENT", ENTITY, id, null);
         return link;
@@ -270,7 +270,7 @@ public class EmployeeService {
     private EmployeeResponse toResponse(Membership m, EmployeeProfile p, BranchAssignment a) {
         User u = m.getUser();
         EmployeeStatus status = !m.isActive() ? EmployeeStatus.INACTIVE
-                : !u.hasPassword() ? EmployeeStatus.INVITED : EmployeeStatus.ACTIVE;
+                : !u.hasAccount() ? EmployeeStatus.INVITED : EmployeeStatus.ACTIVE;
         return new EmployeeResponse(m.getId(), u.getId(), u.getEmail(), u.getFirstName(), u.getLastName(),
                 m.getRole(), status,
                 p == null ? null : p.getEmployeeCode(), p == null ? null : p.getPosition(),
