@@ -75,6 +75,32 @@ class Phase1IntegrationTest {
     }
 
     @Test
+    void repeatedWrongPasswordsLockTheAccountForAWhile() throws Exception {
+        String email = unique("brute");
+        register("Café Sol", email);
+        String wrong = "{\"email\":\"" + email + "\",\"password\":\"incorrecta\"}";
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong))
+                    .andExpect(status().isUnauthorized());
+        }
+        // Bloqueado: ni la contraseña correcta entra, ni por el link para sumarse.
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email.toUpperCase() + "\",\"password\":\"secreta123\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("Demasiados intentos fallidos")));
+        mvc.perform(post("/api/join/cualquiera").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"A\",\"lastName\":\"B\",\"email\":\"" + email + "\",\"password\":\"secreta123\"}"))
+                .andExpect(status().isTooManyRequests());
+        // Otro correo no se ve afectado.
+        String other = unique("ok");
+        register("Café Mar", other);
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + other + "\",\"password\":\"secreta123\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void duplicateEmailIsRejected() throws Exception {
         String email = unique("dup");
         register("Uno", email);

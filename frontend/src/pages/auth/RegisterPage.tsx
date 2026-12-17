@@ -5,7 +5,7 @@ import { Alert, Button, Field } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import AuthLayout from '../../layouts/AuthLayout'
 import { ApiError } from '../../services/api'
-import { DEFAULT_TIME_ZONE, TIME_ZONES } from '../../utils/timezones'
+import { DEFAULT_TIME_ZONE, zoneOptions } from '../../utils/timezones'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -78,7 +78,7 @@ export default function RegisterPage() {
           <label htmlFor="timeZone" className="block text-sm font-medium text-slate-700">Zona horaria</label>
           <select id="timeZone" value={form.timeZone} onChange={set('timeZone')}
                   className="block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm">
-            {TIME_ZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+            {zoneOptions(DEFAULT_TIME_ZONE).map((tz) => <option key={tz} value={tz}>{tz}</option>)}
           </select>
           {errors.timeZone && <p className="text-xs text-red-600">{errors.timeZone}</p>}
         </div>

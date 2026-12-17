@@ -167,9 +167,19 @@ public class ScheduleService {
         List<ShiftResponse> snapshot = shifts.findLiveBySchedule(s.getId()).stream()
                 .map(x -> ShiftResponse.from(x, zone)).toList();
         boolean firstTime = s.neverPublished();
+        String content = json.writeValueAsString(snapshot);
+        if (!firstTime) {
+            // Volver a publicar lo mismo crearía una versión idéntica y avisaría a todos otra vez.
+            versions.findByScheduleIdOrderByVersionNumberDesc(s.getId()).stream().findFirst()
+                    .filter(last -> json.readTree(content).equals(json.readTree(last.getSnapshot()))) // JSONB reordena las claves
+                    .ifPresent(last -> {
+                        throw new ConflictException("No hay cambios desde la versión " + last.getVersionNumber()
+                                + ": el horario publicado ya está al día.");
+                    });
+        }
         int number = s.publish(Instant.now());
         String summary = req == null || req.summary() == null || req.summary().isBlank() ? null : req.summary().trim();
-        ScheduleVersion v = versions.save(new ScheduleVersion(s, number, json.writeValueAsString(snapshot), summary, cu.userId()));
+        ScheduleVersion v = versions.save(new ScheduleVersion(s, number, content, summary, cu.userId()));
 
         audit.record(cu.companyId(), cu.userId(), "SCHEDULE_PUBLISHED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
                 Map.of("version", number, "shifts", snapshot.size()));

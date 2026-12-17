@@ -1,6 +1,8 @@
 package com.shiftmanager.employee;
 
 import com.shiftmanager.common.security.CurrentUserProvider;
+import com.shiftmanager.common.security.LoginThrottle;
+import jakarta.servlet.http.HttpServletRequest;
 import com.shiftmanager.employee.EmployeeDtos.EmployeeResponse;
 import com.shiftmanager.employee.JoinService.*;
 import jakarta.validation.Valid;
@@ -16,10 +18,12 @@ import java.util.List;
 public class JoinController {
     private final JoinService service;
     private final CurrentUserProvider currentUser;
+    private final LoginThrottle throttle;
 
-    public JoinController(JoinService service, CurrentUserProvider currentUser) {
+    public JoinController(JoinService service, CurrentUserProvider currentUser, LoginThrottle throttle) {
         this.service = service;
         this.currentUser = currentUser;
+        this.throttle = throttle;
     }
 
     @GetMapping("/join/{code}")
@@ -28,8 +32,9 @@ public class JoinController {
     }
 
     @PostMapping("/join/{code}")
-    public JoinResult join(@PathVariable String code, @Valid @RequestBody PasswordJoin req) {
-        return service.joinWithPassword(code, req);
+    public JoinResult join(@PathVariable String code, @Valid @RequestBody PasswordJoin req, HttpServletRequest http) {
+        // Con un correo que ya tiene cuenta se prueba su contraseña: mismo freno que el login.
+        return throttle.attempt(req.email(), http, () -> service.joinWithPassword(code, req));
     }
 
     @PostMapping("/join/{code}/google")
