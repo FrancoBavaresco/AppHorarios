@@ -1,0 +1,50 @@
+package com.shiftmanager.auth;
+
+import com.shiftmanager.common.AuditedEntity;
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "users")
+public class User extends AuditedEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String email;
+
+    /** NULL mientras el usuario no aceptó su invitación. */
+    @Column(name = "password_hash")
+    private String passwordHash;
+
+    @Column(name = "first_name", nullable = false)
+    private String firstName;
+
+    @Column(name = "last_name", nullable = false)
+    private String lastName;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    protected User() {}
+
+    public User(String email, String passwordHash, String firstName, String lastName) {
+        this.email = email.trim().toLowerCase();
+        this.passwordHash = passwordHash;
+        this.firstName = firstName.trim();
+        this.lastName = lastName.trim();
+    }
+
+    public Long getId() { return id; }
+    public String getEmail() { return email; }
+    public String getPasswordHash() { return passwordHash; }
+    public String getFirstName() { return firstName; }
+    public String getLastName() { return lastName; }
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public boolean hasPassword() { return passwordHash != null; }
+    public void setName(String firstName, String lastName) {
+        this.firstName = firstName.trim();
+        this.lastName = lastName.trim();
+    }
+}

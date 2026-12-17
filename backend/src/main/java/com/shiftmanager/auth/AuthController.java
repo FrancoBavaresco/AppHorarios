@@ -1,0 +1,40 @@
+package com.shiftmanager.auth;
+
+import com.shiftmanager.auth.AuthDtos.*;
+import com.shiftmanager.common.security.CurrentUserProvider;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api")
+public class AuthController {
+    private final AuthService auth;
+    private final CurrentUserProvider currentUser;
+
+    public AuthController(AuthService auth, CurrentUserProvider currentUser) {
+        this.auth = auth;
+        this.currentUser = currentUser;
+    }
+
+    @PostMapping("/auth/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TokenResponse register(@Valid @RequestBody RegisterRequest req) {
+        return auth.register(req);
+    }
+
+    @PostMapping("/auth/login")
+    public TokenResponse login(@Valid @RequestBody LoginRequest req) {
+        return auth.login(req);
+    }
+
+    @PostMapping("/auth/switch-company/{companyId}")
+    public TokenResponse switchCompany(@PathVariable Long companyId) {
+        return auth.switchCompany(currentUser.get(), companyId);
+    }
+
+    @GetMapping("/me")
+    public MeResponse me() {
+        return auth.me(currentUser.get());
+    }
+}
