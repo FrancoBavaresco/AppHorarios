@@ -63,6 +63,10 @@ public class Shift extends AuditedEntity {
     @Column(name = "updated_by")
     private Long updatedBy;
 
+    /** Cuándo se avisó a la persona que el turno se acerca; se reinicia si el turno cambia. */
+    @Column(name = "reminder_sent_at")
+    private Instant reminderSentAt;
+
     protected Shift() {}
 
     public Shift(Schedule schedule, Membership membership, Long createdBy) {
@@ -83,7 +87,11 @@ public class Shift extends AuditedEntity {
         this.endsAt = dayOff ? null : endsAt;
         this.notes = notes;
         this.updatedBy = actor;
+        this.reminderSentAt = null;
     }
+
+    public void markReminded(Instant at) { this.reminderSentAt = at; }
+    public Instant getReminderSentAt() { return reminderSentAt; }
 
     /** Intercambio aprobado (RF-06): cada turno pasa a la otra persona. */
     public void swapWith(Shift other, Long actor) {
@@ -94,6 +102,8 @@ public class Shift extends AuditedEntity {
         other.status = Status.SWAPPED;
         this.updatedBy = actor;
         other.updatedBy = actor;
+        this.reminderSentAt = null;
+        other.reminderSentAt = null;
     }
 
     public void markModified() { if (status == Status.ACTIVE) status = Status.MODIFIED; }

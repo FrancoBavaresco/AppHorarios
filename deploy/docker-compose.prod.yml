@@ -35,6 +35,13 @@ services:
       CORS_ORIGINS: ${PUBLIC_URL:-https://${DOMAIN:?Definí DOMAIN en .env}}
       FRONTEND_URL: ${PUBLIC_URL:-https://${DOMAIN}}
       INVITATION_TTL_DAYS: ${INVITATION_TTL_DAYS:-7}
+      # Correo (opcional, ver CORREO.md). Sin MAIL_HOST solo hay notificaciones dentro de la app.
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      REMINDER_LEAD_HOURS: ${REMINDER_LEAD_HOURS:-12}
 
   web:
     build: ../frontend

@@ -25,6 +25,10 @@ public class User extends AuditedEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Recibir por correo las notificaciones de la app (si el servidor tiene el correo configurado). */
+    @Column(name = "email_notifications", nullable = false)
+    private boolean emailNotifications = true;
+
     protected User() {}
 
     public User(String email, String passwordHash, String firstName, String lastName) {
@@ -43,6 +47,8 @@ public class User extends AuditedEntity {
     public void setActive(boolean active) { this.active = active; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public boolean hasPassword() { return passwordHash != null; }
+    public boolean isEmailNotifications() { return emailNotifications; }
+    public void setEmailNotifications(boolean emailNotifications) { this.emailNotifications = emailNotifications; }
     public void setName(String firstName, String lastName) {
         this.firstName = firstName.trim();
         this.lastName = lastName.trim();
