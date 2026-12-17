@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { roleLabel } from '../../components/EmployeeBadges'
 import { Alert, Card } from '../../components/ui'
 import { employeesApi } from '../../services/employees'
+import { joinAdminApi } from '../../services/join'
 import type { Employee } from '../../types/employee'
 import { fullName } from '../../utils/format'
 
@@ -20,9 +21,11 @@ function Stat({ label, value, hint }: { label: string; value: number; hint?: str
 export default function ManagerPanel() {
   const [employees, setEmployees] = useState<Employee[] | null>(null)
   const [error, setError] = useState(false)
+  const [joinPending, setJoinPending] = useState(0)
 
   useEffect(() => {
     employeesApi.list(true).then(setEmployees).catch(() => setError(true))
+    joinAdminApi.pending().then((r) => setJoinPending(r.length)).catch(() => {})
   }, [])
 
   if (error) return <Alert>No se pudo cargar el resumen del plantel.</Alert>
@@ -37,6 +40,12 @@ export default function ManagerPanel() {
 
   return (
     <div className="space-y-6">
+      {joinPending > 0 && (
+        <Link to="/employees" className="block rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
+          {joinPending === 1 ? 'Hay 1 persona que pidió sumarse' : `Hay ${joinPending} personas que pidieron sumarse`} con el link de la empresa.
+          <span className="ml-1 font-semibold">Revisar →</span>
+        </Link>
+      )}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Empleados activos" value={active.length} />
         <Stat label="Invitaciones pendientes" value={invited.length} />

@@ -39,6 +39,9 @@ app:
   # URL publica del frontend, usada para armar los enlaces de invitacion
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   invitation-ttl-days: ${INVITATION_TTL_DAYS:7}
+  google:
+    # ID de cliente OAuth de Google (tipo "Aplicación web"). Vacío = sin "Continuar con Google". Ver deploy/GOOGLE.md
+    client-id: ${GOOGLE_CLIENT_ID:}
   notifications:
     # Remitente de los correos (p. ej. "Shift Manager <avisos@tu-dominio.com>"); por defecto, MAIL_USERNAME
     mail-from: ${MAIL_FROM:}

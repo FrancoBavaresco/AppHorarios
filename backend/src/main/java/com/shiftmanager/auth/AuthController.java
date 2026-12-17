@@ -28,6 +28,22 @@ public class AuthController {
         return auth.login(req);
     }
 
+    @GetMapping("/auth/config")
+    public AuthConfig config() {
+        return auth.config();
+    }
+
+    @PostMapping("/auth/google")
+    public TokenResponse google(@Valid @RequestBody GoogleLoginRequest req) {
+        return auth.googleLogin(req);
+    }
+
+    @PostMapping("/auth/register/google")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TokenResponse registerWithGoogle(@Valid @RequestBody GoogleRegisterRequest req) {
+        return auth.googleRegister(req);
+    }
+
     @PostMapping("/auth/switch-company/{companyId}")
     public TokenResponse switchCompany(@PathVariable Long companyId) {
         return auth.switchCompany(currentUser.get(), companyId);

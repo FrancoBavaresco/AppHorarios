@@ -43,7 +43,10 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({ForbiddenException.class, AccessDeniedException.class})
     ProblemDetail forbidden(RuntimeException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "No tiene permisos para realizar esta operación.");
+        // Los mensajes propios (p. ej. «solicitud esperando aprobación») se muestran; los de Spring Security no.
+        String detail = ex instanceof ForbiddenException && ex.getMessage() != null
+                ? ex.getMessage() : "No tiene permisos para realizar esta operación.";
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, detail);
     }
 
     @ExceptionHandler(BadCredentialsException.class)

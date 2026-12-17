@@ -42,8 +42,8 @@ public class InvitationService {
         Invitation inv = usable(token);
         Membership m = inv.getMembership();
         var user = m.getUser();
-        if (user.hasPassword()) {
-            throw new ConflictException("Ya tenés una cuenta. Iniciá sesión con tu contraseña.");
+        if (user.hasAccount()) {
+            throw new ConflictException("Ya tenés una cuenta. Iniciá sesión con tu contraseña o con Google.");
         }
         user.setPasswordHash(encoder.encode(password));
         Instant now = Instant.now();

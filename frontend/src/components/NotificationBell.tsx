@@ -44,6 +44,7 @@ export default function NotificationBell() {
     else if (n.entityType === 'Overtime') navigate('/hours')
     else if (n.entityType === 'Schedule' && n.entityId) navigate(me?.role === 'MANAGER' ? `/schedules/${n.entityId}` : '/my-schedule')
     else if (n.entityType === 'Shift') navigate('/my-schedule')
+    else if (n.entityType === 'JoinRequest') navigate(me?.role === 'MANAGER' ? '/employees' : '/')
   }
 
   async function readAll() {

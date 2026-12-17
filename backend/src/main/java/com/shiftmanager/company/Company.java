@@ -33,6 +33,13 @@ public class Company extends AuditedEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Código del link para sumarse (se crea la primera vez que el encargado lo pide). */
+    @Column(name = "join_code")
+    private String joinCode;
+
+    @Column(name = "join_enabled", nullable = false)
+    private boolean joinEnabled = true;
+
     protected Company() {}
 
     public Company(String name, String timeZone) {
@@ -41,6 +48,10 @@ public class Company extends AuditedEntity {
     }
 
     public Long getId() { return id; }
+    public String getJoinCode() { return joinCode; }
+    public void setJoinCode(String joinCode) { this.joinCode = joinCode; }
+    public boolean isJoinEnabled() { return joinEnabled; }
+    public void setJoinEnabled(boolean joinEnabled) { this.joinEnabled = joinEnabled; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name.trim(); }
     public String getLegalName() { return legalName; }
