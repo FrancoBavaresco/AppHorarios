@@ -119,6 +119,9 @@ public class ScheduleIssuesService {
         own.stream().filter(Shift::isVacant).forEach(x -> out.add(new Issue(Severity.WARNING, "VACANT_SHIFT",
                 "Turno vacante el " + x.getWorkDate().format(DAY) + " (" + x.timeLabel(zone) + ").", null, x.getWorkDate())));
 
+        // Franjas en las que una sola persona está trabajando en la sucursal
+        out.addAll(alone(s, own, zone));
+
         // Días sin nadie trabajando en la sucursal
         Set<LocalDate> covered = own.stream().filter(x -> !x.isDayOff() && !x.isVacant()).map(Shift::getWorkDate).collect(Collectors.toSet());
         if (!own.isEmpty()) {
@@ -131,6 +134,62 @@ public class ScheduleIssuesService {
 
         out.sort(Comparator.comparing(Issue::severity).thenComparing(Issue::date, Comparator.nullsLast(Comparator.naturalOrder())));
         return out;
+    }
+
+    private static final String[] WEEKDAYS = {"lu", "ma", "mi", "ju", "vi", "sá", "do"};
+    private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
+
+    /** Tramo trabajado (un turno cortado aporta dos: la pausa no cuenta como presencia). */
+    private record Piece(Instant from, Instant to, Membership who) {}
+
+    /**
+     * Momentos en los que hay una sola persona trabajando en la sucursal (p. ej. «abre sola de 9 a 13»).
+     * Recorre las entradas y salidas de todos los turnos asignados del calendario y avisa cada franja con
+     * exactamente una persona presente. Las vacantes no cuentan: todavía no hay nadie asignado.
+     */
+    static List<Issue> alone(Schedule s, List<Shift> own, ZoneId zone) {
+        List<Piece> pieces = new ArrayList<>();
+        for (Shift x : own) {
+            if (x.isVacant() || x.isDayOff()) continue;
+            for (int seg = 1; seg <= x.segments(); seg++) pieces.add(new Piece(x.segmentStart(seg), x.segmentEnd(seg), x.getMembership()));
+        }
+        // +1 al entrar, -1 al salir; los cambios del mismo instante se aplican juntos (un relevo exacto no cuenta como compañía)
+        TreeMap<Instant, List<Map.Entry<Membership, Integer>>> events = new TreeMap<>();
+        for (Piece p : pieces) {
+            events.computeIfAbsent(p.from(), k -> new ArrayList<>()).add(Map.entry(p.who(), 1));
+            events.computeIfAbsent(p.to(), k -> new ArrayList<>()).add(Map.entry(p.who(), -1));
+        }
+        List<Issue> out = new ArrayList<>();
+        Map<Membership, Integer> present = new HashMap<>();
+        Membership soloWho = null;
+        Instant soloFrom = null;
+        for (var e : events.entrySet()) {
+            for (var change : e.getValue()) present.merge(change.getKey(), change.getValue(), Integer::sum);
+            present.values().removeIf(n -> n <= 0);
+            Membership now = present.size() == 1 ? present.keySet().iterator().next() : null;
+            if (soloWho != null && !soloWho.equals(now)) {
+                report(out, s, zone, soloWho, soloFrom, e.getKey());
+                soloWho = null;
+            }
+            if (now != null && soloWho == null) {
+                soloWho = now;
+                soloFrom = e.getKey();
+            }
+        }
+        return out;
+    }
+
+    private static void report(List<Issue> out, Schedule s, ZoneId zone, Membership who, Instant from, Instant to) {
+        if (!to.isAfter(from)) return;
+        ZonedDateTime a = from.atZone(zone), b = to.atZone(zone);
+        LocalDate day = a.toLocalDate();
+        if (!s.contains(day)) return;
+        String name = who.getUser().getFirstName() + " " + who.getUser().getLastName();
+        String until = b.toLocalTime().format(HM) + (b.toLocalDate().isAfter(day) ? " del día siguiente" : "");
+        out.add(new Issue(Severity.WARNING, "ALONE",
+                name + " trabaja sin compañeros el " + WEEKDAYS[day.getDayOfWeek().getValue() - 1] + " " + day.format(DAY)
+                        + " de " + a.toLocalTime().format(HM) + " a " + until + " (es la única persona en la sucursal).",
+                who.getId(), day));
     }
 
     private static String hours(Duration d) {
