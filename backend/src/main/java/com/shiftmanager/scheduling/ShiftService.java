@@ -37,10 +37,11 @@ public class ShiftService {
     private final AuditService audit;
     private final NotificationService notifications;
     private final BranchService branches;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public ShiftService(ShiftRepository shifts, MembershipRepository memberships, ShiftTypeService shiftTypes,
                         SchedulingSupport support, AuditService audit, NotificationService notifications,
-                        BranchService branches) {
+                        BranchService branches, org.springframework.context.ApplicationEventPublisher events) {
         this.shifts = shifts;
         this.memberships = memberships;
         this.shiftTypes = shiftTypes;
@@ -48,6 +49,7 @@ public class ShiftService {
         this.audit = audit;
         this.notifications = notifications;
         this.branches = branches;
+        this.events = events;
     }
 
     // ------------------------------------------------------------------ alta / modificación / baja
@@ -83,6 +85,7 @@ public class ShiftService {
         String afterDesc = describe(shift, zone);
         if (s.isPublished() && !beforeDesc.equals(afterDesc)) {
             shift.markModified();
+            events.publishEvent(new ShiftChangedEvent(cu.companyId(), shift.getId(), "el turno fue modificado por un encargado"));
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("shiftId", shift.getId());
             details.put("before", beforeDesc);
@@ -106,6 +109,7 @@ public class ShiftService {
         // Publicado: se conserva el registro para el historial.
         String desc = describe(shift, zone);
         shift.cancel(cu.userId());
+        events.publishEvent(new ShiftChangedEvent(cu.companyId(), shift.getId(), "el turno fue quitado del horario"));
         audit.record(cu.companyId(), cu.userId(), "SHIFT_DELETED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
                 Map.of("shiftId", shift.getId(), "before", desc));
         notifyChange(cu, s, Collections.singletonList(shift.getMembership()), "Se quitó un turno de tu horario", desc);
@@ -247,7 +251,7 @@ public class ShiftService {
     }
 
     /** Texto legible del turno para historial y notificaciones. */
-    static String describe(Shift s, ZoneId zone) {
+    public static String describe(Shift s, ZoneId zone) {
         var mm = s.getMembership();
         String who = mm == null ? "Vacante" : mm.getUser().getFirstName() + " " + mm.getUser().getLastName();
         String what = s.isDayOff() ? "Franco"
