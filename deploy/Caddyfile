@@ -1,0 +1,32 @@
+# Punto de entrada único: HTTPS automático (Let's Encrypt), la SPA y el proxy a la API.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# API: solo /api/* llega al backend (Actuator y Swagger quedan internos)
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# SPA: archivos con hash cacheados un año; el resto (index.html) siempre se revalida
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header ?Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
