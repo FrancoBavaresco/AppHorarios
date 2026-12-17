@@ -25,6 +25,12 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    /** Fechas o períodos inexistentes (p. ej. mes 13). */
+    @ExceptionHandler(java.time.DateTimeException.class)
+    ProblemDetail invalidDate(java.time.DateTimeException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Fecha o período inválido.");
+    }
+
     @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
     ProblemDetail staleData(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Otra persona modificó estos datos. Recargá e intentá de nuevo.");

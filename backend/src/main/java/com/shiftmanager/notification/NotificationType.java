@@ -1,6 +1,6 @@
 package com.shiftmanager.notification;
 
-/** RF-09. Se amplía en las fases de intercambios y horas extras. */
+/** RF-09: tipos de notificación dentro de la app. */
 public enum NotificationType {
     SCHEDULE_PUBLISHED,
     SHIFT_CHANGED,
@@ -10,5 +10,10 @@ public enum NotificationType {
     SWAP_APPROVED,
     SWAP_REJECTED,
     SWAP_CANCELLED,
-    SWAP_INVALIDATED
+    SWAP_INVALIDATED,
+    OVERTIME_REQUESTED,
+    OVERTIME_APPROVED,
+    OVERTIME_REJECTED,
+    OVERTIME_RECORDED,
+    OVERTIME_CANCELLED
 }

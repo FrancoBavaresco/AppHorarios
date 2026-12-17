@@ -114,6 +114,15 @@ public class BranchService {
         throw new InvalidRequestException("Indicá la sucursal.");
     }
 
+    /** Sucursal base de la persona en esa fecha (o la vigente si no hay asignación que la cubra). */
+    @Transactional(readOnly = true)
+    public Branch branchOn(Long membershipId, LocalDate date) {
+        List<BranchAssignment> history = assignments.findHistory(membershipId);
+        return history.stream().filter(a -> a.covers(date, date)).findFirst()
+                .or(() -> history.stream().filter(a -> a.getEndDate() == null).findFirst())
+                .map(BranchAssignment::getBranch).orElse(null);
+    }
+
     // ------------------------------------------------------------------ asignaciones y traslados
 
     /** Primera asignación de un empleado nuevo. */
