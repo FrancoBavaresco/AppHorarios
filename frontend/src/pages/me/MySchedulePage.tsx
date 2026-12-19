@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import MonthCalendar from '../../components/calendar/MonthCalendar'
+import MonthCalendar, { BranchTag, DayLegend, dayTone, otherBranch, TONE_CELL } from '../../components/calendar/MonthCalendar'
 import ShiftChip from '../../components/calendar/ShiftChip'
 import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
 import { Alert, Card, Modal } from '../../components/ui'
@@ -35,6 +35,8 @@ export default function MySchedulePage() {
   const work = shifts.filter((s) => !s.dayOff)
   const hours = work.reduce((a, s) => a + s.hours, 0)
   const branches = new Set(shifts.map((s) => s.branchName))
+  const homeBranchId = data?.people.find((p) => p.me)?.branchId ?? null
+  const anyElsewhere = shifts.some((s) => otherBranch([s], homeBranchId))
 
   function move(delta: number) {
     if (view === 'month') setYm(shiftMonth(ym.year, ym.month, delta))
@@ -79,19 +81,22 @@ export default function MySchedulePage() {
       {error && <Alert>{error}</Alert>}
       {!data ? <p className="text-slate-500">Cargando…</p> : view === 'month' ? (
         <MonthCalendar year={ym.year} month={ym.month} shifts={shifts} shiftTypes={data.shiftTypes}
-                       showBranch={branches.size > 1} onShiftClick={setSelected} />
+                       showBranch={branches.size > 1} onShiftClick={setSelected} homeBranchId={homeBranchId} />
       ) : (
         <Card className="p-0">
           <ul className="divide-y divide-slate-100">
             {Array.from({ length: 7 }, (_, i) => addDays(week, i)).map((d) => {
               const list = shifts.filter((s) => s.workDate === d)
+              const tone = dayTone(d, today, list)
+              const elsewhere = otherBranch(list, homeBranchId)
               return (
-                <li key={d} className={`flex gap-4 px-4 py-3 ${d === today ? 'bg-indigo-50/50' : ''}`}>
+                <li key={d} aria-current={tone === 'today' ? 'date' : undefined} className={`flex gap-4 px-4 py-3 ${TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''}`}>
                   <div className="w-14 shrink-0 text-center">
-                    <div className="text-xs uppercase text-slate-400">{weekdayShort(d)}</div>
-                    <div className={`text-lg font-semibold ${d === today ? 'text-indigo-600' : ''}`}>{shortDate(d)}</div>
+                    <div className={`text-xs uppercase ${tone === 'today' ? 'font-bold text-indigo-600' : 'text-slate-400'}`}>{tone === 'today' ? 'Hoy' : weekdayShort(d)}</div>
+                    <div className={`text-lg font-semibold ${tone === 'today' ? 'text-indigo-600' : tone === 'past' ? 'text-slate-400' : ''}`}>{shortDate(d)}</div>
                   </div>
-                  <div className="flex-1 space-y-1">
+                  <div className={`flex-1 space-y-1 ${tone === 'past' ? 'opacity-60' : ''}`}>
+                    {elsewhere && <BranchTag name={elsewhere} />}
                     {list.length === 0 ? <p className="py-2 text-sm text-slate-400">Sin turno asignado</p> : list.map((s) => (
                       <ShiftChip key={s.id} shift={s} types={types} showBranch onClick={() => setSelected(s)} />
                     ))}
@@ -102,6 +107,7 @@ export default function MySchedulePage() {
           </ul>
         </Card>
       )}
+      {data && <DayLegend otherBranches={anyElsewhere} />}
       {data && shifts.length === 0 && (
         <p className="text-sm text-slate-500">No tenés turnos publicados en este período.</p>
       )}

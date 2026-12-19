@@ -102,3 +102,9 @@ html.dark {
   --color-teal-800: #99f6e4;
 }
 body { @apply bg-slate-50 text-slate-900 antialiased; }
+
+/* Días que ya pasaron en «Mi horario»: gris rayado para no confundirlos con los días libres (blancos). */
+@utility bg-past {
+  background-color: var(--color-slate-200);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--color-slate-300) 6px 8px);
+}
