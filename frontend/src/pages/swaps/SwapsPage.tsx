@@ -4,6 +4,7 @@ import SwapCard from '../../components/SwapCard'
 import { Alert } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { swapsApi } from '../../services/calendar'
+import { manages } from '../../types/auth'
 import type { Swap } from '../../types/calendar'
 
 type Tab = 'mine' | 'approve' | 'company'
@@ -11,7 +12,7 @@ type Tab = 'mine' | 'approve' | 'company'
 /** RF-06 / RF-10: solicitudes propias (recibidas y enviadas) y, para encargados, aprobación e historial. */
 export default function SwapsPage() {
   const { me } = useAuth()
-  const isManager = me?.role === 'MANAGER'
+  const isManager = manages(me?.role)
   const [tab, setTab] = useState<Tab>(isManager ? 'approve' : 'mine')
   const [mine, setMine] = useState<Swap[] | null>(null)
   const [company, setCompany] = useState<Swap[] | null>(null)

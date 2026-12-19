@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { notificationsApi } from '../services/schedules'
 import type { AppNotification } from '../types/schedule'
+import { manages } from '../types/auth'
 import { formatDateTime } from '../utils/format'
 
 const POLL_MS = 60_000
@@ -42,9 +43,9 @@ export default function NotificationBell({ onDark = false }: { onDark?: boolean 
     refresh()
     if (n.entityType === 'ShiftSwap') navigate('/swaps')
     else if (n.entityType === 'Overtime') navigate('/hours')
-    else if (n.entityType === 'Schedule' && n.entityId) navigate(me?.role === 'MANAGER' ? `/schedules/${n.entityId}` : '/my-schedule')
-    else if (n.entityType === 'Shift') navigate(me?.role === 'MANAGER' ? '/branches' : '/my-schedule')
-    else if (n.entityType === 'JoinRequest') navigate(me?.role === 'MANAGER' ? '/employees' : '/')
+    else if (n.entityType === 'Schedule' && n.entityId) navigate(manages(me?.role) ? `/schedules/${n.entityId}` : '/my-schedule')
+    else if (n.entityType === 'Shift') navigate(manages(me?.role) ? '/branches' : '/my-schedule')
+    else if (n.entityType === 'JoinRequest') navigate(manages(me?.role) ? '/employees' : '/')
   }
 
   async function readAll() {

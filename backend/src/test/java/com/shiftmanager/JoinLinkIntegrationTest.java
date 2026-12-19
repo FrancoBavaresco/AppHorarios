@@ -163,7 +163,7 @@ class JoinLinkIntegrationTest {
         // El encargado con contraseña también puede entrar con Google con el mismo correo (se vincula)
         call(post("/api/auth/google"), null, """
                 {"credential":"%s"}""".formatted(google(mgrEmail, "Eva"))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.me.role").value("MANAGER"));
+                .andExpect(jsonPath("$.me.role").value("OWNER"));
         // Google de alguien sin cuenta: no se crea nada, se sugiere pedir el link
         call(post("/api/auth/google"), null, """
                 {"credential":"%s"}""".formatted(google(email("nadie"), "Nadie"))).andExpect(status().isNotFound());
@@ -187,7 +187,7 @@ class JoinLinkIntegrationTest {
         call(post("/api/auth/register/google"), null, """
                 {"credential":"%s","companyName":"Google SRL","timeZone":"America/Argentina/Buenos_Aires"}"""
                 .formatted(google(owner, "Dueño"))).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.me.role").value("MANAGER"));
+                .andExpect(jsonPath("$.me.role").value("OWNER"));
         call(post("/api/auth/register/google"), null, """
                 {"credential":"%s","companyName":"Otra","timeZone":"America/Argentina/Buenos_Aires"}"""
                 .formatted(google(owner, "Dueño"))).andExpect(status().isConflict());

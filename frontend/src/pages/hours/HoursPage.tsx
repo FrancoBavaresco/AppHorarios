@@ -11,6 +11,7 @@ import { employeesApi } from '../../services/employees'
 import { overtimeApi, workRecordsApi } from '../../services/hours'
 import type { Overtime, OvertimeStatus, WorkSheet } from '../../types/hours'
 import { isoDate, lastDayOfMonth } from '../../utils/dates'
+import { manages } from '../../types/auth'
 import { fullName } from '../../utils/format'
 
 type Tab = 'approve' | 'overtime' | 'worked' | 'mine'
@@ -21,7 +22,7 @@ const selectCls = 'rounded-lg border border-slate-300 bg-surface px-3 py-2 text-
 /** RF-07 y horas registradas (RF-08). Empleado: sus pedidos y sus horas. Encargado: aprobación, carga, fichajes e importación. */
 export default function HoursPage() {
   const { me } = useAuth()
-  const isManager = me?.role === 'MANAGER'
+  const isManager = manages(me?.role)
   const [tab, setTab] = useState<Tab>(isManager ? 'approve' : 'mine')
   const [employees, setEmployees] = useState<Option[]>([])
   const [branches, setBranches] = useState<Option[]>([])

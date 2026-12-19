@@ -102,7 +102,7 @@ class BranchesIntegrationTest {
         centro = body(call(post("/api/branches"), mgr, "{\"name\":\"Centro\",\"address\":\"Av. 1\"}")
                 .andExpect(status().isCreated())).get("id").asLong();
         for (JsonNode e : body(call(get("/api/employees"), mgr, null))) {
-            if (e.get("role").asString().equals("MANAGER")) mgrMember = e.get("id").asLong();
+            if (e.get("role").asString().equals("OWNER")) mgrMember = e.get("id").asLong();
         }
 
         JsonNode a = hire("Ana", main, false), b = hire("Beto", centro, false);

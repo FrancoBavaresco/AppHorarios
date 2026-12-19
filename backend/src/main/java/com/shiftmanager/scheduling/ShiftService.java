@@ -273,7 +273,7 @@ public class ShiftService {
             throw new ConflictException("El empleado está dado de baja.");
         }
         // Los encargados no tienen horario: solo se planifica a los empleados
-        if (m != null && m.getRole() == Role.MANAGER) {
+        if (m != null && m.getRole().manages()) {
             throw new ConflictException("Los encargados no tienen horario: asigná el turno a un empleado.");
         }
         ShiftType type = req.shiftTypeId() == null ? null : shiftTypes.find(cu.companyId(), req.shiftTypeId());

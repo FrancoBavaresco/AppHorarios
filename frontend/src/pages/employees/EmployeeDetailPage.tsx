@@ -70,6 +70,8 @@ export default function EmployeeDetailPage() {
 
   if (!employee) return message ? <Alert>{message.text}</Alert> : <p className="text-slate-500">Cargando…</p>
   const isSelf = employee.userId === me?.userId
+  // El dueño no lo modifica nadie más; a los encargados solo los administra el dueño
+  const canAdmin = isSelf || (employee.role === 'EMPLOYEE') || (employee.role === 'MANAGER' && me?.role === 'OWNER')
   const today = new Date().toISOString().slice(0, 10)
 
   async function run(action: () => Promise<unknown>, okText: string) {
@@ -127,8 +129,13 @@ export default function EmployeeDetailPage() {
         : <Alert>{message.text}</Alert>)}
 
       <div className="flex flex-wrap gap-2">
-        {!editing && <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => setEditing(true)}>Editar</button>}
-        {employee.status === 'INVITED' && (
+        {!editing && canAdmin && <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => setEditing(true)}>Editar</button>}
+        {!canAdmin && (
+          <p className="self-center text-sm text-slate-500">
+            {employee.role === 'OWNER' ? 'Es el dueño de la empresa: su cuenta no se modifica desde acá.' : 'Solo el dueño de la empresa puede modificar o dar de baja a un encargado.'}
+          </p>
+        )}
+        {canAdmin && employee.status === 'INVITED' && (
           <button className={`${btn} border-indigo-300 bg-surface text-indigo-700 hover:bg-indigo-50`} disabled={busy}
                   onClick={() => run(async () => setInvite(await employeesApi.resendInvitation(id)), 'Nueva invitación generada; la anterior dejó de funcionar.')}>
             Generar nueva invitación
@@ -137,7 +144,7 @@ export default function EmployeeDetailPage() {
         {employee.status !== 'INACTIVE' && branches.filter((b) => b.active).length > 1 && (
           <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => setTransferring(true)}>Trasladar de sucursal</button>
         )}
-        {!isSelf && (
+        {!isSelf && canAdmin && (
           <button disabled={busy} onClick={toggleActive}
                   className={`${btn} ${employee.status === 'INACTIVE' ? 'border-green-300 text-green-700 hover:bg-green-50' : 'border-red-300 text-red-700 hover:bg-red-50'} bg-surface`}>
             {employee.status === 'INACTIVE' ? 'Reactivar' : 'Dar de baja'}

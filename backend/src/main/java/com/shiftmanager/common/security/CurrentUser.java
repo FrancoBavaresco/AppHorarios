@@ -7,5 +7,7 @@ import com.shiftmanager.employee.Role;
  * (membresía activa), nunca desde datos enviados por el cliente.
  */
 public record CurrentUser(Long userId, String email, Long companyId, Long membershipId, Role role) {
-    public boolean isManager() { return role == Role.MANAGER; }
+    /** Dueño o encargado (el dueño tiene todas las funciones del encargado). */
+    public boolean isManager() { return role.manages(); }
+    public boolean isOwner() { return role == Role.OWNER; }
 }
