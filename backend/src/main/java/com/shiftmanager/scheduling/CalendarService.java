@@ -2,6 +2,7 @@ package com.shiftmanager.scheduling;
 
 import com.shiftmanager.branch.BranchAssignmentRepository;
 import com.shiftmanager.branch.BranchRepository;
+import com.shiftmanager.common.error.ForbiddenException;
 import com.shiftmanager.common.error.InvalidRequestException;
 import com.shiftmanager.common.security.CurrentUser;
 import com.shiftmanager.employee.EmployeeProfile;
@@ -75,32 +76,56 @@ public class CalendarService {
         LocalDate today = LocalDate.now(zone);
         Map<Long, Schedule> scheduleById = new HashMap<>();
 
-        List<CalendarShift> list = shifts.findForCalendar(cu.companyId(), from, to, !cu.isManager(), branch).stream()
-                .filter(s -> person == null || s.getMembership().getId().equals(person))
-                .map(s -> {
-                    Schedule sc = scheduleById.computeIfAbsent(s.getScheduleId(), id -> schedules.findById(id).orElseThrow());
-                    return toCalendar(s, sc, cu, zone, now, today);
-                }).toList();
-
-        Map<Long, EmployeeProfile> profileBy = profiles.findByCompanyId(cu.companyId()).stream()
-                .collect(Collectors.toMap(p -> p.getMembership().getId(), p -> p));
         // Sucursal base al inicio del rango (un traslado programado no cambia la vista actual); si no hay, la vigente
         Map<Long, com.shiftmanager.branch.BranchAssignment> current = new HashMap<>();
         assignments.findCurrentByCompany(cu.companyId()).forEach(a -> current.put(a.getMembership().getId(), a));
         assignments.findByCompanyOn(cu.companyId(), from).forEach(a -> current.put(a.getMembership().getId(), a));
+
+        List<Shift> found = shifts.findForCalendar(cu.companyId(), from, to, !cu.isManager(), null);
+        java.util.function.Function<Shift, Long> branchOf = x -> scheduleById
+                .computeIfAbsent(x.getScheduleId(), id -> schedules.findById(id).orElseThrow()).getBranch().getId();
+
+        // Un empleado solo ve las planillas de su sucursal y de las sucursales donde tiene turnos en el período
+        Set<Long> allowed = null;
+        if (!cu.isManager()) {
+            allowed = new HashSet<>();
+            var own = current.get(cu.membershipId());
+            if (own != null) allowed.add(own.getBranch().getId());
+            for (Shift x : found) {
+                if (!x.isVacant() && x.getMembership().getId().equals(cu.membershipId())) allowed.add(branchOf.apply(x));
+            }
+            if (branch != null && !allowed.contains(branch) && !mine) {
+                throw new ForbiddenException("Solo podés ver la planilla de tu sucursal o de una sucursal donde tengas turnos.");
+            }
+        }
+        final Set<Long> visibleBranches = allowed;
+
+        List<CalendarShift> list = found.stream()
+                .filter(x -> !x.isVacant())
+                .filter(x -> person == null || x.getMembership().getId().equals(person))
+                .filter(x -> branch == null || branchOf.apply(x).equals(branch))
+                .filter(x -> mine || visibleBranches == null || visibleBranches.contains(branchOf.apply(x)))
+                .map(x -> { branchOf.apply(x); return toCalendar(x, scheduleById.get(x.getScheduleId()), cu, zone, now, today); })
+                .toList();
+
+        Map<Long, EmployeeProfile> profileBy = profiles.findByCompanyId(cu.companyId()).stream()
+                .collect(Collectors.toMap(p -> p.getMembership().getId(), p -> p));
         Set<Long> withShifts = list.stream().map(CalendarShift::membershipId).collect(Collectors.toSet());
         List<CalendarPerson> people = new ArrayList<>();
         for (Membership m : memberships.findByCompany(cu.companyId())) {
             var a = current.get(m.getId());
             boolean inBranch = branch == null || (a != null && a.getBranch().getId().equals(branch));
-            boolean visible = withShifts.contains(m.getId())
-                    || (m.isActive() && m.getUser().isActive() && m.getRole() == com.shiftmanager.employee.Role.EMPLOYEE
-                        && inBranch && (person == null || m.getId().equals(person)));
+            boolean self = m.getId().equals(cu.membershipId());
+            // El encargado ve también al personal de la sucursal sin turnos; el empleado, solo a quien tiene turnos (y a sí mismo)
+            boolean listed = cu.isManager()
+                    ? m.isActive() && m.getUser().isActive() && m.getRole() == com.shiftmanager.employee.Role.EMPLOYEE && inBranch
+                    : self && m.getRole() == com.shiftmanager.employee.Role.EMPLOYEE;
+            boolean visible = withShifts.contains(m.getId()) || (listed && (person == null || m.getId().equals(person)));
             if (!visible) continue;
             EmployeeProfile p = profileBy.get(m.getId());
             people.add(new CalendarPerson(m.getId(), m.getUser().getFirstName() + " " + m.getUser().getLastName(),
                     a == null ? null : a.getBranch().getId(), a == null ? null : a.getBranch().getName(),
-                    p != null && p.isFloater(), m.getId().equals(cu.membershipId())));
+                    p != null && p.isFloater(), self));
         }
         // primero la propia persona
         people.sort(Comparator.comparing((CalendarPerson p) -> !p.me()));
@@ -108,6 +133,7 @@ public class CalendarService {
         return new CalendarView(from, to, zone.getId(), people, list,
                 shiftTypes.list(cu.companyId()).stream().map(ShiftTypeResponse::from).toList(),
                 branches.findByCompanyIdAndActiveTrueOrderByNameAsc(cu.companyId()).stream()
+                        .filter(b -> visibleBranches == null || visibleBranches.contains(b.getId()))
                         .map(b -> new BranchOption(b.getId(), b.getName())).toList());
     }
 

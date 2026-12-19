@@ -1,7 +1,7 @@
 import type React from 'react'
 import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
 import { cellKey, inSelection, type Row, type Selection } from './gridEditing'
-import { dayNum, hhmm, timeRange, isWeekend, weekdayShort } from '../../utils/dates'
+import { dayNum, hhmm, timeRange, isWeekend, todayIso, weekdayShort } from '../../utils/dates'
 
 interface Props {
   days: string[]
@@ -86,12 +86,16 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
             <th scope="col" className="sticky left-0 z-20 min-w-36 border-b border-r border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold">
               Empleado
             </th>
-            {days.map((d) => (
-              <th key={d} scope="col" className={`min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isWeekend(d) ? 'bg-slate-100' : 'bg-slate-50'}`}>
-                <div className="uppercase text-slate-400">{weekdayShort(d)}</div>
-                <div className="text-sm">{dayNum(d)}</div>
-              </th>
-            ))}
+            {days.map((d) => {
+              const isToday = d === todayIso()
+              return (
+                <th key={d} scope="col" data-day={d} aria-current={isToday ? 'date' : undefined}
+                    className={`min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-indigo-600 text-white' : isWeekend(d) ? 'bg-slate-100' : 'bg-slate-50'}`}>
+                  <div className={`uppercase ${isToday ? 'text-white/80' : 'text-slate-400'}`}>{isToday ? 'hoy' : weekdayShort(d)}</div>
+                  <div className="text-sm">{dayNum(d)}</div>
+                </th>
+              )
+            })}
             <th scope="col" className="border-b border-l border-slate-200 bg-slate-50 px-2 text-right font-semibold">Hs</th>
           </tr>
         </thead>
