@@ -1,3 +1,4 @@
+import type { StaffType } from '../types/employee'
 import type React from 'react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
@@ -75,4 +76,24 @@ export function Notice({ ok, children }: { ok: boolean; children: ReactNode }) {
   return ok
     ? <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{children}</div>
     : <Alert>{children}</Alert>
+}
+
+/** Tipos de empleado que rotan entre sucursales (el común no lleva etiqueta). */
+export const STAFF_LABEL: Record<StaffType, string | null> = {
+  REGULAR: null, FLOATER: 'Franquero', REINFORCEMENT: 'Refuerzo', TRIAL: 'Vendedor a prueba',
+}
+const STAFF_STYLE: Record<StaffType, string> = {
+  REGULAR: '',
+  FLOATER: 'bg-violet-50 text-violet-700 ring-violet-200',
+  REINFORCEMENT: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  TRIAL: 'bg-orange-50 text-orange-700 ring-orange-200',
+}
+
+export function StaffTag({ type, small = false }: { type: StaffType | null | undefined; small?: boolean }) {
+  if (!type || type === 'REGULAR') return null
+  return (
+    <span className={`whitespace-nowrap rounded font-medium ring-1 ${STAFF_STYLE[type]} ${small ? 'px-1 text-[10px]' : 'px-1.5 py-0.5 text-xs'}`}>
+      {STAFF_LABEL[type]}
+    </span>
+  )
 }

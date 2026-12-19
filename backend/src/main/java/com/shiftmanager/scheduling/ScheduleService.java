@@ -105,10 +105,12 @@ public class ScheduleService {
         Schedule s = visible(cu, id);
         ZoneId zone = support.zone(cu.companyId());
         List<Shift> live = shifts.findLiveBySchedule(s.getId());
-        List<PlanEmployee> employees = planEmployees(cu, s, live);
+        Plan plan = planEmployees(cu, s, live);
+        List<PlanEmployee> employees = plan.rows();
 
         LocalDate first = s.period().atDay(1), last = s.period().atEndOfMonth();
-        List<Long> ids = employees.stream().map(PlanEmployee::membershipId).toList();
+        List<Long> ids = java.util.stream.Stream.concat(employees.stream(), plan.candidates().stream())
+                .map(PlanEmployee::membershipId).toList();
         Map<Long, String> branchBySchedule = new HashMap<>();
         List<ExternalShift> elsewhere = ids.isEmpty() ? List.of()
                 : shifts.findElsewhere(ids, s.getId(), first, last).stream().map(x -> {
@@ -122,14 +124,17 @@ public class ScheduleService {
 
         return new ScheduleDetail(ScheduleSummary.from(s), zone.getId(),
                 live.stream().map(x -> ShiftResponse.from(x, zone)).toList(), employees,
-                shiftTypes.list(cu.companyId()).stream().map(ShiftTypeResponse::from).toList(), elsewhere);
+                shiftTypes.list(cu.companyId()).stream().map(ShiftTypeResponse::from).toList(), elsewhere, plan.candidates());
     }
 
+    private record Plan(List<PlanEmployee> rows, List<PlanEmployee> candidates) {}
+
     /**
-     * Personal que se planifica en el calendario: quienes tienen la sucursal como base en algún día del mes,
-     * los franqueros activos y cualquiera que ya tenga turnos en este calendario. Los encargados no tienen horario.
+     * Filas del calendario: quienes tienen la sucursal como base en algún día del mes y cualquiera que ya tenga
+     * turnos en este calendario (una fila por persona). Candidatos: personal activo que rota entre sucursales
+     * (franqueros, refuerzos, vendedores a prueba) sin fila todavía. Los encargados no tienen horario.
      */
-    private List<PlanEmployee> planEmployees(CurrentUser cu, Schedule s, List<Shift> live) {
+    private Plan planEmployees(CurrentUser cu, Schedule s, List<Shift> live) {
         LocalDate first = s.period().atDay(1), last = s.period().atEndOfMonth();
         Long branchId = s.getBranch().getId();
         Map<Long, EmployeeProfile> byMembership = profiles.findByCompanyId(cu.companyId()).stream()
@@ -141,22 +146,26 @@ public class ScheduleService {
         Set<Long> withShifts = live.stream().filter(x -> !x.isVacant())
                 .map(x -> x.getMembership().getId()).collect(Collectors.toSet());
 
-        List<PlanEmployee> out = new ArrayList<>();
+        List<PlanEmployee> rows = new ArrayList<>(), candidates = new ArrayList<>();
         for (var m : memberships.findByCompany(cu.companyId())) {
             EmployeeProfile p = byMembership.get(m.getId());
-            boolean floater = p != null && p.isFloater();
+            com.shiftmanager.employee.StaffType type = p == null ? com.shiftmanager.employee.StaffType.REGULAR : p.getStaffType();
             boolean usable = m.isActive() && m.getUser().isActive();
             // los encargados no se planifican (solo aparecen si ya tenían turnos de antes, para poder quitarlos)
             boolean employee = m.getRole() == com.shiftmanager.employee.Role.EMPLOYEE;
-            if (!withShifts.contains(m.getId()) && !(usable && employee && (base.contains(m.getId()) || floater))) continue;
+            boolean row = withShifts.contains(m.getId()) || (usable && employee && base.contains(m.getId()));
+            if (!row && !(usable && employee && type.rotates())) continue;
             String other = base.contains(m.getId()) ? null : currentBranch.get(m.getId());
-            out.add(new PlanEmployee(m.getId(), m.getUser().getFirstName(), m.getUser().getLastName(),
+            (row ? rows : candidates).add(new PlanEmployee(m.getId(), m.getUser().getFirstName(), m.getUser().getLastName(),
                     p == null ? null : p.getPosition(), p == null ? null : p.getWeeklyHours(), m.isActive(),
-                    floater, other));
+                    type == com.shiftmanager.employee.StaffType.FLOATER, other, type));
         }
-        // primero el personal de la sucursal, después franqueros y personal de otras sucursales
-        out.sort(Comparator.comparing((PlanEmployee e) -> e.otherBranch() != null).thenComparing(PlanEmployee::floater));
-        return out;
+        // primero el personal de la sucursal, después el que rota y el de otras sucursales
+        Comparator<PlanEmployee> order = Comparator.comparing((PlanEmployee e) -> e.otherBranch() != null)
+                .thenComparing(e -> e.staffType().rotates());
+        rows.sort(order);
+        candidates.sort(Comparator.comparing(PlanEmployee::staffType).thenComparing(PlanEmployee::firstName));
+        return new Plan(rows, candidates);
     }
 
     /** Publica (o republica) el calendario: guarda una instantánea inmutable y notifica al plantel. */

@@ -1,3 +1,4 @@
+import type { StaffType } from './employee'
 export type ScheduleStatus = 'DRAFT' | 'PUBLISHED'
 export type ShiftStatus = 'ACTIVE' | 'MODIFIED' | 'SWAPPED' | 'CANCELLED'
 
@@ -57,6 +58,7 @@ export interface PlanEmployee {
   floater: boolean
   /** Sucursal base, si no es la de este calendario. */
   otherBranch: string | null
+  staffType?: StaffType
 }
 
 /** Turno del mismo empleado en otra sucursal. */
@@ -78,6 +80,8 @@ export interface ScheduleDetail {
   employees: PlanEmployee[]
   shiftTypes: ShiftType[]
   elsewhere: ExternalShift[]
+  /** Personal que rota sin fila en este calendario: se puede agregar. */
+  candidates: PlanEmployee[]
 }
 
 export interface ShiftInput {

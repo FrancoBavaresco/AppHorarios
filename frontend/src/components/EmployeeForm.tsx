@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react'
 import type { EmployeeInput } from '../services/employees'
 import type { Role } from '../types/auth'
 import type { Branch } from '../types/branch'
-import type { WorkData } from '../types/employee'
+import type { StaffType, WorkData } from '../types/employee'
 import { Alert, Button, Field, SelectField } from './ui'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const emptyWork: WorkData = { employeeCode: null, position: null, phone: null, hireDate: null, weeklyHours: null, notes: null, floater: false }
+const emptyWork: WorkData = { employeeCode: null, position: null, phone: null, hireDate: null, weeklyHours: null, notes: null, floater: false, staffType: 'REGULAR' }
 
 interface Props {
   initial?: Partial<EmployeeInput>
@@ -93,16 +93,20 @@ export default function EmployeeForm({
           {activeBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </SelectField>
       )}
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5" checked={work.floater} onChange={(e) => setWork({ ...work, floater: e.target.checked })} />
-        <span><span className="font-medium">Franquero</span>
-          <span className="block text-xs text-slate-500">Cubre los francos del personal y aparece para planificar en todas las sucursales.</span></span>
-      </label>
+      <div className="space-y-1">
+        <SelectField label="Tipo de empleado" name="staffType" value={work.staffType}
+                     onChange={(e) => { const t = e.target.value as StaffType; setWork({ ...work, staffType: t, floater: t === 'FLOATER' }) }}>
+          <option value="REGULAR">Común (personal de la sucursal)</option>
+          <option value="FLOATER">Franquero</option>
+          <option value="REINFORCEMENT">Refuerzo</option>
+          <option value="TRIAL">Vendedor a prueba</option>
+        </SelectField>
+        <p className="text-xs text-slate-500">Franqueros, refuerzos y vendedores a prueba rotan: se pueden agregar a la planilla de cualquier sucursal.</p>
+      </div>
       <fieldset className="space-y-4 border-t border-slate-200 pt-4">
         <legend className="pr-2 text-sm font-semibold text-slate-700">Datos laborales (opcionales)</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Código de empleado" name="employeeCode" value={work.employeeCode ?? ''} onChange={w('employeeCode')} error={allErrors['work.employeeCode']} />
-          <Field label="Puesto" name="position" value={work.position ?? ''} onChange={w('position')} error={allErrors['work.position']} />
           <Field label="Teléfono" name="phone" type="tel" value={work.phone ?? ''} onChange={w('phone')} error={allErrors['work.phone']} />
           <Field label="Fecha de ingreso" name="hireDate" type="date" value={work.hireDate ?? ''} onChange={w('hireDate')} error={allErrors['work.hireDate']} />
           <Field label="Horas semanales pactadas" name="weeklyHours" type="number" min={0} max={168} step="0.5"

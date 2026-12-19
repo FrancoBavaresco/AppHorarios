@@ -54,7 +54,8 @@ public class CalendarService {
                                 LocalTime endTime, boolean overnight, double hours, boolean dayOff, Shift.Status status,
                                 String notes, boolean mine, boolean swappable, LocalTime breakStart, LocalTime breakEnd) {}
 
-    public record CalendarPerson(Long membershipId, String name, Long branchId, String branchName, boolean floater, boolean me) {}
+    public record CalendarPerson(Long membershipId, String name, Long branchId, String branchName, boolean floater, boolean me,
+                                 com.shiftmanager.employee.StaffType staffType) {}
 
     public record BranchOption(Long id, String name) {}
 
@@ -125,7 +126,8 @@ public class CalendarService {
             EmployeeProfile p = profileBy.get(m.getId());
             people.add(new CalendarPerson(m.getId(), m.getUser().getFirstName() + " " + m.getUser().getLastName(),
                     a == null ? null : a.getBranch().getId(), a == null ? null : a.getBranch().getName(),
-                    p != null && p.isFloater(), self));
+                    p != null && p.isFloater(), self,
+                    p == null ? com.shiftmanager.employee.StaffType.REGULAR : p.getStaffType()));
         }
         // primero la propia persona
         people.sort(Comparator.comparing((CalendarPerson p) -> !p.me()));
