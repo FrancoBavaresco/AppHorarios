@@ -11,10 +11,13 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Hola, {me.firstName}</h1>
-        <p className="text-slate-600">{me.companyName} · {isManager ? 'Encargado' : 'Empleado'}</p>
-      </div>
+      {/* El empleado ve el saludo dentro de su tarjeta principal, junto a su próximo turno. */}
+      {isManager && (
+        <div>
+          <h1 className="text-2xl font-bold">Hola, {me.firstName}</h1>
+          <p className="text-slate-600">{me.companyName} · Encargado</p>
+        </div>
+      )}
       <PersonalPanel isManager={isManager} />
       {isManager && <ManagerPanel />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
