@@ -170,6 +170,34 @@ class BranchesIntegrationTest {
     }
 
     @Test
+    void employeesOnlySeeSchedulesOfBranchesWhereTheyWork() throws Exception {
+        long sMain = schedule(main, 2027, 4), sCentro = schedule(centro, 2027, 4);
+        shift(sMain, ana, "2027-04-05", morning).andExpect(status().isCreated());
+        shift(sCentro, beto, "2027-04-05", morning).andExpect(status().isCreated());
+        call(post("/api/schedules/" + sMain + "/publish"), mgr, "{}").andExpect(status().isOk());
+        call(post("/api/schedules/" + sCentro + "/publish"), mgr, "{}").andExpect(status().isOk());
+        String april = "/api/calendar?from=2027-04-01&to=2027-04-30";
+
+        // Ana (principal) no ve Centro: ni en la lista de sucursales, ni sus turnos, ni pidiéndola directamente
+        JsonNode view = body(call(get(april), anaToken, null).andExpect(status().isOk()));
+        assertThat(view.findValuesAsString("branchName")).doesNotContain("Centro");
+        assertThat(view.get("branches").size()).isEqualTo(1);
+        assertThat(view.get("shifts").size()).isEqualTo(1);
+        call(get(april + "&branchId=" + centro), anaToken, null).andExpect(status().isForbidden());
+        call(get(april + "&membershipId=" + beto), anaToken, null).andExpect(jsonPath("$.shifts.length()").value(0));
+
+        // Si le asignan un turno en Centro, esa planilla pasa a estar disponible para ese período
+        shift(sCentro, ana, "2027-04-06", afternoon).andExpect(status().isCreated());
+        call(get(april + "&branchId=" + centro), anaToken, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.shifts.length()").value(2))
+                .andExpect(jsonPath("$.branches.length()").value(2));
+        call(get("/api/calendar?from=2027-05-01&to=2027-05-31&branchId=" + centro), anaToken, null).andExpect(status().isForbidden());
+
+        // El encargado ve todo
+        call(get(april + "&branchId=" + centro), mgr, null).andExpect(status().isOk());
+    }
+
+    @Test
     void transfersRotateStaffBetweenBranchesKeepingHistory() throws Exception {
         long janMain = schedule(main, 2027, 1), febMain = schedule(main, 2027, 2), febCentro = schedule(centro, 2027, 2);
         call(post("/api/employees/" + ana + "/transfer"), mgr, "{\"branchId\":%d,\"startDate\":\"2027-02-01\"}".formatted(centro))
