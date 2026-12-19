@@ -16,14 +16,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class MembershipJwtConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
     private final MembershipRepository memberships;
+    private final com.shiftmanager.admin.AdminAccess admins;
 
-    public MembershipJwtConverter(MembershipRepository memberships) {
+    public MembershipJwtConverter(MembershipRepository memberships, com.shiftmanager.admin.AdminAccess admins) {
         this.memberships = memberships;
+        this.admins = admins;
     }
 
     @Override
     @Transactional(readOnly = true)
     public AbstractAuthenticationToken convert(Jwt jwt) {
+        // Sesión de soporte: no pertenece a ninguna empresa
+        if (Boolean.TRUE.equals(jwt.getClaim(JwtService.CLAIM_ADMIN))) return admins.authenticate(jwt);
         Long userId = Long.valueOf(jwt.getSubject());
         Object cid = jwt.getClaim(JwtService.CLAIM_COMPANY);
         if (cid == null) throw new DisabledException("Token sin empresa activa");
