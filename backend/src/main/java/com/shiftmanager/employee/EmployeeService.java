@@ -167,7 +167,7 @@ public class EmployeeService {
         diff(changes, "hireDate", profile.getHireDate(), work.hireDate());
         diff(changes, "weeklyHours", profile.getWeeklyHours(), work.weeklyHours());
         diff(changes, "notes", profile.getNotes(), work.notes());
-        diff(changes, "floater", profile.isFloater(), work.floater());
+        diff(changes, "staffType", profile.getStaffType(), work.type());
         apply(profile, work);
 
         if (!changes.isEmpty()) {
@@ -278,18 +278,18 @@ public class EmployeeService {
                 p == null ? null : p.getWeeklyHours(), p == null ? null : p.getNotes(),
                 m.getCreatedAt(), namesEditable(u),
                 a == null ? null : a.getBranch().getId(), a == null ? null : a.getBranch().getName(),
-                p != null && p.isFloater());
+                p != null && p.isFloater(), p == null ? StaffType.REGULAR : p.getStaffType());
     }
 
     private static void apply(EmployeeProfile p, WorkData w) {
         p.update(w.employeeCode(), w.position(), w.phone(), w.hireDate(), w.weeklyHours(), w.notes(),
-                Boolean.TRUE.equals(w.floater()));
+                w.type());
     }
 
     private static WorkData normalize(WorkData w) {
-        if (w == null) return new WorkData(null, null, null, null, null, null, false);
+        if (w == null) return new WorkData(null, null, null, null, null, null, false, StaffType.REGULAR);
         return new WorkData(trim(w.employeeCode()), trim(w.position()), trim(w.phone()), w.hireDate(),
-                w.weeklyHours(), trim(w.notes()), Boolean.TRUE.equals(w.floater()));
+                w.weeklyHours(), trim(w.notes()), w.type() == StaffType.FLOATER, w.type());
     }
 
     private static String trim(String s) {

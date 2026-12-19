@@ -8,12 +8,12 @@ import {
   type Clip, type Row, type Selection,
 } from '../../components/schedule/gridEditing'
 import ShiftDialog from '../../components/schedule/ShiftDialog'
-import { Alert, Button, Card, Modal, Notice } from '../../components/ui'
+import { Alert, Button, Card, Modal, Notice, StaffTag } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { schedulesApi } from '../../services/schedules'
 import type { Branch } from '../../types/branch'
-import type { AuditEntry, BatchItem, Issue, ScheduleDetail, Shift, ShiftInput, ShiftType, VersionSummary } from '../../types/schedule'
+import type { AuditEntry, BatchItem, Issue, PlanEmployee, ScheduleDetail, Shift, ShiftInput, ShiftType, VersionSummary } from '../../types/schedule'
 import { addDays, daysOfMonth, mondayOf, monthLabel, shortDate, weekdayShort } from '../../utils/dates'
 import { formatDateTime } from '../../utils/format'
 import { actionLabels, describeChange } from '../../utils/history'
@@ -29,6 +29,14 @@ type Dialog =
   | null
 
 const severityStyle = { ERROR: 'border-red-200 bg-red-50 text-red-800', WARNING: 'border-amber-200 bg-amber-50 text-amber-900', INFO: 'border-slate-200 bg-slate-50 text-slate-600' }
+
+/** Suma como filas al personal que rota agregado a mano (una fila por persona: nunca se repite). */
+function withAdded(d: ScheduleDetail, added: Set<number>): ScheduleDetail {
+  const inGrid = new Set(d.employees.map((e) => e.membershipId))
+  const extra = d.candidates.filter((c) => added.has(c.membershipId) && !inGrid.has(c.membershipId))
+  const ids = new Set([...inGrid, ...extra.map((c) => c.membershipId)])
+  return { ...d, employees: [...d.employees, ...extra], candidates: d.candidates.filter((c) => !ids.has(c.membershipId)) }
+}
 
 export default function ScheduleEditorPage() {
   const id = Number(useParams().id)
@@ -56,6 +64,8 @@ export default function ScheduleEditorPage() {
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
   const [help, setHelp] = useState(false)
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {})
+  // Personal que rota agregado a mano: tiene fila aunque todavía no tenga turnos (se conserva al recargar)
+  const added = useRef<Set<number>>(new Set())
 
   useEffect(() => { branchesApi.list().then(setBranches).catch(() => {}) }, [])
 
@@ -63,7 +73,7 @@ export default function ScheduleEditorPage() {
     const [d, i, c, v] = await Promise.all([
       schedulesApi.get(id), schedulesApi.issues(id), schedulesApi.changes(id), schedulesApi.versions(id),
     ])
-    setData(d)
+    setData(withAdded(d, added.current))
     setIssues(i)
     setChanges(c)
     setVersions(v)
@@ -93,6 +103,11 @@ export default function ScheduleEditorPage() {
     const el = document.querySelector(`[data-cell="${cellKey(rows[sel.focus.r], gridDays[sel.focus.c])}"]`)
     el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [sel, data, gridDays])
+
+  function addRow(p: PlanEmployee) {
+    added.current.add(p.membershipId)
+    setData((d) => d && withAdded(d, added.current))
+  }
 
   if (loadError) return <Alert>{loadError}</Alert>
   if (!data) return <p className="text-slate-500">Cargando…</p>
@@ -275,6 +290,20 @@ export default function ScheduleEditorPage() {
         <Card><p className="text-sm text-slate-500">La sucursal no tiene personal. <Link to={`/employees/new?branchId=${schedule.branchId}`} className="text-indigo-600 hover:underline">Agregá un empleado</Link> o trasladá a alguien para planificar.</p></Card>
       ) : (
         <>
+          {data.candidates.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium text-slate-700">Agregar a la planilla:</span>
+              {data.candidates.map((c) => (
+                <button key={c.membershipId} onClick={() => addRow(c)}
+                        title={c.otherBranch ? `Sucursal base: ${c.otherBranch}` : undefined}
+                        className="flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 bg-surface px-3 py-1 hover:border-indigo-400 hover:bg-indigo-50">
+                  <span aria-hidden className="text-indigo-600">+</span>
+                  {c.firstName} {c.lastName}
+                  <StaffTag type={c.staffType} small />
+                </button>
+              ))}
+            </div>
+          )}
           <ScheduleGrid days={gridDays} employees={data.employees}
                         shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere}
                         editing={{ selection: sel, copied, onPointer, onOpen: open }} />
@@ -354,7 +383,7 @@ export default function ScheduleEditorPage() {
       </Card>
 
       {dialog?.kind === 'shift' && (
-        <ShiftDialog employees={data.employees} shiftTypes={data.shiftTypes} shift={dialog.shift} published={published}
+        <ShiftDialog employees={data.employees} candidates={data.candidates} shiftTypes={data.shiftTypes} shift={dialog.shift} published={published}
                      initial={{ membershipId: dialog.membershipId, workDate: dialog.workDate }}
                      onSave={(input) => saveShift(input, dialog.shift)}
                      onDelete={dialog.shift ? async () => { await schedulesApi.deleteShift(id, dialog.shift!.id); await reload() } : undefined}

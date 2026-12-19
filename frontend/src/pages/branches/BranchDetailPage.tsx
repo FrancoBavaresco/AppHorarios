@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { StatusBadge } from '../../components/EmployeeBadges'
-import { Alert, Card, Notice } from '../../components/ui'
+import { Alert, Card, Notice, StaffTag } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { employeesApi } from '../../services/employees'
@@ -105,7 +105,7 @@ function Staff({ branch }: { branch: Branch }) {
   if (!employees) return <p className="text-slate-500">Cargando…</p>
 
   const own = employees.filter((e) => e.branchId === branch.id)
-  const floaters = employees.filter((e) => e.floater && e.branchId !== branch.id)
+  const floaters = employees.filter((e) => e.staffType !== 'REGULAR' && e.status !== 'INACTIVE' && e.branchId !== branch.id)
 
   const list = (items: Employee[]) => (
     <ul className="divide-y divide-slate-100">
@@ -114,10 +114,10 @@ function Staff({ branch }: { branch: Branch }) {
           <Link to={`/employees/${e.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50">
             <div className="min-w-0">
               <p className="truncate font-medium">{fullName(e)}
-                {e.floater && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-xs text-violet-700 ring-1 ring-violet-200">Franquero</span>}
+                {' '}<StaffTag type={e.staffType} />
               </p>
               <p className="truncate text-xs text-slate-500">
-                {[e.position, e.weeklyHours != null ? `${e.weeklyHours} h/sem` : null, e.branchId !== branch.id ? `Base: ${e.branchName}` : null].filter(Boolean).join(' · ') || '—'}
+                {[e.weeklyHours != null ? `${e.weeklyHours} h/sem` : null, e.branchId !== branch.id ? `Base: ${e.branchName}` : null].filter(Boolean).join(' · ') || '—'}
               </p>
             </div>
             <StatusBadge status={e.status} />
@@ -138,10 +138,10 @@ function Staff({ branch }: { branch: Branch }) {
       </Card>
       <Card className="p-0">
         <div className="border-b border-slate-100 px-4 py-3">
-          <h2 className="font-semibold">Franqueros de otras sucursales ({floaters.length})</h2>
-          <p className="text-xs text-slate-500">Aparecen en la grilla de esta sucursal para cubrir francos.</p>
+          <h2 className="font-semibold">Personal que rota, de otras sucursales ({floaters.length})</h2>
+          <p className="text-xs text-slate-500">Franqueros, refuerzos y vendedores a prueba: se agregan a la planilla de esta sucursal cuando hace falta.</p>
         </div>
-        {floaters.length === 0 ? <p className="p-4 text-sm text-slate-500">No hay franqueros en otras sucursales.</p> : list(floaters)}
+        {floaters.length === 0 ? <p className="p-4 text-sm text-slate-500">No hay personal que rote en otras sucursales.</p> : list(floaters)}
       </Card>
       <p className="text-xs text-slate-500">Para rotar a alguien de sucursal, abrí su ficha y usá «Trasladar de sucursal».</p>
     </div>

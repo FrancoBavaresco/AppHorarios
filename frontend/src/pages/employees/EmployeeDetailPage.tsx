@@ -3,13 +3,13 @@ import { Link, useParams } from 'react-router-dom'
 import { roleLabel, StatusBadge } from '../../components/EmployeeBadges'
 import EmployeeForm from '../../components/EmployeeForm'
 import InviteLinkBox from '../../components/InviteLinkBox'
-import { Alert, Button, Card, Field, Modal, SelectField } from '../../components/ui'
+import { Alert, Button, Card, Field, Modal, SelectField, STAFF_LABEL } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { employeesApi, type EmployeeInput } from '../../services/employees'
 import type { Branch, BranchAssignment } from '../../types/branch'
-import type { Employee, HistoryEntry, InvitationLink } from '../../types/employee'
+import type { Employee, HistoryEntry, InvitationLink, StaffType } from '../../types/employee'
 import { formatDate, formatDateTime, fullName } from '../../utils/format'
 
 const actionLabels: Record<string, string> = {
@@ -24,7 +24,7 @@ const actionLabels: Record<string, string> = {
 
 const fieldLabels: Record<string, string> = {
   name: 'Nombre', role: 'Rol', employeeCode: 'Código', position: 'Puesto', phone: 'Teléfono',
-  hireDate: 'Ingreso', weeklyHours: 'Hs/sem', notes: 'Observaciones', email: 'Correo', floater: 'Franquero',
+  hireDate: 'Ingreso', weeklyHours: 'Hs/sem', notes: 'Observaciones', email: 'Correo', floater: 'Franquero', staffType: 'Tipo',
 }
 
 function describe(details: string | null, action: string) {
@@ -38,7 +38,7 @@ function describe(details: string | null, action: string) {
   if (action !== 'EMPLOYEE_UPDATED') return null
   try {
     return Object.entries(JSON.parse(details) as Record<string, unknown>)
-      .map(([k, v]) => `${fieldLabels[k] ?? k}: ${String(v)}`).join(' · ')
+      .map(([k, v]) => `${fieldLabels[k] ?? k}: ${k === 'staffType' ? STAFF_LABEL[v as StaffType] ?? 'Común' : String(v)}`).join(' · ')
   } catch { return null }
 }
 
@@ -166,9 +166,8 @@ export default function EmployeeDetailPage() {
             {([
               ['Correo', employee.email],
               ['Sucursal', employee.branchName ?? '—'],
-              ['Franquero', employee.floater ? 'Sí, cubre francos en todas las sucursales' : 'No'],
+              ['Tipo', STAFF_LABEL[employee.staffType] ?? 'Común'],
               ['Código', employee.employeeCode ?? '—'],
-              ['Puesto', employee.position ?? '—'],
               ['Teléfono', employee.phone ?? '—'],
               ['Fecha de ingreso', formatDate(employee.hireDate)],
               ['Horas semanales', employee.weeklyHours ?? '—'],

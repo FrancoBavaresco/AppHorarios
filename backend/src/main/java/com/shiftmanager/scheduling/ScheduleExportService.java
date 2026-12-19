@@ -81,7 +81,7 @@ public class ScheduleExportService {
         int r = 4;
         for (PlanEmployee e : d.employees()) {
             Row row = sh.createRow(r++);
-            String name = e.lastName() + ", " + e.firstName() + (e.floater() ? " (franquero)" : "");
+            String name = e.labeledName();
             cell(row, 0, name, st.name);
             double total = 0;
             for (int i = 1; i <= days; i++) {
