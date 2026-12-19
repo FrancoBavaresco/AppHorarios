@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import ShiftChip from '../../components/calendar/ShiftChip'
 import ClockCard from '../../components/hours/ClockCard'
 import { Card } from '../../components/ui'
 import { calendarApi, swapsApi } from '../../services/calendar'
 import { useAuth } from '../../hooks/useAuth'
 import type { CalendarShift, CalendarView, Swap } from '../../types/calendar'
 import type { ShiftType } from '../../types/schedule'
-import { addDays, parseIso, shortDate, timeRange, todayIso, weekdayShort } from '../../utils/dates'
+import { addDays, parseIso, shortDate, timeRange, todayIso } from '../../utils/dates'
 
 /** Panel personal: saludo con el próximo turno, fichaje, próximos turnos y solicitudes de intercambio. El encargado no tiene horario: solo ve los intercambios a aprobar. */
 export default function PersonalPanel({ isManager }: { isManager: boolean }) {
@@ -27,9 +26,10 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
 
   const types = new Map((next?.shiftTypes ?? []).map((t) => [t.id, t]))
   const now = new Date()
-  // Sin los turnos que ya terminaron hoy (los francos de hoy siguen)
-  const upcoming = (next?.shifts ?? []).filter((s) => s.workDate <= addDays(today, 13)
-    && (s.dayOff || !s.startTime || !s.endTime || bounds(s).end > now)).slice(0, 6)
+  // Solo los turnos propios, en orden, sin los que ya terminaron hoy (los francos de hoy siguen)
+  const upcoming = (next?.shifts ?? []).filter((s) => s.mine && s.workDate <= addDays(today, 13)
+    && (s.dayOff || !s.startTime || !s.endTime || bounds(s).end > now))
+    .sort((a, b) => a.workDate.localeCompare(b.workDate) || (a.startTime ?? '').localeCompare(b.startTime ?? '')).slice(0, 10)
   const toAnswer = mine.filter((w) => w.canAccept)
   const waiting = mine.filter((w) => w.canCancel)
 
@@ -49,27 +49,36 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-3"><NextShiftHero view={next} types={types} /></div>
-      <div className="lg:col-span-3"><ClockCard /></div>
-      <Card className="lg:col-span-2">
-        <div className="mb-3 flex items-center justify-between">
+      <Card className="lg:col-span-3">
+        <div className="mb-2 flex items-center justify-between">
           <h2 className="font-semibold">Tus próximos turnos</h2>
           <Link to="/my-schedule" className="text-sm font-medium text-indigo-600 hover:underline">Ver mi horario</Link>
         </div>
         {!next ? <p className="text-sm text-slate-500">Cargando…</p> : upcoming.length === 0 ? (
           <p className="text-sm text-slate-500">No tenés turnos publicados en los próximos 14 días.</p>
         ) : (
-          <ul className="space-y-2">
-            {upcoming.map((s) => (
-              <li key={s.id} className="flex items-center gap-3">
-                <span className={`w-16 shrink-0 text-sm ${s.workDate === today ? 'font-bold text-indigo-600' : 'text-slate-500'}`}>
-                  {s.workDate === today ? 'Hoy' : `${weekdayShort(s.workDate)} ${shortDate(s.workDate)}`}
-                </span>
-                <div className="flex-1"><ShiftChip shift={s} types={types} showBranch /></div>
-              </li>
-            ))}
+          <ul className="divide-y divide-slate-200">
+            {upcoming.map((s) => {
+              const type = s.shiftTypeId != null ? types.get(s.shiftTypeId) : undefined
+              return (
+                <li key={s.id} className="flex items-stretch gap-3 py-2.5">
+                  <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ backgroundColor: type?.color ?? (s.dayOff ? '#94a3b8' : '#dc2626') }} />
+                  <div className="grid flex-1 gap-x-4 sm:grid-cols-[11rem_12rem_1fr] sm:items-center">
+                    <span className={`font-medium ${s.workDate === today ? 'text-indigo-600' : ''}`}>{longDay(s.workDate, today)}</span>
+                    <span className={s.dayOff ? 'italic text-slate-600' : 'font-semibold tabular-nums'}>
+                      {s.dayOff ? 'Franco' : timeRange(s)}
+                    </span>
+                    <span className="text-sm text-slate-600">
+                      {s.branchName}{!s.dayOff && type ? ` · ${type.name}` : ''}
+                    </span>
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         )}
       </Card>
+      <div className="lg:col-span-2"><ClockCard /></div>
       <Card>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">Intercambios</h2>
@@ -134,4 +143,13 @@ function NextShiftHero({ view, types }: { view: CalendarView | null; types: Map<
       </div>
     </section>
   )
+}
+
+/** «Hoy · sábado 19/12», «Mañana · domingo 20/12» o «Lunes 21/12». */
+function longDay(iso: string, today: string) {
+  const weekday = parseIso(iso).toLocaleDateString('es-AR', { weekday: 'long' })
+  const label = `${weekday} ${shortDate(iso)}`
+  if (iso === today) return `Hoy · ${label}`
+  if (iso === addDays(today, 1)) return `Mañana · ${label}`
+  return label[0].toUpperCase() + label.slice(1)
 }
