@@ -17,6 +17,8 @@ import SwapsPage from './pages/swaps/SwapsPage'
 import HoursPage from './pages/hours/HoursPage'
 // Recharts solo se descarga al abrir Estadísticas
 const StatisticsPage = lazy(() => import('./pages/statistics/StatisticsPage'))
+// Panel de soporte de la plataforma: sesión propia, fuera de la app de empresas
+const AdminPage = lazy(() => import('./pages/admin/AdminPage'))
 import TeamPage from './pages/team/TeamPage'
 import BranchesPage from './pages/branches/BranchesPage'
 import ScheduleEditorPage from './pages/schedules/ScheduleEditorPage'
@@ -48,6 +50,7 @@ export default function App() {
           <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
           <Route path="/invite/:token" element={<GuestOnly><AcceptInvitationPage /></GuestOnly>} />
           <Route path="/join/:code" element={<JoinPage />} />
+          <Route path="/admin/*" element={<Suspense fallback={<p className="p-6 text-slate-500">Cargando…</p>}><AdminPage /></Suspense>} />
           <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
             <Route index element={<DashboardPage />} />
             <Route path="my-schedule" element={<RequireAuth role="EMPLOYEE"><MySchedulePage /></RequireAuth>} />

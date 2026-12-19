@@ -42,6 +42,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/google",
                         "/api/auth/register/google").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/admin/auth/login").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("PLATFORM_ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/auth/config", "/api/join/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/join/*", "/api/join/*/google").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/invitations/*").permitAll()

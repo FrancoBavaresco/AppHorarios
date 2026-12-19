@@ -45,6 +45,11 @@ app:
     login-max-failures: ${LOGIN_MAX_FAILURES:5}
     login-max-failures-per-ip: ${LOGIN_MAX_FAILURES_PER_IP:0}
     login-lock-minutes: ${LOGIN_LOCK_MINUTES:15}
+  admin:
+    # Panel de soporte (/admin): correos separados por coma de las cuentas que pueden entrar (con contraseña y
+    # código de una app autenticadora). Vacío = panel apagado. Nunca se configura desde la app.
+    emails: ${PLATFORM_ADMIN_EMAILS:}
+    session-minutes: ${ADMIN_SESSION_MINUTES:60}
   google:
     # ID de cliente OAuth de Google (tipo "Aplicación web"). Vacío = sin "Continuar con Google". Ver deploy/GOOGLE.md
     client-id: ${GOOGLE_CLIENT_ID:}
