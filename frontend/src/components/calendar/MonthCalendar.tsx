@@ -10,6 +10,8 @@ interface Props {
   shiftTypes: ShiftType[]
   showBranch?: boolean
   onShiftClick?: (s: CalendarShift) => void
+  /** Sucursal propia: los turnos en otra se marcan con un cartelito. */
+  homeBranchId?: number | null
 }
 
 export type DayTone = 'today' | 'past' | 'work' | 'free'
@@ -28,8 +30,25 @@ export const TONE_CELL: Record<DayTone, string> = {
   free: 'bg-surface',
 }
 
+/** Sucursal distinta de la propia en la que hay turno de trabajo ese día (para marcar la celda). */
+export function otherBranch(list: CalendarShift[], homeBranchId?: number | null): string | null {
+  if (homeBranchId == null) return null
+  return list.find((s) => !s.dayOff && s.branchId !== homeBranchId)?.branchName ?? null
+}
+
+/** Cartelito con el nombre de la otra sucursal. */
+export function BranchTag({ name, compact = false }: { name: string; compact?: boolean }) {
+  return (
+    <span title={`Turno en ${name}`}
+          className={`inline-flex max-w-full items-center gap-1 truncate rounded bg-amber-500 py-0.5 text-[10px] font-semibold leading-none text-white ${compact ? 'px-1' : 'px-1.5'}`}>
+      {!compact && <svg aria-hidden viewBox="0 0 24 24" className="h-2.5 w-2.5 shrink-0 fill-current"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" /></svg>}
+      <span className="truncate">{name}</span>
+    </span>
+  )
+}
+
 /** Referencia de colores debajo del calendario. */
-export function DayLegend() {
+export function DayLegend({ otherBranches = false }: { otherBranches?: boolean }) {
   const items: [DayTone, string][] = [['today', 'Hoy'], ['work', 'Con turno'], ['free', 'Libre o franco'], ['past', 'Ya pasó']]
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Referencia de colores">
@@ -38,12 +57,17 @@ export function DayLegend() {
           <span aria-hidden className={`h-3.5 w-3.5 rounded border border-slate-300 ${TONE_CELL[tone]}`} />{label}
         </li>
       ))}
+      {otherBranches && (
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-3.5 w-3.5 rounded border-2 border-amber-500" />En otra sucursal
+        </li>
+      )}
     </ul>
   )
 }
 
 /** Calendario mensual clásico (lunes a domingo) con los turnos de cada día. */
-export default function MonthCalendar({ year, month, shifts, shiftTypes, showBranch, onShiftClick }: Props) {
+export default function MonthCalendar({ year, month, shifts, shiftTypes, showBranch, onShiftClick, homeBranchId }: Props) {
   const types = new Map(shiftTypes.map((t) => [t.id, t]))
   const byDay = new Map<string, CalendarShift[]>()
   shifts.forEach((s) => byDay.set(s.workDate, [...(byDay.get(s.workDate) ?? []), s]))
@@ -61,10 +85,13 @@ export default function MonthCalendar({ year, month, shifts, shiftTypes, showBra
             const inMonth = d.startsWith(prefix)
             const list = inMonth ? byDay.get(d) ?? [] : []
             const tone = dayTone(d, today, list)
+            const elsewhere = otherBranch(list, homeBranchId)
             return (
               <div key={d} aria-current={tone === 'today' ? 'date' : undefined}
-                   className={`min-h-20 border-r border-slate-200 p-1 last:border-r-0 sm:min-h-24 ${!inMonth ? 'bg-slate-50 opacity-60' : TONE_CELL[tone]}`}>
+                   className={`min-h-20 border-r border-slate-200 p-1 last:border-r-0 sm:min-h-24 ${!inMonth ? 'bg-slate-50 opacity-60' : TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''}`}>
+                {elsewhere && <div className="mb-0.5 flex sm:hidden"><BranchTag name={elsewhere} compact /></div>}
                 <div className={`mb-1 flex items-center justify-end gap-1 text-xs ${!inMonth ? 'text-slate-300' : tone === 'past' ? 'text-slate-400' : 'text-slate-600'}`}>
+                  {elsewhere && <span className="mr-auto hidden min-w-0 sm:inline-flex"><BranchTag name={elsewhere} /></span>}
                   {tone === 'today' && inMonth ? (
                     <><span className="hidden font-semibold uppercase text-indigo-600 sm:inline">Hoy</span>
                       <span className="rounded-full bg-indigo-600 px-1.5 font-bold text-white">{dayNum(d)}</span></>
