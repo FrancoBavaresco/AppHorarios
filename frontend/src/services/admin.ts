@@ -55,6 +55,8 @@ export interface CompanyDetail {
   findings: { level: 'ERROR' | 'WARNING' | 'INFO'; message: string }[]
 }
 
+export interface ActionResult { count: number; message: string }
+
 export const adminApi = {
   login: (email: string, password: string, code?: string) =>
     call<AdminLoginResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, code }) }, false),
@@ -62,4 +64,9 @@ export const adminApi = {
   overview: () => call<AdminOverview>('/overview'),
   companies: () => call<CompanyRow[]>('/companies'),
   company: (id: number) => call<CompanyDetail>(`/companies/${id}`),
+  // Acciones de soporte: nunca devuelven contraseñas ni enlaces
+  unlock: (id: number) => call<ActionResult>(`/companies/${id}/unlock`, { method: 'POST' }),
+  resendInvitations: (id: number) => call<ActionResult>(`/companies/${id}/resend-invitations`, { method: 'POST' }),
+  passwordReset: (id: number, email: string) =>
+    call<ActionResult>(`/companies/${id}/password-reset`, { method: 'POST', body: JSON.stringify({ email }) }),
 }

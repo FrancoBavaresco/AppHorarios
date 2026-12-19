@@ -3,7 +3,7 @@ import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { Alert, Button, Card, Field } from '../../components/ui'
 import ThemeToggle from '../../components/ThemeToggle'
 import { ApiError } from '../../services/api'
-import { adminApi, adminToken, type CompanyDetail, type CompanyRow, type MonthStatus } from '../../services/admin'
+import { adminApi, adminToken, type ActionResult, type CompanyDetail, type CompanyRow, type MonthStatus } from '../../services/admin'
 import { formatDateTime } from '../../utils/format'
 import { actionLabels } from '../../utils/history'
 
@@ -126,7 +126,7 @@ function useAdminData<T>(load: () => Promise<T>, onLogout: () => void) {
     })
   }, [load, onLogout])
   useEffect(() => { run() }, [run])
-  return { data, error }
+  return { data, error, reload: run }
 }
 
 function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 'bad' | 'warn' }) {
@@ -230,7 +230,7 @@ const FINDING_LABEL = { ERROR: 'Problema', WARNING: 'Revisar', INFO: 'Info' }
 function Company({ onLogout }: { onLogout: () => void }) {
   const id = Number(useParams().id)
   const load = useCallback(() => adminApi.company(id), [id])
-  const { data, error } = useAdminData<CompanyDetail>(load, onLogout)
+  const { data, error, reload } = useAdminData<CompanyDetail>(load, onLogout)
 
   if (error) return <Alert>{error}</Alert>
   if (!data) return <p className="text-slate-500">Cargando…</p>
@@ -278,6 +278,8 @@ function Company({ onLogout }: { onLogout: () => void }) {
         </ul>
       </Card>
 
+      <SupportActions detail={data} onDone={reload} onLogout={onLogout} />
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="mb-3 font-semibold">Accesos y avisos</h2>
@@ -304,5 +306,73 @@ function Company({ onLogout }: { onLogout: () => void }) {
         </Card>
       </div>
     </div>
+  )
+}
+
+/**
+ * Acciones seguras: desbloquear ingresos, reenviar invitaciones vencidas y mandar un enlace para elegir contraseña.
+ * Nada de esto muestra contraseñas ni enlaces: lo que se envía va al correo de la persona.
+ */
+function SupportActions({ detail, onDone, onLogout }: { detail: CompanyDetail; onDone: () => void; onLogout: () => void }) {
+  const id = detail.company.id
+  const [busy, setBusy] = useState<string | null>(null)
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [email, setEmail] = useState('')
+
+  async function run(key: string, question: string, action: () => Promise<ActionResult>) {
+    if (!window.confirm(question)) return
+    setBusy(key)
+    setResult(null)
+    try {
+      const r = await action()
+      setResult({ ok: true, text: r.message })
+      if (key === 'reset') setEmail('')
+      onDone()
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return onLogout()
+      setResult({ ok: false, text: err instanceof ApiError ? err.message : 'No se pudo completar la acción.' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const noMail = !detail.mailEnabled
+  return (
+    <Card>
+      <h2 className="font-semibold">Acciones de soporte</h2>
+      <p className="mb-3 text-xs text-slate-500">No muestran contraseñas ni enlaces: lo que se envía llega al correo de la persona. Cada acción queda registrada.</p>
+      {result && (
+        <p className={`mb-3 rounded-lg border px-3 py-2 text-sm ${result.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`} role="status">{result.text}</p>
+      )}
+      <div className="grid gap-3 md:grid-cols-3">
+        <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+          <p className="text-sm font-medium">Desbloquear ingresos</p>
+          <p className="text-xs text-slate-500">Libera las cuentas frenadas por contraseñas erróneas sin esperar 15 minutos.</p>
+          <Button className="w-full" disabled={busy !== null || detail.lockedAccounts === 0}
+                  onClick={() => run('unlock', '¿Desbloquear las cuentas frenadas de esta empresa?', () => adminApi.unlock(id))}>
+            {busy === 'unlock' ? 'Desbloqueando…' : detail.lockedAccounts ? `Desbloquear (${detail.lockedAccounts})` : 'Nada bloqueado'}
+          </Button>
+        </div>
+        <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+          <p className="text-sm font-medium">Reenviar invitaciones vencidas</p>
+          <p className="text-xs text-slate-500">Manda una invitación nueva por correo a quien no llegó a crear su cuenta.</p>
+          <Button className="w-full" disabled={busy !== null || noMail || detail.expiredInvitations === 0}
+                  onClick={() => run('resend', `¿Reenviar ${detail.expiredInvitations} invitación(es) vencida(s) por correo?`, () => adminApi.resendInvitations(id))}>
+            {busy === 'resend' ? 'Enviando…' : noMail ? 'Correo apagado' : detail.expiredInvitations ? `Reenviar (${detail.expiredInvitations})` : 'No hay vencidas'}
+          </Button>
+        </div>
+        <form className="space-y-2 rounded-lg border border-slate-200 p-3"
+              onSubmit={(e) => { e.preventDefault(); run('reset', `¿Mandar a ${email.trim()} un enlace para elegir contraseña nueva?`, () => adminApi.passwordReset(id, email)) }}>
+          <p className="text-sm font-medium">Restablecer contraseña</p>
+          <p className="text-xs text-slate-500">Escribí el correo de quien pidió ayuda: le llega un enlace que vence en 1 hora.</p>
+          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="correo@ejemplo.com"
+                 aria-label="Correo de la persona" disabled={noMail}
+                 className="w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm" />
+          <Button type="submit" className="w-full" disabled={busy !== null || noMail || !email.trim()}>
+            {busy === 'reset' ? 'Enviando…' : noMail ? 'Correo apagado' : 'Enviar enlace'}
+          </Button>
+        </form>
+      </div>
+    </Card>
   )
 }
