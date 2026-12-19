@@ -14,13 +14,19 @@ import java.time.temporal.ChronoUnit;
 @Service
 public class JwtService {
     public static final String CLAIM_COMPANY = "cid";
+    /** Sesión de administrador de la plataforma (sin empresa). */
+    public static final String CLAIM_ADMIN = "adm";
 
     private final JwtEncoder encoder;
     private final AppProperties props;
 
-    public JwtService(JwtEncoder encoder, AppProperties props) {
+    private final long adminSessionMinutes;
+
+    public JwtService(JwtEncoder encoder, AppProperties props,
+                      @org.springframework.beans.factory.annotation.Value("${app.admin.session-minutes:60}") long adminSessionMinutes) {
         this.encoder = encoder;
         this.props = props;
+        this.adminSessionMinutes = adminSessionMinutes;
     }
 
     public IssuedToken issue(Membership membership) {
@@ -36,6 +42,21 @@ public class JwtService {
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new IssuedToken(token, exp);
+    }
+
+    /** Sesión de soporte: corta (app.admin.session-minutes) y sin empresa. */
+    public IssuedToken issueAdmin(Long userId) {
+        Instant now = Instant.now();
+        Instant exp = now.plus(adminSessionMinutes, ChronoUnit.MINUTES);
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(props.jwt().issuer())
+                .subject(String.valueOf(userId))
+                .issuedAt(now)
+                .expiresAt(exp)
+                .claim(CLAIM_ADMIN, true)
+                .build();
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        return new IssuedToken(encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue(), exp);
     }
 
     public record IssuedToken(String token, Instant expiresAt) {}

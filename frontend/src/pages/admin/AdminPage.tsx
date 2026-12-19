@@ -1,0 +1,308 @@
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { Alert, Button, Card, Field } from '../../components/ui'
+import ThemeToggle from '../../components/ThemeToggle'
+import { ApiError } from '../../services/api'
+import { adminApi, adminToken, type CompanyDetail, type CompanyRow, type MonthStatus } from '../../services/admin'
+import { formatDateTime } from '../../utils/format'
+import { actionLabels } from '../../utils/history'
+
+/**
+ * Panel de soporte de la plataforma (nivel 1): lista de empresas y diagnóstico, solo lectura y sin datos personales.
+ * Sesión propia (contraseña + código de app autenticadora), separada de la de empresa.
+ */
+export default function AdminPage() {
+  const [authed, setAuthed] = useState(!!adminToken.get())
+  const [email, setEmail] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!authed) return
+    adminApi.me().then((m) => setEmail(m.email)).catch(() => setAuthed(false))
+  }, [authed])
+
+  if (!authed) return <AdminLogin onDone={() => setAuthed(true)} />
+  return (
+    <div className="min-h-svh">
+      <header className="bg-neutral-900 text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+          <Link to="/admin" className="font-bold">Shift Manager <span className="ml-1 rounded bg-indigo-600 px-1.5 py-0.5 text-xs">Soporte</span></Link>
+          <div className="flex items-center gap-3 text-sm">
+            <ThemeToggle />
+            <span className="hidden text-neutral-300 sm:inline">{email}</span>
+            <button className="text-neutral-300 hover:text-white" onClick={() => { adminToken.clear(); setAuthed(false) }}>Salir</button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-6">
+        <p className="rounded-lg border border-slate-200 bg-surface px-3 py-2 text-xs text-slate-500">
+          Vista de soporte de solo lectura: cifras y estados de cada empresa, sin nombres ni datos del personal. Cada consulta queda registrada.
+        </p>
+        <Routes>
+          <Route index element={<Companies onLogout={() => setAuthed(false)} />} />
+          <Route path="companies/:id" element={<Company onLogout={() => setAuthed(false)} />} />
+        </Routes>
+      </main>
+    </div>
+  )
+}
+
+function AdminLogin({ onDone }: { onDone: () => void }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [step, setStep] = useState<'password' | 'code' | 'enroll'>('password')
+  const [secret, setSecret] = useState<{ key: string; url: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await adminApi.login(email, password, step === 'password' ? undefined : code)
+      if (r.status === 'OK' && r.accessToken) { adminToken.set(r.accessToken); onDone(); return }
+      if (r.status === 'ENROLL') { setSecret({ key: r.secret ?? '', url: r.otpauthUrl ?? '' }); setStep('enroll') }
+      else setStep('code')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+      setCode('')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="flex min-h-svh items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md">
+        <p className="mb-2 text-center text-sm font-semibold tracking-wide text-indigo-600">SHIFT MANAGER · SOPORTE</p>
+        <h1 className="mb-6 text-center text-2xl font-bold">Panel de administración</h1>
+        <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-surface p-6 shadow-sm">
+          {error && <Alert>{error}</Alert>}
+          {step === 'password' ? (
+            <>
+              <Field label="Correo" name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Field label="Contraseña" name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            </>
+          ) : (
+            <>
+              {step === 'enroll' && secret && (
+                <div className="space-y-2 text-sm">
+                  <p className="font-medium">Primer ingreso: activá la verificación en dos pasos</p>
+                  <ol className="list-decimal space-y-1 pl-5 text-slate-600">
+                    <li>Abrí una app autenticadora (Google Authenticator, Authy, Microsoft Authenticator).</li>
+                    <li>Agregá una cuenta con esta clave (o tocá el enlace desde el celular):</li>
+                  </ol>
+                  <p className="select-all break-all rounded-lg bg-slate-100 px-3 py-2 text-center font-mono text-base tracking-widest">
+                    {secret.key.match(/.{1,4}/g)?.join(' ')}
+                  </p>
+                  <a href={secret.url} className="block text-center text-indigo-600 hover:underline">Abrir en la app autenticadora</a>
+                  <p className="text-slate-600">3. Escribí el código de 6 dígitos que te muestra la app.</p>
+                </div>
+              )}
+              {step === 'code' && <p className="text-sm text-slate-600">Escribí el código de 6 dígitos de tu app autenticadora.</p>}
+              <Field label="Código" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus
+                     value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required />
+            </>
+          )}
+          <Button type="submit" disabled={busy} className="w-full">{busy ? 'Verificando…' : step === 'password' ? 'Continuar' : 'Ingresar'}</Button>
+          {step !== 'password' && (
+            <button type="button" className="w-full text-sm text-slate-500 hover:underline" onClick={() => { setStep('password'); setCode(''); setError(null) }}>Volver</button>
+          )}
+        </form>
+      </div>
+    </main>
+  )
+}
+
+/** Carga datos del panel; un 401 (sesión vencida o sin permiso) vuelve al ingreso. */
+function useAdminData<T>(load: () => Promise<T>, onLogout: () => void) {
+  const [data, setData] = useState<T | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const run = useCallback(() => {
+    load().then(setData).catch((err) => {
+      if (err instanceof ApiError && err.status === 401) onLogout()
+      else setError(err instanceof ApiError ? err.message : 'No se pudo cargar.')
+    })
+  }, [load, onLogout])
+  useEffect(() => { run() }, [run])
+  return { data, error }
+}
+
+function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 'bad' | 'warn' }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-surface p-4">
+      <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
+      <p className={`mt-1 text-2xl font-semibold tabular-nums ${tone === 'bad' ? 'text-red-600' : tone === 'warn' ? 'text-amber-600' : ''}`}>{value}</p>
+    </div>
+  )
+}
+
+function Companies({ onLogout }: { onLogout: () => void }) {
+  const overview = useAdminData(adminApi.overview, onLogout)
+  const list = useAdminData(adminApi.companies, onLogout)
+  const [q, setQ] = useState('')
+  const navigate = useNavigate()
+  const rows = (list.data ?? []).filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()))
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Empresas</h1>
+      {overview.data && (
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Stat label="Empresas" value={overview.data.companies} />
+          <Stat label="Activas" value={overview.data.activeCompanies} />
+          <Stat label="Usuarios" value={overview.data.users} />
+          <Stat label="Correo del servidor" value={overview.data.mailEnabled ? 'Activo' : 'Apagado'} tone={overview.data.mailEnabled ? undefined : 'warn'} />
+        </div>
+      )}
+      {(list.error || overview.error) && <Alert>{list.error ?? overview.error}</Alert>}
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar empresa" aria-label="Buscar empresa"
+             className="w-full max-w-sm rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm" />
+      <Card className="overflow-x-auto p-0">
+        {!list.data ? <p className="p-4 text-slate-500">Cargando…</p> : rows.length === 0 ? <p className="p-4 text-sm text-slate-500">Sin resultados.</p> : (
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-4 py-3">Empresa</th>
+                <th className="px-4 py-3 text-right">Sucursales</th>
+                <th className="px-4 py-3 text-right">Empleados</th>
+                <th className="px-4 py-3 text-right">Dueño / encargados</th>
+                <th className="px-4 py-3">Última actividad</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((c: CompanyRow) => (
+                <tr key={c.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/admin/companies/${c.id}`)}>
+                  <td className="px-4 py-3">
+                    <Link to={`/admin/companies/${c.id}`} className="font-medium text-indigo-700 hover:underline">{c.name}</Link>
+                    {!c.active && <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700 ring-1 ring-red-200">Desactivada</span>}
+                    <div className="text-xs text-slate-500">Alta {formatDateTime(c.createdAt)} · {c.timeZone}</div>
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">{c.branches}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{c.employees}</td>
+                  <td className={`px-4 py-3 text-right tabular-nums ${c.managers === 0 ? 'font-semibold text-red-600' : ''}`}>{c.managers}</td>
+                  <td className="px-4 py-3 text-slate-600">{c.lastActivity ? formatDateTime(c.lastActivity) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** Movimientos que no tienen etiqueta en el historial de la app (solo el tipo, nunca el detalle). */
+const ACTIVITY: Record<string, string> = {
+  COMPANY_REGISTERED: 'Empresa registrada', COMPANY_UPDATED: 'Datos de la empresa modificados',
+  EMPLOYEE_CREATED: 'Alta de empleado', EMPLOYEE_UPDATED: 'Datos de empleado modificados',
+  EMPLOYEE_DEACTIVATED: 'Baja de empleado', EMPLOYEE_ACTIVATED: 'Empleado reactivado',
+  EMPLOYEE_TRANSFERRED: 'Traslado de sucursal', INVITATION_RESENT: 'Invitación reenviada',
+  INVITATION_ACCEPTED: 'Invitación aceptada', JOIN_REQUESTED: 'Pedido para sumarse',
+  JOIN_APPROVED: 'Pedido aprobado', JOIN_REJECTED: 'Pedido rechazado', JOIN_LINK_REGENERATED: 'Link para sumarse renovado',
+  SHIFT_TYPE_CREATED: 'Plantilla de turno creada', SHIFT_TYPE_UPDATED: 'Plantilla de turno modificada',
+  SHIFT_SWAPPED: 'Intercambio aprobado', SWAP_REQUESTED: 'Intercambio pedido', SWAP_CANCELLED: 'Intercambio cancelado',
+  SWAP_INVALIDATED: 'Intercambio invalidado', OVERTIME_REQUESTED: 'Horas extras pedidas',
+  OVERTIME_RECORDED: 'Horas extras cargadas', OVERTIME_CANCELLED: 'Horas extras canceladas',
+  WORK_RECORDED: 'Horas registradas', WORK_RECORD_UPDATED: 'Registro de horas modificado',
+  WORK_RECORD_DELETED: 'Registro de horas borrado', WORK_RECORDS_IMPORTED: 'Horas importadas',
+  CLOCK_IN: 'Fichaje de entrada', CLOCK_OUT: 'Fichaje de salida',
+}
+const activityLabel = (code: string) => ACTIVITY[code] ?? actionLabels[code] ?? code
+
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+function MonthPill({ m }: { m: MonthStatus }) {
+  const label = `${MONTHS[m.month - 1]} ${m.year}`
+  const style = m.status === 'PUBLISHED' ? 'bg-green-50 text-green-700 ring-green-200'
+    : m.status === 'DRAFT' ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-slate-100 text-slate-500 ring-slate-200'
+  const text = m.status === 'PUBLISHED' ? `Publicado v${m.version ?? 1}` : m.status === 'DRAFT' ? 'Borrador' : 'Sin crear'
+  return <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-xs ring-1 ${style}`} title={m.publishedAt ? `Publicado ${formatDateTime(m.publishedAt)}` : undefined}>{label}: {text}</span>
+}
+
+const FINDING_STYLE = {
+  ERROR: 'border-red-200 bg-red-50 text-red-800',
+  WARNING: 'border-amber-200 bg-amber-50 text-amber-900',
+  INFO: 'border-slate-200 bg-slate-50 text-slate-700',
+}
+const FINDING_LABEL = { ERROR: 'Problema', WARNING: 'Revisar', INFO: 'Info' }
+
+function Company({ onLogout }: { onLogout: () => void }) {
+  const id = Number(useParams().id)
+  const load = useCallback(() => adminApi.company(id), [id])
+  const { data, error } = useAdminData<CompanyDetail>(load, onLogout)
+
+  if (error) return <Alert>{error}</Alert>
+  if (!data) return <p className="text-slate-500">Cargando…</p>
+  const { company: c, people: p } = data
+
+  return (
+    <div className="space-y-4">
+      <Link to="/admin" className="text-sm text-indigo-600 hover:underline">← Empresas</Link>
+      <div>
+        <h1 className="text-2xl font-bold">{c.name}</h1>
+        <p className="text-sm text-slate-500">Alta {formatDateTime(c.createdAt)} · {c.timeZone} · link para sumarse {c.joinEnabled ? 'activo' : 'apagado'}
+          {c.lastActivity && <> · última actividad {formatDateTime(c.lastActivity)}</>}</p>
+      </div>
+
+      <Card>
+        <h2 className="mb-3 font-semibold">Diagnóstico</h2>
+        <ul className="space-y-2">
+          {data.findings.map((f, i) => (
+            <li key={i} className={`flex gap-2 rounded-lg border px-3 py-2 text-sm ${FINDING_STYLE[f.level]}`}>
+              <span className="font-semibold">{FINDING_LABEL[f.level]}:</span><span>{f.message}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat label="Dueño" value={p.owners} tone={p.owners === 0 ? 'bad' : undefined} />
+        <Stat label="Encargados" value={p.managers} />
+        <Stat label="Empleados" value={p.employees} />
+        <Stat label="Sin activar" value={p.invited} tone={p.invited ? 'warn' : undefined} />
+        <Stat label="De baja" value={p.inactive} />
+        <Stat label="Bloqueados ahora" value={data.lockedAccounts} tone={data.lockedAccounts ? 'warn' : undefined} />
+      </div>
+
+      <Card className="p-0">
+        <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Sucursales y horarios</h2>
+        <ul className="divide-y divide-slate-100">
+          {data.branches.map((b) => (
+            <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <span className="font-medium">{b.name}{!b.active && <span className="ml-2 text-xs text-slate-400">(desactivada)</span>}
+                <span className="ml-2 text-xs font-normal text-slate-500">{b.staff} {b.staff === 1 ? 'empleado' : 'empleados'}</span></span>
+              <span className="flex flex-wrap gap-1.5"><MonthPill m={b.current} /><MonthPill m={b.next} /></span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="mb-3 font-semibold">Accesos y avisos</h2>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-slate-600">Invitaciones abiertas</dt><dd className="text-right tabular-nums">{data.openInvitations}</dd>
+            <dt className="text-slate-600">Invitaciones vencidas sin aceptar</dt><dd className={`text-right tabular-nums ${data.expiredInvitations ? 'font-semibold text-amber-600' : ''}`}>{data.expiredInvitations}</dd>
+            <dt className="text-slate-600">Pedidos para sumarse pendientes</dt><dd className="text-right tabular-nums">{data.pendingJoinRequests}</dd>
+            <dt className="text-slate-600">Con avisos por correo apagados</dt><dd className="text-right tabular-nums">{data.emailNotificationsOff}</dd>
+            <dt className="text-slate-600">Correo del servidor</dt><dd className="text-right">{data.mailEnabled ? 'Activo' : 'Apagado'}</dd>
+          </dl>
+        </Card>
+        <Card>
+          <h2 className="mb-3 font-semibold">Actividad reciente</h2>
+          {data.recentActivity.length === 0 ? <p className="text-sm text-slate-500">Sin actividad registrada.</p> : (
+            <ul className="space-y-1.5 text-sm">
+              {data.recentActivity.map((a, i) => (
+                <li key={i} className="flex justify-between gap-3">
+                  <span>{activityLabel(a.action)}</span>
+                  <span className="whitespace-nowrap text-slate-500">{formatDateTime(a.at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
+  )
+}
