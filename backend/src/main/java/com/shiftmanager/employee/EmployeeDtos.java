@@ -16,7 +16,7 @@ public final class EmployeeDtos {
             Long id, Long userId, String email, String firstName, String lastName, Role role, EmployeeStatus status,
             String employeeCode, String position, String phone, LocalDate hireDate, BigDecimal weeklyHours,
             String notes, Instant createdAt, boolean namesEditable,
-            Long branchId, String branchName, boolean floater) {}
+            Long branchId, String branchName, boolean floater, StaffType staffType) {}
 
     public record WorkData(
             @Size(max = 40) String employeeCode,
@@ -27,7 +27,13 @@ public final class EmployeeDtos {
             @DecimalMax(value = "168", message = "Una semana tiene 168 horas")
             @Digits(integer = 3, fraction = 2) BigDecimal weeklyHours,
             @Size(max = 2000) String notes,
-            Boolean floater) {}
+            Boolean floater,
+            /** Si falta, se deduce de floater (compatibilidad). */
+            StaffType staffType) {
+        public StaffType type() {
+            return staffType != null ? staffType : Boolean.TRUE.equals(floater) ? StaffType.FLOATER : StaffType.REGULAR;
+        }
+    }
 
     public record CreateEmployeeRequest(
             @NotBlank @Size(max = 100) String firstName,

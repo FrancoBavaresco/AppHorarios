@@ -37,6 +37,10 @@ public class EmployeeProfile extends AuditedEntity {
     @Column(name = "is_floater", nullable = false)
     private boolean floater;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "staff_type", nullable = false)
+    private StaffType staffType = StaffType.REGULAR;
+
     protected EmployeeProfile() {}
 
     public EmployeeProfile(Membership membership) {
@@ -55,15 +59,17 @@ public class EmployeeProfile extends AuditedEntity {
     public String getNotes() { return notes; }
     /** Franquero: cubre francos en distintas sucursales. */
     public boolean isFloater() { return floater; }
+    public StaffType getStaffType() { return staffType; }
 
     public void update(String employeeCode, String position, String phone, LocalDate hireDate,
-                       BigDecimal weeklyHours, String notes, boolean floater) {
+                       BigDecimal weeklyHours, String notes, StaffType staffType) {
         this.employeeCode = employeeCode;
         this.position = position;
         this.phone = phone;
         this.hireDate = hireDate;
         this.weeklyHours = weeklyHours;
         this.notes = notes;
-        this.floater = floater;
+        this.staffType = staffType == null ? StaffType.REGULAR : staffType;
+        this.floater = this.staffType == StaffType.FLOATER;
     }
 }

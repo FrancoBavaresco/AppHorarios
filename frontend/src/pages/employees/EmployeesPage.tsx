@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { roleLabel, StatusBadge } from '../../components/EmployeeBadges'
 import JoinPanel from '../../components/JoinPanel'
-import { Alert, Card } from '../../components/ui'
+import { Alert, Card, STAFF_LABEL, StaffTag } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { branchesApi } from '../../services/branches'
 import { employeesApi } from '../../services/employees'
@@ -34,8 +34,8 @@ export default function EmployeesPage() {
     const q = query.trim().toLowerCase()
     return (employees ?? []).filter((e) =>
       (filter === 'ALL' || e.status === filter) &&
-      (!branchFilter || String(e.branchId) === branchFilter || (branchFilter === 'floaters' && e.floater)) &&
-      (!q || `${e.firstName} ${e.lastName} ${e.email} ${e.position ?? ''} ${e.employeeCode ?? ''}`.toLowerCase().includes(q)))
+      (!branchFilter || String(e.branchId) === branchFilter || (branchFilter === 'rotating' && e.staffType !== 'REGULAR') || (branchFilter.startsWith('type:') && e.staffType === branchFilter.slice(5))) &&
+      (!q || `${e.firstName} ${e.lastName} ${e.email} ${STAFF_LABEL[e.staffType] ?? ''} ${e.employeeCode ?? ''}`.toLowerCase().includes(q)))
   }, [employees, query, filter, branchFilter])
 
   return (
@@ -50,7 +50,7 @@ export default function EmployeesPage() {
       <JoinPanel branches={branches} companyName={me?.companyName} onApproved={() => setReload((n) => n + 1)} />
 
       <div className="flex flex-wrap items-center gap-3">
-        <input type="search" placeholder="Buscar por nombre, correo, puesto o código" value={query}
+        <input type="search" placeholder="Buscar por nombre, correo, tipo o código" value={query}
                onChange={(e) => setQuery(e.target.value)} aria-label="Buscar empleados"
                className="w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm sm:w-80" />
         <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Filtrar por estado"
@@ -66,7 +66,10 @@ export default function EmployeesPage() {
                   className="rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm">
             <option value="">Todas las sucursales</option>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            <option value="floaters">Solo franqueros</option>
+            <option value="rotating">Personal que rota</option>
+            <option value="type:FLOATER">Solo franqueros</option>
+            <option value="type:REINFORCEMENT">Solo refuerzos</option>
+            <option value="type:TRIAL">Solo vendedores a prueba</option>
           </select>
         )}
         <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -90,7 +93,7 @@ export default function EmployeesPage() {
                   <tr>
                     <th className="px-4 py-3">Nombre</th>
                     <th className="px-4 py-3">Sucursal</th>
-                    <th className="px-4 py-3">Puesto</th>
+                    <th className="px-4 py-3">Tipo</th>
                     <th className="px-4 py-3">Rol</th>
                     <th className="px-4 py-3">Estado</th>
                     <th className="px-4 py-3 text-right">Hs/sem</th>
@@ -103,8 +106,8 @@ export default function EmployeesPage() {
                         <Link to={`/employees/${e.id}`} className="font-medium text-indigo-700 hover:underline">{fullName(e)}</Link>
                         <div className="text-xs text-slate-500">{e.email}</div>
                       </td>
-                      <td className="px-4 py-3">{e.branchName ?? '—'}{e.floater && <span className="ml-1 rounded bg-violet-50 px-1.5 py-0.5 text-xs text-violet-700 ring-1 ring-violet-200">Franquero</span>}</td>
-                      <td className="px-4 py-3">{e.position ?? '—'}{e.employeeCode && <span className="ml-1 text-xs text-slate-400">#{e.employeeCode}</span>}</td>
+                      <td className="px-4 py-3">{e.branchName ?? '—'}</td>
+                      <td className="px-4 py-3">{e.staffType === 'REGULAR' ? <span className="text-slate-400">Común</span> : <StaffTag type={e.staffType} />}{e.employeeCode && <span className="ml-1 text-xs text-slate-400">#{e.employeeCode}</span>}</td>
                       <td className="px-4 py-3">{roleLabel(e.role)}</td>
                       <td className="px-4 py-3"><StatusBadge status={e.status} /></td>
                       <td className="px-4 py-3 text-right tabular-nums">{e.weeklyHours ?? '—'}</td>
@@ -118,8 +121,8 @@ export default function EmployeesPage() {
                   <li key={e.id}>
                     <Link to={`/employees/${e.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
-                        <p className="truncate font-medium">{fullName(e)}</p>
-                        <p className="truncate text-xs text-slate-500">{[e.branchName, e.floater ? 'Franquero' : null, e.position ?? roleLabel(e.role)].filter(Boolean).join(' · ')}</p>
+                        <p className="truncate font-medium">{fullName(e)} <StaffTag type={e.staffType} small /></p>
+                        <p className="truncate text-xs text-slate-500">{[e.branchName, roleLabel(e.role)].filter(Boolean).join(' · ')}</p>
                       </div>
                       <StatusBadge status={e.status} />
                     </Link>

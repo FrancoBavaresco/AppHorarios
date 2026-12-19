@@ -1,5 +1,8 @@
 import type { Role } from './auth'
 
+/** Común, franquero, refuerzo o vendedor a prueba: los tres últimos rotan entre sucursales. */
+export type StaffType = 'REGULAR' | 'FLOATER' | 'REINFORCEMENT' | 'TRIAL'
+
 export type EmployeeStatus = 'ACTIVE' | 'INVITED' | 'INACTIVE'
 
 export interface WorkData {
@@ -9,8 +12,9 @@ export interface WorkData {
   hireDate: string | null
   weeklyHours: number | null
   notes: string | null
-  /** Franquero: cubre francos en distintas sucursales. */
+  /** Franquero: cubre francos en distintas sucursales (= staffType FLOATER). */
   floater: boolean
+  staffType: StaffType
 }
 
 export interface Employee extends WorkData {

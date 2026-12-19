@@ -73,7 +73,7 @@ public class SchedulePdfService {
         Map<String, List<ShiftResponse>> byCell = new HashMap<>();
         d.shifts().forEach(s -> byCell.computeIfAbsent(s.membershipId() + "|" + s.workDate(), k -> new ArrayList<>()).add(s));
         for (PlanEmployee e : d.employees()) {
-            t.addCell(cell(e.lastName() + ", " + e.firstName() + (e.floater() ? " (franquero)" : ""), name, null, Element.ALIGN_LEFT));
+            t.addCell(cell(e.labeledName(), name, null, Element.ALIGN_LEFT));
             double total = 0;
             for (int i = 1; i <= days; i++) {
                 List<ShiftResponse> list = byCell.getOrDefault(e.membershipId() + "|" + period.atDay(i), List.of());

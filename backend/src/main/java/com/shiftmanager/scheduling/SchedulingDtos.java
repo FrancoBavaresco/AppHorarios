@@ -48,9 +48,15 @@ public final class SchedulingDtos {
 
     public record CreateScheduleResponse(ScheduleSummary schedule, CopyResult copied) {}
 
-    /** member: pertenece a la sucursal en el mes; floater: franquero; otherBranch: sucursal base si es de otra. */
+    /** floater: franquero; otherBranch: sucursal base si es de otra; staffType: tipo (franquero, refuerzo, a prueba). */
     public record PlanEmployee(Long membershipId, String firstName, String lastName, String position,
-                               java.math.BigDecimal weeklyHours, boolean active, boolean floater, String otherBranch) {}
+                               java.math.BigDecimal weeklyHours, boolean active, boolean floater, String otherBranch,
+                               com.shiftmanager.employee.StaffType staffType) {
+        /** Nombre con la etiqueta del tipo, para exportaciones. */
+        public String labeledName() {
+            return lastName + ", " + firstName + (staffType != null && staffType.label() != null ? " (" + staffType.label().toLowerCase() + ")" : "");
+        }
+    }
 
     /** Turno del mismo empleado en otra sucursal (para no planificarlo dos veces). */
     public record ExternalShift(Long membershipId, LocalDate workDate, String branchName, LocalTime startTime,
@@ -58,7 +64,9 @@ public final class SchedulingDtos {
 
     public record ScheduleDetail(ScheduleSummary schedule, String timeZone, List<ShiftResponse> shifts,
                                  List<PlanEmployee> employees, List<ShiftTypeResponse> shiftTypes,
-                                 List<ExternalShift> elsewhere) {}
+                                 List<ExternalShift> elsewhere,
+                                 /** Personal que rota (franqueros, refuerzos, a prueba) sin fila todavía: se puede agregar a la planilla. */
+                                 List<PlanEmployee> candidates) {}
 
     // ---------------------------------------------------------------- turnos
 

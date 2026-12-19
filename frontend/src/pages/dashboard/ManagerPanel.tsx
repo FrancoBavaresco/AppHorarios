@@ -35,7 +35,7 @@ export default function ManagerPanel() {
   const invited = employees.filter((e) => e.status === 'INVITED')
   const inactive = employees.filter((e) => e.status === 'INACTIVE')
   const managers = employees.filter((e) => e.role === 'MANAGER' && e.status !== 'INACTIVE')
-  const incomplete = employees.filter((e) => e.status !== 'INACTIVE' && e.role === 'EMPLOYEE' && (!e.position || e.weeklyHours == null))
+  const incomplete = employees.filter((e) => e.status !== 'INACTIVE' && e.role === 'EMPLOYEE' && e.weeklyHours == null)
   const weeklyHours = active.reduce((sum, e) => sum + (e.weeklyHours ?? 0), 0)
 
   return (
@@ -78,7 +78,7 @@ export default function ManagerPanel() {
                 <li key={e.id} className="flex justify-between gap-2 py-2">
                   <Link to={`/employees/${e.id}`} className="font-medium text-indigo-700 hover:underline">{fullName(e)}</Link>
                   <span className="text-slate-500">
-                    {[!e.position && 'sin puesto', e.weeklyHours == null && 'sin horas'].filter(Boolean).join(', ')} · {roleLabel(e.role)}
+                    sin horas pactadas · {roleLabel(e.role)}
                   </span>
                 </li>
               ))}

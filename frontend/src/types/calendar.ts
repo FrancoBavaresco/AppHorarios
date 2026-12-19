@@ -1,3 +1,4 @@
+import type { StaffType } from './employee'
 import type { ShiftStatus, ShiftType } from './schedule'
 
 /** Turno visto desde el calendario personal o de compañeros (RF-05). */
@@ -32,6 +33,7 @@ export interface CalendarPerson {
   branchName: string | null
   floater: boolean
   me: boolean
+  staffType?: StaffType
 }
 
 export interface CalendarView {

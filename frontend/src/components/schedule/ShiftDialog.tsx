@@ -2,10 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../services/api'
 import type { PlanEmployee, Shift, ShiftInput, ShiftType } from '../../types/schedule'
 import { hhmm, shortDate, timeRange, weekdayShort } from '../../utils/dates'
-import { Alert, Button, Field, Modal, SelectField } from '../ui'
+import { Alert, Button, Field, Modal, SelectField, STAFF_LABEL } from '../ui'
 
 interface Props {
   employees: PlanEmployee[]
+  /** Personal que rota sin fila todavía (franqueros, refuerzos, a prueba): elegirlo le crea su fila. */
+  candidates?: PlanEmployee[]
   shiftTypes: ShiftType[]
   /** Turno a editar, o valores iniciales para uno nuevo. */
   shift?: Shift
@@ -17,10 +19,21 @@ interface Props {
   onClose: () => void
 }
 
-export default function ShiftDialog({ employees, shiftTypes, shift, initial, published, onSave, onDelete, onClose }: Props) {
+export default function ShiftDialog({ employees, candidates = [], shiftTypes, shift, initial, published, onSave, onDelete, onClose }: Props) {
   const usable = shiftTypes.filter((t) => t.active || t.id === shift?.shiftTypeId)
   const [membershipId, setMembershipId] = useState<number | null>(shift ? shift.membershipId : initial.membershipId)
   const vacant = membershipId == null
+  // Una fila por persona: quien ya está en la planilla aparece una sola vez; el personal que rota va aparte, con su tipo
+  const inGrid = employees.filter((x) => x.active || x.membershipId === membershipId)
+  const ids = new Set(inGrid.map((x) => x.membershipId))
+  const groups: [string, PlanEmployee[]][] = [
+    ['En la planilla', inGrid],
+    ['Franqueros, refuerzos y vendedores a prueba', candidates.filter((x) => !ids.has(x.membershipId))],
+  ]
+  const tagOf = (x: PlanEmployee) => {
+    const t = x.staffType && x.staffType !== 'REGULAR' ? STAFF_LABEL[x.staffType] : x.floater ? 'Franquero' : null
+    return [t ? ` · ${t}` : '', x.otherBranch ? ` (${x.otherBranch})` : ''].join('')
+  }
   const [workDate, setWorkDate] = useState(shift?.workDate ?? initial.workDate)
   const [typeId, setTypeId] = useState<number | null>(shift ? shift.shiftTypeId : usable.find((t) => !t.dayOff)?.id ?? null)
   const pickable = vacant ? usable.filter((t) => !t.dayOff) : usable
@@ -105,10 +118,14 @@ export default function ShiftDialog({ employees, shiftTypes, shift, initial, pub
         <SelectField label="Empleado" name="membershipId" value={membershipId ?? ''}
                      onChange={(e) => { const v = e.target.value ? Number(e.target.value) : null; setMembershipId(v); if (v == null) setDayOff(false) }}>
           <option value="">— Vacante (sin asignar) —</option>
-          {employees.filter((x) => x.active || x.membershipId === membershipId).map((x) => (
-            <option key={x.membershipId} value={x.membershipId}>
-              {x.firstName} {x.lastName}{x.floater ? ' · franquero' : x.otherBranch ? ` · ${x.otherBranch}` : ''}
-            </option>
+          {groups.map(([label, list]) => list.length > 0 && (
+            <optgroup key={label} label={label}>
+              {list.map((x) => (
+                <option key={x.membershipId} value={x.membershipId}>
+                  {x.firstName} {x.lastName}{tagOf(x)}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </SelectField>
         <Field label={`Fecha (${weekdayShort(workDate)} ${shortDate(workDate)})`} name="workDate" type="date"

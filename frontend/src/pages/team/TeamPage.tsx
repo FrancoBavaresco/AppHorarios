@@ -74,7 +74,7 @@ export default function TeamPage() {
   const byId = new Map((data?.shifts ?? []).map((s) => [s.id, s]))
   const employees: PlanEmployee[] = (data?.people ?? []).map((p) => ({
     membershipId: p.membershipId, firstName: p.me ? `${p.name} (vos)` : p.name, lastName: '', position: null,
-    weeklyHours: null, active: true, floater: p.floater,
+    weeklyHours: null, active: true, floater: p.floater, staffType: p.staffType,
     otherBranch: branchId != null && p.branchId !== branchId ? p.branchName : null,
   }))
   const shifts: Shift[] = (data?.shifts ?? []).map((s) => ({ ...s, startsAt: null, endsAt: null }))

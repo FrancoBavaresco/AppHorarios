@@ -124,7 +124,29 @@ class BranchesIntegrationTest {
         call(get("/api/employees/" + beto), mgr, null)
                 .andExpect(jsonPath("$.branchName").value("Centro"))
                 .andExpect(jsonPath("$.floater").value(false));
-        call(get("/api/employees/" + floater), mgr, null).andExpect(jsonPath("$.floater").value(true));
+        call(get("/api/employees/" + floater), mgr, null).andExpect(jsonPath("$.floater").value(true))
+                .andExpect(jsonPath("$.staffType").value("FLOATER"));
+        // Tipos de empleado: refuerzo y vendedor a prueba también rotan entre sucursales
+        long refuerzo = body(call(post("/api/employees"), mgr, """
+            {"firstName":"Rita","lastName":"Refuerzo","email":"%s","branchId":%d,"work":{"staffType":"REINFORCEMENT"}}"""
+                .formatted(email("rita"), main)).andExpect(status().isCreated())).get("employee").get("id").asLong();
+        call(get("/api/employees/" + refuerzo), mgr, null).andExpect(jsonPath("$.staffType").value("REINFORCEMENT"))
+                .andExpect(jsonPath("$.floater").value(false));
+        long sCentro = schedule(centro, 2027, 6);
+        JsonNode cand = body(call(get("/api/schedules/" + sCentro), mgr, null)).get("candidates");
+        assertThat(cand.findValuesAsString("staffType")).containsExactlyInAnyOrder("FLOATER", "REINFORCEMENT");
+        // Con un turno pasa a ser fila (una sola por persona) y deja de ser candidato
+        shift(sCentro, refuerzo, "2027-06-02", morning).andExpect(status().isCreated());
+        shift(sCentro, refuerzo, "2027-06-03", morning).andExpect(status().isCreated());
+        JsonNode d = body(call(get("/api/schedules/" + sCentro), mgr, null));
+        assertThat(planned(sCentro).stream().filter(x -> x == refuerzo).count()).isEqualTo(1);
+        assertThat(d.get("candidates").findValuesAsString("staffType")).containsExactly("FLOATER");
+        // Cambiar el tipo queda auditado; un valor inválido se rechaza
+        call(put("/api/employees/" + refuerzo), mgr, """
+            {"firstName":"Rita","lastName":"Refuerzo","role":"EMPLOYEE","work":{"staffType":"TRIAL"}}""").andExpect(status().isOk())
+                .andExpect(jsonPath("$.staffType").value("TRIAL"));
+        call(put("/api/employees/" + refuerzo), mgr, """
+            {"firstName":"Rita","lastName":"Refuerzo","role":"EMPLOYEE","work":{"staffType":"JEFE"}}""").andExpect(status().isBadRequest());
 
         call(post("/api/branches"), mgr, "{\"name\":\"centro\"}").andExpect(status().isConflict());
         call(post("/api/branches"), anaToken, "{\"name\":\"Norte\"}").andExpect(status().isForbidden());
@@ -150,7 +172,13 @@ class BranchesIntegrationTest {
 
         // los encargados no tienen horario
         assertThat(planned(sMain)).contains(ana, floater).doesNotContain(beto, mgrMember);
-        assertThat(planned(sCentro)).contains(beto, floater).doesNotContain(ana, mgrMember);
+        // El personal que rota (franquero de la principal) no ocupa fila en Centro hasta que se le asigna un turno:
+        // se ofrece como candidato con su tipo
+        assertThat(planned(sCentro)).contains(beto).doesNotContain(ana, mgrMember, floater);
+        JsonNode cand = body(call(get("/api/schedules/" + sCentro), mgr, null)).get("candidates");
+        assertThat(cand.size()).isEqualTo(1);
+        assertThat(cand.get(0).get("membershipId").asLong()).isEqualTo(floater);
+        assertThat(cand.get(0).get("staffType").asString()).isEqualTo("FLOATER");
         call(get("/api/schedules?branchId=" + centro), mgr, null).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].branchName").value("Centro"));
 

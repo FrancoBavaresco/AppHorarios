@@ -1,5 +1,6 @@
 import type React from 'react'
 import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
+import { StaffTag } from '../ui'
 import { cellKey, inSelection, type Row, type Selection } from './gridEditing'
 import { dayNum, hhmm, timeRange, isWeekend, todayIso, weekdayShort } from '../../utils/dates'
 
@@ -105,9 +106,9 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
               <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-surface px-3 py-1 text-left font-medium">
                 <div className="truncate">{e.firstName} {e.lastName}</div>
                 <div className="flex items-center gap-1 truncate font-normal text-slate-400">
-                  {e.floater && <span className="rounded bg-violet-50 px-1 text-[10px] font-medium text-violet-700 ring-1 ring-violet-200">Franquero</span>}
-                  {!e.floater && e.otherBranch && <span className="rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-700 ring-1 ring-sky-200" title={`Sucursal base: ${e.otherBranch}`}>{e.otherBranch}</span>}
-                  <span className="truncate">{e.active ? (e.position ?? '') : 'De baja'}</span>
+                  <StaffTag type={e.staffType ?? (e.floater ? 'FLOATER' : null)} small />
+                  {e.otherBranch && <span className="rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-700 ring-1 ring-sky-200" title={`Sucursal base: ${e.otherBranch}`}>{e.otherBranch}</span>}
+                  {!e.active && <span className="truncate">De baja</span>}
                 </div>
               </th>
               {days.map((d, ci) => {
