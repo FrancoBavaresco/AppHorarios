@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { StatusBadge } from '../../components/EmployeeBadges'
-import { Alert, Card, Notice, StaffTag } from '../../components/ui'
+import { Alert, Button, Card, Field, Modal, Notice, SelectField, STAFF_LABEL, StaffTag } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { employeesApi } from '../../services/employees'
 import { schedulesApi } from '../../services/schedules'
 import type { Branch } from '../../types/branch'
-import type { Employee } from '../../types/employee'
+import type { Employee, StaffType } from '../../types/employee'
+import { todayIso } from '../../utils/dates'
 import type { BranchHistoryEntry } from '../../types/schedule'
 import { formatDateTime, fullName } from '../../utils/format'
 import { actionLabels, describeChange } from '../../utils/history'
@@ -101,7 +102,10 @@ export default function BranchDetailPage() {
 
 function Staff({ branch }: { branch: Branch }) {
   const [employees, setEmployees] = useState<Employee[] | null>(null)
-  useEffect(() => { employeesApi.list().then(setEmployees).catch(() => setEmployees([])) }, [])
+  const [bringing, setBringing] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  const load = useCallback(() => employeesApi.list().then(setEmployees).catch(() => setEmployees([])), [])
+  useEffect(() => { load() }, [load])
   if (!employees) return <p className="text-slate-500">Cargando…</p>
 
   const own = employees.filter((e) => e.branchId === branch.id)
@@ -129,10 +133,16 @@ function Staff({ branch }: { branch: Branch }) {
 
   return (
     <div className="space-y-4">
+      {done && <Notice ok>{done}</Notice>}
       <Card className="p-0">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
           <h2 className="font-semibold">Personal de la sucursal ({own.length})</h2>
-          {branch.active && <Link to={`/employees/new?branchId=${branch.id}`} className="text-sm font-medium text-indigo-600 hover:underline">Agregar empleado</Link>}
+          {branch.active && (
+            <div className="flex flex-wrap items-center gap-3 text-sm font-medium">
+              <button onClick={() => setBringing(true)} className="text-indigo-600 hover:underline">Traer de otra sucursal</button>
+              <Link to={`/employees/new?branchId=${branch.id}`} className="text-indigo-600 hover:underline">Agregar empleado nuevo</Link>
+            </div>
+          )}
         </div>
         {own.length === 0 ? <p className="p-4 text-sm text-slate-500">Sin personal asignado.</p> : list(own)}
       </Card>
@@ -143,8 +153,106 @@ function Staff({ branch }: { branch: Branch }) {
         </div>
         {floaters.length === 0 ? <p className="p-4 text-sm text-slate-500">No hay personal que rote en otras sucursales.</p> : list(floaters)}
       </Card>
-      <p className="text-xs text-slate-500">Para rotar a alguien de sucursal, abrí su ficha y usá «Trasladar de sucursal».</p>
+      <p className="text-xs text-slate-500">Con «Traer de otra sucursal» podés trasladar a alguien que ya tiene cuenta, o sumarlo como franquero, refuerzo o vendedor a prueba sin cambiar su sucursal base.</p>
+      {bringing && (
+        <BringDialog branch={branch}
+                     options={employees.filter((e) => e.role === 'EMPLOYEE' && e.status !== 'INACTIVE' && e.branchId !== branch.id)}
+                     onDone={async (text) => { await load(); setDone(text) }}
+                     onClose={() => setBringing(false)} />
+      )}
     </div>
+  )
+}
+
+type BringMode = 'transfer' | 'rotate'
+
+/**
+ * Traer a la sucursal a alguien que ya tiene cuenta: trasladarlo (cambia su sucursal base desde una fecha, con
+ * historial) o sumarlo como personal que rota (franquero, refuerzo, a prueba), que se agrega a la planilla de
+ * cualquier sucursal sin cambiar su base.
+ */
+function BringDialog({ branch, options, onDone, onClose }: {
+  branch: Branch; options: Employee[]; onDone: (text: string) => Promise<void>; onClose: () => void
+}) {
+  const [personId, setPersonId] = useState(options[0]?.id ?? 0)
+  const person = options.find((e) => e.id === personId)
+  const [mode, setMode] = useState<BringMode>('transfer')
+  const [startDate, setStartDate] = useState(todayIso())
+  const [type, setType] = useState<StaffType>('FLOATER')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  // Si ya rota, se propone su tipo actual
+  useEffect(() => { if (person && person.staffType !== 'REGULAR') setType(person.staffType) }, [person])
+
+  async function go() {
+    if (!person) return
+    setBusy(true)
+    setError(null)
+    try {
+      if (mode === 'transfer') {
+        await branchesApi.transfer(person.id, branch.id, startDate)
+        await onDone(`${fullName(person)} pasa a ${branch.name} desde el ${startDate.split('-').reverse().join('/')}.`)
+      } else {
+        const { firstName, lastName, role, employeeCode, position, phone, hireDate, weeklyHours, notes } = person
+        await employeesApi.update(person.id, {
+          firstName, lastName, role,
+          work: { employeeCode, position, phone, hireDate, weeklyHours, notes, staffType: type, floater: type === 'FLOATER' },
+        })
+        await onDone(`${fullName(person)} ahora es ${STAFF_LABEL[type]?.toLowerCase()}: lo agregás desde la planilla de ${branch.name} con «Agregar a la planilla».`)
+      }
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+      setBusy(false)
+    }
+  }
+
+  const radio = (value: BringMode, title: string, hint: string) => (
+    <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${mode === value ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200'}`}>
+      <input type="radio" name="mode" className="mt-1" checked={mode === value} onChange={() => setMode(value)} />
+      <span><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-slate-500">{hint}</span></span>
+    </label>
+  )
+
+  return (
+    <Modal title={`Traer a ${branch.name}`} onClose={onClose}>
+      {options.length === 0 ? (
+        <p className="text-sm text-slate-500">No hay empleados activos en otras sucursales.</p>
+      ) : (
+        <div className="space-y-4">
+          {error && <Alert>{error}</Alert>}
+          <SelectField label="Empleado" name="personId" value={personId} onChange={(e) => setPersonId(Number(e.target.value))}>
+            {options.map((e) => (
+              <option key={e.id} value={e.id}>
+                {fullName(e)}{e.staffType !== 'REGULAR' ? ` · ${STAFF_LABEL[e.staffType]}` : ''}{e.branchName ? ` (${e.branchName})` : ''}
+              </option>
+            ))}
+          </SelectField>
+          {person && (
+            <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              Hoy: {person.branchName ?? 'sin sucursal'} <StaffTag type={person.staffType} small />
+            </p>
+          )}
+          <div className="space-y-2">
+            {radio('transfer', `Trasladar a ${branch.name}`, 'Cambia su sucursal base desde la fecha elegida. Los turnos ya cargados no se mueven.')}
+            {radio('rotate', 'Sumar como franquero, refuerzo o vendedor a prueba', `Sigue con base en ${person?.branchName ?? 'su sucursal'} y lo agregás a la planilla de ${branch.name} cuando haga falta.`)}
+          </div>
+          {mode === 'transfer' ? (
+            <Field label="A partir del" name="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          ) : (
+            <SelectField label="Tipo" name="staffType" value={type} onChange={(e) => setType(e.target.value as StaffType)}>
+              <option value="FLOATER">Franquero</option>
+              <option value="REINFORCEMENT">Refuerzo</option>
+              <option value="TRIAL">Vendedor a prueba</option>
+            </SelectField>
+          )}
+          <Button onClick={go} disabled={busy || !person}>
+            {busy ? 'Guardando…' : mode === 'transfer' ? 'Trasladar' : 'Guardar'}
+          </Button>
+        </div>
+      )}
+    </Modal>
   )
 }
 
