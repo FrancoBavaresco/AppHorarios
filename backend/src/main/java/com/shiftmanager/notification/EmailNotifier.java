@@ -29,6 +29,9 @@ public class EmailNotifier {
     public record InvitationIssued(String email, String firstName, String companyName, String inviterName, String url,
                                    Instant expiresAt, ZoneId zone) {}
 
+    /** Enlace para restablecer la contraseña (lo pide el soporte de la plataforma). */
+    public record PasswordResetIssued(String email, String firstName, String url, long minutes) {}
+
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final Mailer mailer;
@@ -63,6 +66,11 @@ public class EmailNotifier {
     public void on(InvitationIssued e) {
         mailer.sendAsync(MailTemplates.invitation(e.email(), e.firstName(), e.companyName(), e.inviterName(), e.url(),
                 e.expiresAt().atZone(e.zone()).format(DATE)));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void on(PasswordResetIssued e) {
+        mailer.sendAsync(MailTemplates.passwordReset(e.email(), e.firstName(), e.url(), e.minutes()));
     }
 
     private String base() {

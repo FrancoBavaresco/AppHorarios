@@ -18,6 +18,16 @@ public interface InvitationRepository extends JpaRepository<Invitation, Long> {
     @Query("select i from Invitation i where i.membership.id = :membershipId and i.acceptedAt is null and i.revokedAt is null")
     List<Invitation> findOpenByMembership(Long membershipId);
 
+    /** Personas activas sin cuenta cuya última invitación venció sin aceptarse (y no tienen otra abierta). */
+    @Query("""
+            select distinct m from Invitation i join i.membership m join m.user u
+            where i.companyId = :companyId and i.acceptedAt is null and i.revokedAt is null and i.expiresAt <= :now
+              and m.active = true and u.active = true and u.passwordHash is null and u.googleSubject is null
+              and not exists (select j from Invitation j where j.membership = m and j.acceptedAt is null
+                              and j.revokedAt is null and j.expiresAt > :now)
+            """)
+    List<Membership> findExpiredPending(Long companyId, Instant now);
+
     @Query("""
             select i from Invitation i
             where i.companyId = :companyId and i.acceptedAt is null and i.revokedAt is null and i.expiresAt > :now

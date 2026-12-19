@@ -69,6 +69,13 @@ public class LoginThrottle {
         return f != null && f.count() >= maxPerEmail;
     }
 
+    /** Soporte: borra los intentos fallidos de ese correo. Devuelve si estaba bloqueado. */
+    public boolean unlock(String email) {
+        boolean locked = isLocked(email);
+        failures.remove("email:" + (email == null ? "" : email.trim().toLowerCase(Locale.ROOT)));
+        return locked;
+    }
+
     private void check(String key, int max) {
         Failures f = current(key);
         if (f != null && f.count() >= max) {

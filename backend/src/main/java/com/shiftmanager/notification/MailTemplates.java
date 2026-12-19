@@ -29,6 +29,15 @@ final class MailTemplates {
         return new Mailer.Mail(to, "Invitación de " + companyName + " a Shift Manager", text, html);
     }
 
+    static Mailer.Mail passwordReset(String to, String firstName, String url, long minutes) {
+        String intro = "Pediste ayuda para entrar a Shift Manager. Elegí una contraseña nueva desde este enlace; vence en "
+                + minutes + " minutos y sirve una sola vez.";
+        String footer = "Si no pediste esto, ignorá este correo: tu contraseña actual sigue funcionando.";
+        String text = "Hola " + firstName + ",\n\n" + intro + "\n\n" + url + "\n\n" + footer + "\n";
+        String html = layout(firstName, "<p style=\"margin:0\">" + esc(intro) + "</p>", "Elegir contraseña nueva", url, footer);
+        return new Mailer.Mail(to, "Restablecer tu contraseña de Shift Manager", text, html);
+    }
+
     private static String layout(String firstName, String content, String button, String link, String footer) {
         return "<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0f172a;font-size:15px\">"
                 + "<p style=\"color:#4f46e5;font-weight:700;letter-spacing:.5px;font-size:12px\">SHIFT MANAGER</p>"
