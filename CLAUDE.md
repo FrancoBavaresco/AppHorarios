@@ -25,7 +25,7 @@ SaaS multiempresa de gestión de horarios laborales. Fuente de verdad funcional:
 - Monolito modular: un paquete por módulo (`auth`, `company`, `employee`, `scheduling`, `shiftswap`, `overtime`, `statistics`, `notification`, `audit`, `common`). Sin microservicios.
 - **Multiempresa:** la empresa activa sale SIEMPRE de la identidad autenticada (`CurrentUser` vía `CurrentUserProvider`), nunca de un `company_id` enviado por el cliente. Toda consulta de datos de empresa filtra por `companyId`.
 - La membresía se revalida en cada request (cuenta o membresía desactivada ⇒ 401/403 aunque el JWT siga vigente).
-- Roles: `MANAGER` (encargado) y `EMPLOYEE`. Proteger endpoints de encargado con `@PreAuthorize("hasRole('MANAGER')")`.
+- Roles: `OWNER` (dueño), `MANAGER` (encargado) y `EMPLOYEE`. Proteger endpoints de administración con `@PreAuthorize("hasRole('MANAGER')")`: el dueño recibe también `ROLE_MANAGER` (`CurrentUserAuthentication`) y `CurrentUser.isManager()`/`Role.manages()` son verdaderos para ambos; en el front, `manages(role)`. Solo el dueño da o quita el rol de encargado y edita o da de baja a encargados (`EmployeeService.checkCanGrant`/`checkCanAdminister`); el rol de dueño no se asigna (quien registra la empresa es el dueño; V11 convirtió al primer encargado de cada empresa).
 - Cambios de esquema solo con migraciones Flyway nuevas (`V{n}__desc.sql`); nunca editar una migración ya aplicada.
 - No borrar físicamente datos con historial (empleados, turnos publicados): desactivar / versionar.
 - Operaciones importantes ⇒ `AuditService.record(...)`.

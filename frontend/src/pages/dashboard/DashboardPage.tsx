@@ -2,12 +2,13 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import ManagerPanel from './ManagerPanel'
+import { manages } from '../../types/auth'
 import PersonalPanel from './PersonalPanel'
 
 export default function DashboardPage() {
   const { me } = useAuth()
   if (!me) return null
-  const isManager = me.role === 'MANAGER'
+  const isManager = manages(me.role)
 
   return (
     <div className="space-y-6">

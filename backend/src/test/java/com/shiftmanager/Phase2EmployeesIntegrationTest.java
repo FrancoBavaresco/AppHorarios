@@ -145,6 +145,50 @@ class Phase2EmployeesIntegrationTest {
     }
 
     @Test
+    void onlyTheOwnerAdministersManagers() throws Exception {
+        String owner = registerCompany("Kiosco Dueño").get("accessToken").asString();
+        long ownerId = body(call(get("/api/employees"), owner, null)).get(0).get("id").asLong();
+
+        // El dueño da el rol de encargado; el encargado entra con su invitación
+        JsonNode created = createEmployee(owner, email("enc"), ",\"role\":\"MANAGER\"");
+        long encId = created.get("employee").get("id").asLong();
+        String enc = body(call(post("/api/invitations/" + tokenOf(created.get("invitation").get("inviteUrl").asString()) + "/accept"),
+                null, "{\"password\":\"encargado1\"}")).get("accessToken").asString();
+        long empId = createEmployee(enc, email("emp"), "").get("employee").get("id").asLong();
+        long otherEnc = createEmployee(owner, email("enc2"), ",\"role\":\"MANAGER\"").get("employee").get("id").asLong();
+
+        // El encargado no da el rol de encargado (ni al crear, ni al editar, ni al aprobar) y no toca a otros encargados
+        call(post("/api/employees"), enc, """
+            {"firstName":"X","lastName":"Y","email":"%s","role":"MANAGER"}""".formatted(email("x"))).andExpect(status().isForbidden());
+        call(put("/api/employees/" + empId), enc, """
+            {"firstName":"Juan","lastName":"Gómez","role":"MANAGER"}""").andExpect(status().isForbidden());
+        call(put("/api/employees/" + otherEnc), enc, """
+            {"firstName":"Juan","lastName":"Gómez","role":"MANAGER","work":{"weeklyHours":10}}""").andExpect(status().isForbidden());
+        call(post("/api/employees/" + otherEnc + "/deactivate"), enc, null).andExpect(status().isForbidden());
+        call(post("/api/employees/" + ownerId + "/deactivate"), enc, null).andExpect(status().isForbidden());
+        // ...pero sí da de baja y reactiva empleados, y tiene las demás funciones de administración
+        call(post("/api/employees/" + empId + "/deactivate"), enc, null).andExpect(status().isOk());
+        call(post("/api/employees/" + empId + "/activate"), enc, null).andExpect(status().isOk());
+        call(get("/api/branches"), enc, null).andExpect(status().isOk());
+
+        // El dueño tiene todo lo del encargado y además administra encargados
+        call(get("/api/branches"), owner, null).andExpect(status().isOk());
+        call(put("/api/employees/" + otherEnc), owner, """
+            {"firstName":"Juan","lastName":"Gómez","role":"EMPLOYEE"}""").andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("EMPLOYEE"));
+        call(put("/api/employees/" + empId), owner, """
+            {"firstName":"Juan","lastName":"Gómez","role":"MANAGER"}""").andExpect(status().isOk());
+        call(post("/api/employees/" + encId + "/deactivate"), owner, null).andExpect(status().isOk());
+        call(get("/api/me"), enc, null).andExpect(status().is4xxClientError());
+
+        // El rol de dueño no se asigna a nadie
+        call(put("/api/employees/" + otherEnc), owner, """
+            {"firstName":"Juan","lastName":"Gómez","role":"OWNER"}""").andExpect(status().isForbidden());
+        // y el dueño no se da de baja a sí mismo
+        call(post("/api/employees/" + ownerId + "/deactivate"), owner, null).andExpect(status().isConflict());
+    }
+
+    @Test
     void employeesAreIsolatedBetweenCompanies() throws Exception {
         String a = registerCompany("Empresa A").get("accessToken").asString();
         String b = registerCompany("Empresa B").get("accessToken").asString();

@@ -10,6 +10,7 @@ import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { statisticsApi } from '../../services/hours'
 import type { CompanyStats, IndividualStats } from '../../types/hours'
+import { manages } from '../../types/auth'
 import DownloadButton from '../../components/DownloadButton'
 
 const selectCls = 'rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm'
@@ -17,7 +18,7 @@ const selectCls = 'rounded-lg border border-slate-300 bg-surface px-3 py-2 text-
 /** RF-08: estadísticas personales y, para encargados, de la empresa e individuales de cada empleado. */
 export default function StatisticsPage() {
   const { me } = useAuth()
-  const isManager = me?.role === 'MANAGER'
+  const isManager = manages(me?.role)
   const [params, setParams] = useSearchParams()
   const [month, setMonth] = useState<YearMonth>(currentMonth())
   const person = params.get('employee') ? Number(params.get('employee')) : null

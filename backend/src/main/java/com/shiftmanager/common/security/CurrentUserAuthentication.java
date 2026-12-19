@@ -11,7 +11,10 @@ public class CurrentUserAuthentication extends AbstractAuthenticationToken {
     private final Jwt jwt;
 
     public CurrentUserAuthentication(CurrentUser principal, Jwt jwt) {
-        super(List.of(new SimpleGrantedAuthority("ROLE_" + principal.role().name())));
+        super(principal.isOwner()
+                // el dueño tiene también todos los permisos del encargado
+                ? List.of(new SimpleGrantedAuthority("ROLE_OWNER"), new SimpleGrantedAuthority("ROLE_MANAGER"))
+                : List.of(new SimpleGrantedAuthority("ROLE_" + principal.role().name())));
         this.principal = principal;
         this.jwt = jwt;
         setAuthenticated(true);

@@ -1,4 +1,8 @@
-export type Role = 'MANAGER' | 'EMPLOYEE'
+/** OWNER: dueño de la empresa (todo lo del encargado y además administra encargados). */
+export type Role = 'OWNER' | 'MANAGER' | 'EMPLOYEE'
+
+/** Dueño o encargado: tiene las funciones de administración. */
+export const manages = (r: Role | null | undefined) => r === 'OWNER' || r === 'MANAGER'
 
 export interface CompanyOption {
   companyId: number
