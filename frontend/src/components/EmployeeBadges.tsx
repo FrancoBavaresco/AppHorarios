@@ -16,4 +16,4 @@ export function StatusBadge({ status }: { status: EmployeeStatus }) {
   )
 }
 
-export const roleLabel = (r: Role) => (r === 'MANAGER' ? 'Encargado' : 'Empleado')
+export const roleLabel = (r: Role) => (r === 'OWNER' ? 'Dueño' : r === 'MANAGER' ? 'Encargado' : 'Empleado')

@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import NotificationBell from '../components/NotificationBell'
 import ThemeToggle from '../components/ThemeToggle'
+import { manages } from '../types/auth'
 import { useAuth } from '../hooks/useAuth'
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
@@ -49,7 +50,7 @@ export default function AppLayout() {
         </div>
         <div className="border-b border-slate-300 bg-surface">
           <nav className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 py-2">
-            {(me.role === 'MANAGER' ? MANAGER_MENU : EMPLOYEE_MENU).map(([to, label]) => (
+            {(manages(me.role) ? MANAGER_MENU : EMPLOYEE_MENU).map(([to, label]) => (
               <NavLink key={to} to={to} end={to === '/'} className={linkCls}>{label}</NavLink>
             ))}
           </nav>

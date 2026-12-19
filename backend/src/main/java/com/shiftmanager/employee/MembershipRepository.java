@@ -37,14 +37,14 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
 
     @Query("""
             select count(m) from Membership m
-            where m.company.id = :companyId and m.role = com.shiftmanager.employee.Role.MANAGER
+            where m.company.id = :companyId and m.role in (com.shiftmanager.employee.Role.MANAGER, com.shiftmanager.employee.Role.OWNER)
               and m.active = true and m.user.active = true
             """)
     long countActiveManagers(Long companyId);
 
     @Query("""
             select m from Membership m join fetch m.user u
-            where m.company.id = :companyId and m.role = com.shiftmanager.employee.Role.MANAGER
+            where m.company.id = :companyId and m.role in (com.shiftmanager.employee.Role.MANAGER, com.shiftmanager.employee.Role.OWNER)
               and m.active = true and u.active = true
             """)
     List<Membership> findActiveManagers(Long companyId);

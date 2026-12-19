@@ -4,6 +4,7 @@ import { ApiError } from '../services/api'
 import type { Role } from '../types/auth'
 import type { Branch } from '../types/branch'
 import { formatDateTime, fullName } from '../utils/format'
+import { useAuth } from '../hooks/useAuth'
 import { Alert, Card } from './ui'
 
 /**
@@ -104,6 +105,7 @@ function RequestRow({ request: r, branches, onDone, onError }: {
   onDone: () => void
   onError: (m: string) => void
 }) {
+  const isOwner = useAuth().me?.role === 'OWNER'
   const [branchId, setBranchId] = useState<number | ''>(branches[0]?.id ?? '')
   const [role, setRole] = useState<Role>('EMPLOYEE')
   const [busy, setBusy] = useState(false)
@@ -133,7 +135,7 @@ function RequestRow({ request: r, branches, onDone, onError }: {
         <select value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label={`Rol de ${fullName(r)}`}
                 className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-xs">
           <option value="EMPLOYEE">Empleado</option>
-          <option value="MANAGER">Encargado</option>
+          {isOwner && <option value="MANAGER">Encargado</option>}
         </select>
         <button type="button" disabled={busy}
                 onClick={() => act(() => joinAdminApi.approve(r.id, { role, branchId: branchId === '' ? undefined : branchId }))}

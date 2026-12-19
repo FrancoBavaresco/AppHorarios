@@ -3,6 +3,7 @@ import type { EmployeeInput } from '../services/employees'
 import type { Role } from '../types/auth'
 import type { Branch } from '../types/branch'
 import type { StaffType, WorkData } from '../types/employee'
+import { useAuth } from '../hooks/useAuth'
 import { Alert, Button, Field, SelectField } from './ui'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -26,6 +27,7 @@ export default function EmployeeForm({
   initial, withEmail, namesEditable = true, roleEditable = true, submitLabel, onSubmit, serverErrors = {}, serverMessage,
   branches, initialBranchId,
 }: Props) {
+  const isOwner = useAuth().me?.role === 'OWNER'
   const activeBranches = branches?.filter((b) => b.active) ?? []
   const [branchId, setBranchId] = useState<number | undefined>(initialBranchId ?? activeBranches[0]?.id)
   const [firstName, setFirstName] = useState(initial?.firstName ?? '')
@@ -81,11 +83,14 @@ export default function EmployeeForm({
       )}
       <div className="space-y-1">
         <label htmlFor="role" className="block text-sm font-medium text-slate-700">Rol</label>
-        <select id="role" value={role} disabled={!roleEditable} onChange={(e) => setRole(e.target.value as Role)}
+        <select id="role" value={role} disabled={!roleEditable || role === 'OWNER' || (!isOwner && role === 'MANAGER')}
+                onChange={(e) => setRole(e.target.value as Role)}
                 className="block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm disabled:bg-slate-100">
+          {role === 'OWNER' && <option value="OWNER">Dueño</option>}
           <option value="EMPLOYEE">Empleado</option>
-          <option value="MANAGER">Encargado</option>
+          <option value="MANAGER" disabled={!isOwner}>Encargado{isOwner ? '' : ' (solo el dueño)'}</option>
         </select>
+        {!isOwner && <p className="text-xs text-slate-500">Solo el dueño de la empresa puede dar el rol de encargado.</p>}
       </div>
       {branches && (
         <SelectField label="Sucursal" name="branchId" value={branchId ?? ''} onChange={(e) => setBranchId(Number(e.target.value))}

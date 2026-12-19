@@ -86,7 +86,7 @@ public class AuthService {
 
     private TokenResponse createCompany(User user, String companyName, String timeZone) {
         Company company = companies.save(new Company(companyName, timeZone));
-        Membership m = memberships.save(new Membership(company, user, Role.MANAGER));
+        Membership m = memberships.save(new Membership(company, user, Role.OWNER));
         profiles.save(new EmployeeProfile(m));
         shiftTypes.createDefaults(company.getId());
         branches.assignInitial(user.getId(), m, branches.createDefault(company.getId()), java.time.LocalDate.now());

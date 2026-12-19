@@ -5,6 +5,7 @@ import { Alert, Card } from '../../components/ui'
 import { employeesApi } from '../../services/employees'
 import { joinAdminApi } from '../../services/join'
 import type { Employee } from '../../types/employee'
+import { manages } from '../../types/auth'
 import { fullName } from '../../utils/format'
 
 function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
@@ -34,7 +35,7 @@ export default function ManagerPanel() {
   const active = employees.filter((e) => e.status === 'ACTIVE')
   const invited = employees.filter((e) => e.status === 'INVITED')
   const inactive = employees.filter((e) => e.status === 'INACTIVE')
-  const managers = employees.filter((e) => e.role === 'MANAGER' && e.status !== 'INACTIVE')
+  const managers = employees.filter((e) => manages(e.role) && e.status !== 'INACTIVE')
   const incomplete = employees.filter((e) => e.status !== 'INACTIVE' && e.role === 'EMPLOYEE' && e.weeklyHours == null)
   const weeklyHours = active.reduce((sum, e) => sum + (e.weeklyHours ?? 0), 0)
 

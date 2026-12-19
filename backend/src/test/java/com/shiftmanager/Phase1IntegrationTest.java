@@ -45,7 +45,7 @@ class Phase1IntegrationTest {
     void registerCreatesCompanyWithManagerAndAudit() throws Exception {
         String email = unique("enc");
         JsonNode r = register("Panadería Sol", email);
-        assertThat(r.get("me").get("role").asString()).isEqualTo("MANAGER");
+        assertThat(r.get("me").get("role").asString()).isEqualTo("OWNER"); // quien registra la empresa es su dueño
         String token = r.get("accessToken").asString();
 
         mvc.perform(get("/api/company").header("Authorization", "Bearer " + token))

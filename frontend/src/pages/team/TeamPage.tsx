@@ -7,6 +7,7 @@ import { ApiError } from '../../services/api'
 import { calendarApi } from '../../services/calendar'
 import type { CalendarShift, CalendarView } from '../../types/calendar'
 import type { PlanEmployee, Shift } from '../../types/schedule'
+import { manages } from '../../types/auth'
 import { addDays, lastDayOfMonth, mondayOf, monthLabel, shiftMonth, shortDate, todayIso } from '../../utils/dates'
 
 type Period = 'month' | 'week'
@@ -126,7 +127,7 @@ export default function TeamPage() {
                       onShiftClick={(s) => { const c = byId.get(s.id); if (c?.swappable) setSwapWith(c) }} /></div>
       )}
       <p className="text-xs text-slate-500">
-        {me?.role === 'MANAGER'
+        {manages(me?.role)
           ? 'Vista de lectura de lo publicado. Para planificar, usá Sucursales.'
           : 'Ves la planilla de tu sucursal y la de las sucursales donde tengas turnos. Tocá un turno publicado y futuro para proponer un intercambio.'}
       </p>

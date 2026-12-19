@@ -22,13 +22,14 @@ import BranchesPage from './pages/branches/BranchesPage'
 import ScheduleEditorPage from './pages/schedules/ScheduleEditorPage'
 import CompanySettingsPage from './pages/settings/CompanySettingsPage'
 import ShiftTemplatesPage from './pages/templates/ShiftTemplatesPage'
-import type { Role } from './types/auth'
+import { manages, type Role } from './types/auth'
 
 function RequireAuth({ children, role }: { children: ReactNode; role?: Role }) {
   const { me, loading } = useAuth()
   if (loading) return <p className="p-6 text-slate-500">Cargando…</p>
   if (!me) return <Navigate to="/login" replace />
-  if (role && me.role !== role) return <Navigate to="/" replace />
+  // role="MANAGER": dueño o encargado; role="EMPLOYEE": solo empleados
+  if (role && (role === 'MANAGER' ? !manages(me.role) : me.role !== role)) return <Navigate to="/" replace />
   return children
 }
 

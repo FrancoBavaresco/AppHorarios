@@ -10,6 +10,7 @@ import com.shiftmanager.branch.BranchDtos.AssignmentResponse;
 import com.shiftmanager.branch.BranchDtos.TransferRequest;
 import com.shiftmanager.branch.BranchService;
 import com.shiftmanager.common.error.ConflictException;
+import com.shiftmanager.common.error.ForbiddenException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.AppProperties;
 import com.shiftmanager.common.security.CurrentUser;
@@ -101,6 +102,7 @@ public class EmployeeService {
     public CreateEmployeeResponse create(CurrentUser cu, CreateEmployeeRequest req) {
         Company company = companies.findById(cu.companyId()).orElseThrow(() -> new NotFoundException("Empresa no encontrada"));
         Role role = req.role() == null ? Role.EMPLOYEE : req.role();
+        checkCanGrant(cu, role);
         WorkData work = normalize(req.work());
         Branch branch = branches.resolve(cu.companyId(), req.branchId());
         if (!branch.isActive()) throw new ConflictException("La sucursal está desactivada.");
@@ -137,6 +139,7 @@ public class EmployeeService {
     @Transactional
     public EmployeeResponse update(CurrentUser cu, Long id, UpdateEmployeeRequest req) {
         Membership m = find(cu, id);
+        checkCanAdminister(cu, m);
         User user = m.getUser();
         EmployeeProfile profile = profiles.findByMembershipId(id).orElseGet(() -> profiles.save(new EmployeeProfile(m)));
         WorkData work = normalize(req.work());
@@ -154,7 +157,8 @@ public class EmployeeService {
             user.setName(req.firstName(), req.lastName());
         }
         if (m.getRole() != req.role()) {
-            if (m.getRole() == Role.MANAGER && m.isActive()) ensureNotLastManager(cu.companyId());
+            checkCanGrant(cu, req.role());
+            if (m.getRole().manages() && m.isActive()) ensureNotLastManager(cu.companyId());
             if (m.getId().equals(cu.membershipId())) {
                 throw new ConflictException("No podés cambiar tu propio rol.");
             }
@@ -181,7 +185,8 @@ public class EmployeeService {
         Membership m = find(cu, id);
         if (m.getId().equals(cu.membershipId())) throw new ConflictException("No podés darte de baja a vos mismo.");
         if (!m.isActive()) throw new ConflictException("El empleado ya está dado de baja.");
-        if (m.getRole() == Role.MANAGER) ensureNotLastManager(cu.companyId());
+        checkCanAdminister(cu, m);
+        if (m.getRole().manages()) ensureNotLastManager(cu.companyId());
         m.setActive(false);
         Instant now = Instant.now();
         invitations.findOpenByMembership(id).forEach(i -> i.revoke(now));
@@ -193,6 +198,7 @@ public class EmployeeService {
     public EmployeeResponse activate(CurrentUser cu, Long id) {
         Membership m = find(cu, id);
         if (m.isActive()) throw new ConflictException("El empleado ya está activo.");
+        checkCanAdminister(cu, m);
         m.setActive(true);
         audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_ACTIVATED", ENTITY, id, null);
         return get(cu, id);
@@ -202,10 +208,29 @@ public class EmployeeService {
     public InvitationLink resendInvitation(CurrentUser cu, Long id) {
         Membership m = find(cu, id);
         if (!m.isActive()) throw new ConflictException("Reactivá al empleado antes de invitarlo.");
+        checkCanAdminister(cu, m);
         if (m.getUser().hasAccount()) throw new ConflictException("Esta persona ya tiene su cuenta activa.");
         InvitationLink link = issueInvitation(cu, m);
         audit.record(cu.companyId(), cu.userId(), "INVITATION_RESENT", ENTITY, id, null);
         return link;
+    }
+
+    /** El rol de dueño no se da ni se quita desde acá; el de encargado solo lo da el dueño. */
+    private static void checkCanGrant(CurrentUser cu, Role role) {
+        if (role == Role.OWNER) throw new ForbiddenException("El rol de dueño no se puede asignar.");
+        if (role == Role.MANAGER && !cu.isOwner()) {
+            throw new ForbiddenException("Solo el dueño de la empresa puede dar el rol de encargado.");
+        }
+    }
+
+    /** Las cuentas de encargados solo las administra el dueño; la del dueño no la modifica nadie más. */
+    private static void checkCanAdminister(CurrentUser cu, Membership m) {
+        if (m.getRole() == Role.OWNER && !m.getId().equals(cu.membershipId())) {
+            throw new ForbiddenException("La cuenta del dueño de la empresa no se puede modificar.");
+        }
+        if (m.getRole() == Role.MANAGER && !cu.isOwner()) {
+            throw new ForbiddenException("Solo el dueño de la empresa puede modificar o dar de baja a un encargado.");
+        }
     }
 
     // ------------------------------------------------------------------ sucursal (rotaciones)
