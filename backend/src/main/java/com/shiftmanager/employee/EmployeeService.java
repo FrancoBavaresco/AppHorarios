@@ -251,17 +251,32 @@ public class EmployeeService {
 
     // ------------------------------------------------------------------ helpers
 
+    /**
+     * Soporte de la plataforma: reemite las invitaciones vencidas sin aceptar y las manda por correo.
+     * El enlace no se devuelve (quien lo pide no debe verlo); lo audita quien llama.
+     */
+    @Transactional
+    public int resendExpiredInvitations(Long companyId, Long actorUserId) {
+        List<Membership> pending = invitations.findExpiredPending(companyId, Instant.now());
+        pending.forEach(m -> issueInvitation(m, actorUserId, "Tu encargado"));
+        return pending.size();
+    }
+
     private InvitationLink issueInvitation(CurrentUser cu, Membership m) {
+        String inviter = users.findById(cu.userId()).map(x -> x.getFirstName() + " " + x.getLastName()).orElse("Tu encargado");
+        return issueInvitation(m, cu.userId(), inviter);
+    }
+
+    private InvitationLink issueInvitation(Membership m, Long actorUserId, String inviter) {
         Instant now = Instant.now();
         invitations.findOpenByMembership(m.getId()).forEach(i -> i.revoke(now));
         String token = InvitationTokens.newToken();
         Instant expires = now.plus(props.invitationTtlDays(), ChronoUnit.DAYS);
-        invitations.save(new Invitation(m, InvitationTokens.hash(token), expires, cu.userId()));
+        invitations.save(new Invitation(m, InvitationTokens.hash(token), expires, actorUserId));
         String base = props.frontendUrl().replaceAll("/+$", "");
         String url = base + "/invite/" + token;
         // El enlace se muestra siempre (para compartirlo a mano); si hay correo, además se envía al terminar la transacción
         User u = m.getUser();
-        String inviter = users.findById(cu.userId()).map(x -> x.getFirstName() + " " + x.getLastName()).orElse("Tu encargado");
         events.publishEvent(new InvitationIssued(u.getEmail(), u.getFirstName(), m.getCompany().getName(), inviter, url, expires,
                 java.time.ZoneId.of(m.getCompany().getTimeZone())));
         return new InvitationLink(url, expires, mailer.enabled());
