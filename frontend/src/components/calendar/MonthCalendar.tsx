@@ -23,7 +23,7 @@ export function dayTone(day: string, today: string, list: CalendarShift[]): DayT
 
 export const TONE_CELL: Record<DayTone, string> = {
   today: 'bg-indigo-100 ring-2 ring-inset ring-indigo-600',
-  past: 'bg-slate-100',
+  past: 'bg-past',
   work: 'bg-indigo-50',
   free: 'bg-surface',
 }
