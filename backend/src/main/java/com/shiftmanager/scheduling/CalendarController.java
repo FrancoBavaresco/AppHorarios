@@ -18,6 +18,12 @@ public class CalendarController {
         this.currentUser = currentUser;
     }
 
+    /** Para los avisos de «Mi horario» e Inicio: próximo y último día con turno propio publicado. */
+    @GetMapping("/mine/around")
+    public CalendarService.MyShiftDates around(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return service.around(currentUser.get(), date);
+    }
+
     @GetMapping
     public CalendarService.CalendarView view(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,

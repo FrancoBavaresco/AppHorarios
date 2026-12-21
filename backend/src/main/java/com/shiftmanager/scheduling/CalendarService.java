@@ -62,6 +62,15 @@ public class CalendarService {
     public record CalendarView(LocalDate from, LocalDate to, String timeZone, List<CalendarPerson> people,
                                List<CalendarShift> shifts, List<ShiftTypeResponse> shiftTypes, List<BranchOption> branches) {}
 
+    /** Días con turno propio publicado más cercanos a una fecha: el próximo (desde ella) y el anterior. */
+    public record MyShiftDates(LocalDate next, LocalDate previous) {}
+
+    @Transactional(readOnly = true)
+    public MyShiftDates around(CurrentUser cu, LocalDate date) {
+        return new MyShiftDates(shifts.nextPublishedWorkDate(cu.membershipId(), date),
+                shifts.lastPublishedWorkDate(cu.membershipId(), date));
+    }
+
     @Transactional(readOnly = true)
     public CalendarView view(CurrentUser cu, LocalDate from, LocalDate to, Long branchId, Long membershipId, boolean mine) {
         if (to.isBefore(from)) throw new InvalidRequestException("El rango de fechas es inválido.");

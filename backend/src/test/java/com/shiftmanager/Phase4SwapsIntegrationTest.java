@@ -114,7 +114,13 @@ class Phase4SwapsIntegrationTest {
         // Borrador: el empleado no ve nada
         call(get("/api/calendar" + range), ana, null).andExpect(status().isOk()).andExpect(jsonPath("$.shifts.length()").value(0));
         call(get("/api/calendar" + range), mgr, null).andExpect(jsonPath("$.shifts.length()").value(2));
+        // Aviso de «Mi horario»: un borrador no cuenta como próximo turno
+        call(get("/api/calendar/mine/around?date=2027-01-10"), ana, null).andExpect(jsonPath("$.next").isEmpty());
         publish(feb);
+        call(get("/api/calendar/mine/around?date=2027-01-10"), ana, null)
+                .andExpect(jsonPath("$.next").value("2027-02-01")).andExpect(jsonPath("$.previous").isEmpty());
+        call(get("/api/calendar/mine/around?date=2027-03-01"), ana, null)
+                .andExpect(jsonPath("$.next").isEmpty()).andExpect(jsonPath("$.previous").value("2027-02-01"));
 
         JsonNode all = body(call(get("/api/calendar" + range), ana, null).andExpect(status().isOk()));
         assertThat(all.get("shifts").size()).isEqualTo(2);
