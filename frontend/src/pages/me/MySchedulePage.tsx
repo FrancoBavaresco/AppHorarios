@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MonthCalendar, { BranchTag, DayLegend, dayTone, HolidayTag, otherBranch, TONE_CELL } from '../../components/calendar/MonthCalendar'
 import { useHolidays } from '../../hooks/useHolidays'
-import ShiftChip, { changeNote } from '../../components/calendar/ShiftChip'
+import { changeNote } from '../../components/calendar/ShiftChip'
 import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
+import WeekShiftCard from '../../components/calendar/WeekShiftCard'
 import { Alert, Card, InfoNote, Modal } from '../../components/ui'
 import { calendarApi } from '../../services/calendar'
 import type { CalendarShift, CalendarView } from '../../types/calendar'
@@ -31,6 +32,15 @@ export default function MySchedulePage() {
   const from = view === 'month' ? `${ym.year}-${String(ym.month).padStart(2, '0')}-01` : week
   const to = view === 'month' ? lastDayOfMonth(ym.year, ym.month) : addDays(week, 6)
   const holidays = useHolidays(from, to)
+  // Vista semanal: turnos publicados de compañeros (desde el día anterior, por los nocturnos) para «Con …»
+  const [team, setTeam] = useState<CalendarShift[] | undefined>(undefined)
+  useEffect(() => {
+    if (view !== 'week') return
+    let alive = true
+    setTeam(undefined)
+    calendarApi.view({ from: addDays(from, -1), to }).then((v) => { if (alive) setTeam(v.shifts) }).catch(() => { /* opcional */ })
+    return () => { alive = false }
+  }, [view, from, to])
 
   const load = useCallback(() => {
     setError(null)
@@ -160,11 +170,11 @@ export default function MySchedulePage() {
                     <div className={`text-xs uppercase ${tone === 'today' ? 'font-bold text-indigo-600' : 'text-slate-400'}`}>{tone === 'today' ? 'Hoy' : weekdayShort(d)}</div>
                     <div className={`text-lg font-semibold ${tone === 'today' ? 'text-indigo-600' : tone === 'past' ? 'text-slate-400' : ''}`}>{shortDate(d)}</div>
                   </div>
-                  <div className={`flex-1 space-y-1 ${tone === 'past' ? 'opacity-60' : ''}`}>
+                  <div className={`min-w-0 flex-1 space-y-1.5 ${tone === 'past' ? 'opacity-60' : ''}`}>
                     {holiday && <div><HolidayTag name={holiday} full /></div>}
                     {elsewhere && <BranchTag name={elsewhere} />}
                     {list.length === 0 ? <p className="py-2 text-sm text-slate-400">Sin turno asignado</p> : list.map((s) => (
-                      <ShiftChip key={s.id} shift={s} types={types} showBranch onClick={() => setSelected(s)} />
+                      <WeekShiftCard key={s.id} shift={s} types={types} team={team} onClick={() => setSelected(s)} />
                     ))}
                   </div>
                 </li>
