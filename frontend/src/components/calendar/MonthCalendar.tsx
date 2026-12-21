@@ -109,7 +109,7 @@ export default function MonthCalendar({ year, month, shifts, shiftTypes, showBra
             const holiday = inMonth ? holidays.get(d) : undefined
             return (
               <div key={d} aria-current={tone === 'today' ? 'date' : undefined}
-                   className={`min-h-20 border-r border-slate-200 p-1 last:border-r-0 sm:min-h-24 ${!inMonth ? 'bg-slate-50 opacity-60' : TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
+                   className={`@container flex min-h-20 flex-col border-r border-slate-200 p-1 last:border-r-0 sm:min-h-24 ${!inMonth ? 'bg-slate-50 opacity-60' : TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
                 {elsewhere && <div className="mb-0.5 flex sm:hidden"><BranchTag name={elsewhere} compact /></div>}
                 <div className={`mb-1 flex items-center justify-end gap-1 text-xs ${!inMonth ? 'text-slate-300' : tone === 'past' ? 'text-slate-400' : 'text-slate-600'}`}>
                   {elsewhere && <span className="mr-auto hidden min-w-0 sm:inline-flex"><BranchTag name={elsewhere} /></span>}
@@ -119,9 +119,9 @@ export default function MonthCalendar({ year, month, shifts, shiftTypes, showBra
                   ) : dayNum(d)}
                 </div>
                 {holiday && <div className="mb-0.5 flex"><HolidayTag name={holiday} /></div>}
-                <div className={`space-y-0.5 ${tone === 'past' ? 'opacity-60' : ''}`}>
+                <div className={`flex flex-1 flex-col justify-center gap-1 ${tone === 'past' ? 'opacity-60' : ''}`}>
                   {list.map((s) => (
-                    <ShiftChip key={s.id} shift={s} types={types} showBranch={showBranch}
+                    <ShiftChip key={s.id} shift={s} types={types} showBranch={showBranch} centered
                                onClick={onShiftClick ? () => onShiftClick(s) : undefined} />
                   ))}
                 </div>
