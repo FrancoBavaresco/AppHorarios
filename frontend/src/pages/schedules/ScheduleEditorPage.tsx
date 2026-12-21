@@ -9,6 +9,7 @@ import {
 } from '../../components/schedule/gridEditing'
 import ShiftDialog from '../../components/schedule/ShiftDialog'
 import { indexChanges, when } from '../../components/schedule/shiftChanges'
+import { issueCounts, issueKind } from '../../components/schedule/issueKinds'
 import { Alert, Button, Card, Modal, Notice, StaffTag } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
@@ -29,7 +30,6 @@ type Dialog =
   | { kind: 'version'; n: number }
   | null
 
-const severityStyle = { ERROR: 'border-red-200 bg-red-50 text-red-800', WARNING: 'border-amber-200 bg-amber-50 text-amber-900', INFO: 'border-slate-200 bg-slate-50 text-slate-600' }
 
 /** Suma como filas al personal que rota agregado a mano (una fila por persona: nunca se repite). */
 function withAdded(d: ScheduleDetail, added: Set<number>): ScheduleDetail {
@@ -49,6 +49,8 @@ export default function ScheduleEditorPage() {
   const [view, setView] = useState<'month' | 'week'>('month')
   const [weekStart, setWeekStart] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('issues')
+  // Filtro de alertas por causa (null = todas)
+  const [issueFilter, setIssueFilter] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     params.get('copied') ? { ok: true, text: `Calendario creado con ${params.get('copied')} turnos copiados del mes anterior.` } : null)
@@ -334,7 +336,7 @@ export default function ScheduleEditorPage() {
           </span>
         ))}
         <Link to="/templates" className="font-medium text-indigo-600 hover:underline">Editar plantillas</Link>
-        <span>⁺ termina al día siguiente · <span className="inline-block h-2 w-2 rounded-full bg-amber-500" /> alerta · <span className="inline-block h-3 w-4 rounded border border-dashed border-slate-400 align-middle" /> en otra sucursal</span>
+        <span>⁺ termina al día siguiente · <span className="inline-flex gap-0.5 align-middle"><span className="h-2 w-2 rounded-full bg-violet-500" /><span className="h-2 w-2 rounded-full bg-orange-500" /><span className="h-2 w-2 rounded-full bg-sky-500" /></span> alertas (el color indica la causa) · <span className="inline-block h-3 w-4 rounded border border-dashed border-slate-400 align-middle" /> en otra sucursal</span>
       </div>
 
       <Card className="scroll-mt-4 p-0">
@@ -354,10 +356,33 @@ export default function ScheduleEditorPage() {
           {tab === 'issues' && (issues.length === 0 ? <p className="text-sm text-slate-500">Sin alertas de planificación.</p> : (
             <>
               <p className="mb-3 text-xs text-slate-500">{counts.ERROR} errores · {counts.WARNING} advertencias · {counts.INFO} avisos</p>
+              <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar alertas por causa">
+                <button type="button" onClick={() => setIssueFilter(null)} aria-pressed={issueFilter === null}
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${issueFilter === null ? 'bg-indigo-600 text-white ring-indigo-600' : 'text-slate-600 ring-slate-300 hover:bg-slate-50'}`}>
+                  Todas ({issues.length})
+                </button>
+                {issueCounts(issues).map(([code, n]) => {
+                  const k = issueKind(code)
+                  const on = issueFilter === code
+                  return (
+                    <button key={code} type="button" onClick={() => setIssueFilter(on ? null : code)} aria-pressed={on}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${k.tag} ${on ? 'ring-2 ring-offset-1 ring-offset-surface' : issueFilter ? 'opacity-50' : ''}`}>
+                      <span aria-hidden className={`h-2 w-2 rounded-full ${k.dot}`} />{k.label} ({n})
+                    </button>
+                  )
+                })}
+              </div>
               <ul className="space-y-2">
-                {issues.map((i, k) => (
-                  <li key={k} className={`rounded-lg border px-3 py-2 text-sm ${severityStyle[i.severity]}`}>{i.message}</li>
-                ))}
+                {issues.filter((i) => !issueFilter || i.code === issueFilter).map((i, k) => {
+                  const kind = issueKind(i.code)
+                  return (
+                    <li key={k} className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-l-4 border-slate-200 bg-surface px-3 py-2 text-sm ${kind.bar}`}>
+                      <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ring-1 ${kind.tag}`}>{kind.label}</span>
+                      {i.severity === 'ERROR' && <span className="text-xs font-semibold text-red-600">Error</span>}
+                      <span className="min-w-0 flex-1">{i.message}</span>
+                    </li>
+                  )
+                })}
               </ul>
             </>
           ))}
