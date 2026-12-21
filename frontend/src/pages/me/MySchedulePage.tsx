@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import MonthCalendar, { BranchTag, DayLegend, dayTone, otherBranch, TONE_CELL } from '../../components/calendar/MonthCalendar'
+import MonthCalendar, { BranchTag, DayLegend, dayTone, HolidayTag, otherBranch, TONE_CELL } from '../../components/calendar/MonthCalendar'
+import { useHolidays } from '../../hooks/useHolidays'
 import ShiftChip, { changeNote } from '../../components/calendar/ShiftChip'
 import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
 import { Alert, Card, InfoNote, Modal } from '../../components/ui'
@@ -29,6 +30,7 @@ export default function MySchedulePage() {
 
   const from = view === 'month' ? `${ym.year}-${String(ym.month).padStart(2, '0')}-01` : week
   const to = view === 'month' ? lastDayOfMonth(ym.year, ym.month) : addDays(week, 6)
+  const holidays = useHolidays(from, to)
 
   const load = useCallback(() => {
     setError(null)
@@ -151,13 +153,15 @@ export default function MySchedulePage() {
               const list = shifts.filter((s) => s.workDate === d)
               const tone = dayTone(d, today, list)
               const elsewhere = otherBranch(list, homeBranchId)
+              const holiday = holidays.get(d)
               return (
-                <li key={d} aria-current={tone === 'today' ? 'date' : undefined} className={`flex gap-4 px-4 py-3 ${TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''}`}>
+                <li key={d} aria-current={tone === 'today' ? 'date' : undefined} className={`flex gap-4 px-4 py-3 ${TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''} ${holiday ? 'border-l-4 border-l-emerald-500' : ''}`}>
                   <div className="w-14 shrink-0 text-center">
                     <div className={`text-xs uppercase ${tone === 'today' ? 'font-bold text-indigo-600' : 'text-slate-400'}`}>{tone === 'today' ? 'Hoy' : weekdayShort(d)}</div>
                     <div className={`text-lg font-semibold ${tone === 'today' ? 'text-indigo-600' : tone === 'past' ? 'text-slate-400' : ''}`}>{shortDate(d)}</div>
                   </div>
                   <div className={`flex-1 space-y-1 ${tone === 'past' ? 'opacity-60' : ''}`}>
+                    {holiday && <div><HolidayTag name={holiday} full /></div>}
                     {elsewhere && <BranchTag name={elsewhere} />}
                     {list.length === 0 ? <p className="py-2 text-sm text-slate-400">Sin turno asignado</p> : list.map((s) => (
                       <ShiftChip key={s.id} shift={s} types={types} showBranch onClick={() => setSelected(s)} />
@@ -169,7 +173,7 @@ export default function MySchedulePage() {
           </ul>
         </Card>
       )}
-      {data && <DayLegend otherBranches={anyElsewhere} />}
+      {data && <DayLegend otherBranches={anyElsewhere} holidays={holidays.size > 0} />}
 
       {selected && (
         <Modal title="Turno" onClose={() => setSelected(null)}>

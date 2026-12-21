@@ -59,6 +59,11 @@ app:
     # Recordatorio de turno: cuántas horas antes avisar (0 = desactivado)
     reminder-lead-hours: ${REMINDER_LEAD_HOURS:12}
     reminder-interval: ${REMINDER_INTERVAL:PT5M}
+  holidays:
+    # Feriados nacionales para resaltar en los calendarios: se bajan del calendario oficial (solo se pide el año)
+    # y se renuevan cada semana. false = solo el respaldo calculado (fijos, Carnaval y Viernes Santo).
+    fetch: ${HOLIDAYS_FETCH:true}
+    url: ${HOLIDAYS_URL:https://api.argentinadatos.com/v1/feriados/{year}}
 
 springdoc:
   swagger-ui:

@@ -4,6 +4,7 @@ import { StaffTag } from '../ui'
 import { cellKey, inSelection, type Row, type Selection } from './gridEditing'
 import { changeTooltip, removedKey, type ChangeIndex } from './shiftChanges'
 import { issueKind } from './issueKinds'
+import { useHolidays } from '../../hooks/useHolidays'
 import { dayNum, hhmm, timeRange, isWeekend, todayIso, weekdayShort } from '../../utils/dates'
 
 interface Props {
@@ -80,6 +81,8 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
   } : { onClick: () => onShiftClick?.(s) }
   const isCursor = (row: Row, c: number) => sel?.focus.r === rowIndex.get(row) && sel?.focus.c === c
   const daySet = new Set(days)
+  const holidays = useHolidays(days[0], days[days.length - 1])
+  const dayBg = (d: string) => (holidays.has(d) ? 'bg-emerald-50' : isWeekend(d) ? 'bg-slate-50' : '')
   const coverage = days.map((d) => new Set(shifts.filter((s) => s.workDate === d && !s.dayOff && s.membershipId != null).map((s) => s.membershipId)).size)
   const hoursOf = (m: number) => shifts.filter((s) => s.membershipId === m && daySet.has(s.workDate)).reduce((a, s) => a + s.hours, 0)
 
@@ -93,10 +96,12 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
             </th>
             {days.map((d) => {
               const isToday = d === todayIso()
+              const holiday = holidays.get(d)
               return (
-                <th key={d} scope="col" data-day={d} aria-current={isToday ? 'date' : undefined}
-                    className={`min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-indigo-600 text-white' : isWeekend(d) ? 'bg-slate-100' : 'bg-slate-50'}`}>
-                  <div className={`uppercase ${isToday ? 'text-white/80' : 'text-slate-400'}`}>{isToday ? 'hoy' : weekdayShort(d)}</div>
+                <th key={d} scope="col" data-day={d} aria-current={isToday ? 'date' : undefined} title={holiday ? `Feriado: ${holiday}` : undefined}
+                    className={`min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-indigo-600 text-white' : holiday ? 'bg-emerald-100 text-emerald-800' : isWeekend(d) ? 'bg-slate-100' : 'bg-slate-50'} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
+                  <div className={`uppercase ${isToday ? 'text-white/80' : holiday ? 'text-emerald-700' : 'text-slate-400'}`}>{isToday ? 'hoy' : weekdayShort(d)}</div>
+                  {holiday && <span className="sr-only">Feriado: {holiday}</span>}
                   <div className="text-sm">{dayNum(d)}</div>
                 </th>
               )
@@ -120,7 +125,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                 const warn = issueAt.get(`${e.membershipId}|${d}`)
                 const away = external.get(`${e.membershipId}|${d}`) ?? []
                 return (
-                  <td key={d} {...cellProps(e.membershipId, d, ci, `relative h-12 border-b border-slate-100 p-0.5 align-top ${isWeekend(d) ? 'bg-slate-50' : ''}`)}>
+                  <td key={d} {...cellProps(e.membershipId, d, ci, `relative h-12 border-b border-slate-100 p-0.5 align-top ${dayBg(d)}`)}>
                     {warn && (
                       // Un puntito por causa (con el color de la causa), hasta tres
                       <span title={warn.map((w) => `${issueKind(w.code).label}: ${w.message}`).join('\n')}
