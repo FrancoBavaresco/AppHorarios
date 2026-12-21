@@ -25,9 +25,9 @@ export function dayTone(day: string, today: string, list: CalendarShift[]): DayT
 }
 
 export const TONE_CELL: Record<DayTone, string> = {
-  today: 'bg-indigo-100 ring-2 ring-inset ring-indigo-600',
+  today: 'bg-day-today ring-2 ring-inset ring-indigo-600',
   past: 'bg-past',
-  work: 'bg-indigo-50',
+  work: 'bg-day-work',
   free: 'bg-surface',
 }
 
@@ -100,7 +100,7 @@ export default function MonthCalendar({ year, month, shifts, shiftTypes, showBra
         {WEEKDAY_HEADERS.map((d) => <div key={d} className="py-2">{d}</div>)}
       </div>
       {weeks.map((week) => (
-        <div key={week[0]} className="grid grid-cols-7 border-b border-slate-100 last:border-b-0">
+        <div key={week[0]} className="grid grid-cols-7 border-b border-slate-200 last:border-b-0">
           {week.map((d) => {
             const inMonth = d.startsWith(prefix)
             const list = inMonth ? byDay.get(d) ?? [] : []
@@ -109,7 +109,7 @@ export default function MonthCalendar({ year, month, shifts, shiftTypes, showBra
             const holiday = inMonth ? holidays.get(d) : undefined
             return (
               <div key={d} aria-current={tone === 'today' ? 'date' : undefined}
-                   className={`@container flex min-h-20 flex-col border-r border-slate-200 p-1 last:border-r-0 sm:min-h-24 ${!inMonth ? 'bg-slate-50 opacity-60' : TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
+                   className={`@container flex min-h-20 flex-col border-r border-slate-200 p-1 last:border-r-0 sm:min-h-24 ${!inMonth ? 'bg-day-outside' : holiday && tone === 'free' ? 'bg-emerald-50' : TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
                 {elsewhere && <div className="mb-0.5 flex sm:hidden"><BranchTag name={elsewhere} compact /></div>}
                 <div className={`mb-1 flex items-center justify-end gap-1 text-xs ${!inMonth ? 'text-slate-300' : tone === 'past' ? 'text-slate-400' : 'text-slate-600'}`}>
                   {elsewhere && <span className="mr-auto hidden min-w-0 sm:inline-flex"><BranchTag name={elsewhere} /></span>}

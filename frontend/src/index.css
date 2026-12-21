@@ -31,6 +31,12 @@
 
   /* superficie de tarjetas, modales y tablas (bg-surface): blanco en claro */
   --color-surface: #ffffff;
+  /* Días de «Mi horario» (modo claro con más contraste entre tipos de día) */
+  --color-day-work: #fcd9d9;
+  --color-day-today: #f9bcbc;
+  --color-day-past: #dfe2e7;
+  --color-day-past-stripe: #c9ced6;
+  --color-day-outside: #eef0f3;
 }
 
 html { color-scheme: light; }
@@ -43,6 +49,11 @@ html.dark {
   color-scheme: dark;
 
   --color-surface: #1c1c1e;
+  --color-day-work: #2c1212;
+  --color-day-today: #3b1515;
+  --color-day-past: #2f2f33;
+  --color-day-past-stripe: #424248;
+  --color-day-outside: #121213;
 
   --color-slate-50: #121213;
   --color-slate-100: #26262a;
@@ -118,6 +129,6 @@ body { @apply bg-slate-50 text-slate-900 antialiased; }
 
 /* Días que ya pasaron en «Mi horario»: gris rayado para no confundirlos con los días libres (blancos). */
 @utility bg-past {
-  background-color: var(--color-slate-200);
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--color-slate-300) 6px 8px);
+  background-color: var(--color-day-past);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--color-day-past-stripe) 6px 8px);
 }
