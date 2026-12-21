@@ -38,9 +38,9 @@ Write-Host "    dirección pública: $publicUrl"
 
 Write-Step '3/4 Configuración y contenedores'
 if (Test-Path $envFile) {
-    $lines = Get-Content $envFile
+    $lines = Get-Content $envFile -Encoding UTF8
 } else {
-    $lines = Get-Content (Join-Path $deploy '.env.example')
+    $lines = Get-Content (Join-Path $deploy '.env.example') -Encoding UTF8
     $lines = Set-EnvValue $lines 'POSTGRES_PASSWORD' (New-Secret 24)
     $lines = Set-EnvValue $lines 'JWT_SECRET' (New-Secret 32)
     Write-Host '    deploy\.env creado con contraseñas generadas'
