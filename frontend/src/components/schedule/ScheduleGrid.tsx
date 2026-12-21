@@ -84,7 +84,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
 
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-surface">
-      <table className="border-separate border-spacing-0 text-xs">
+      <table className="w-full border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
             <th scope="col" className="sticky left-0 z-20 min-w-36 border-b border-r border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold">
@@ -124,7 +124,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                       <span title={warn.map((w) => w.message).join('\n')} aria-label="Alerta de planificación"
                             className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-amber-500" />
                     )}
-                    <div className="flex h-full flex-col gap-0.5">
+                    <div className="@container flex h-full min-h-11 flex-col justify-center gap-0.5">
                       {list.map((s) => {
                         const t = s.shiftTypeId ? types.get(s.shiftTypeId) : undefined
                         const color = t?.color ?? FALLBACK
@@ -134,12 +134,12 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                                   {...chipEvents(e.membershipId, d, s)}
                                   title={`${s.employeeName}: ${s.dayOff ? 'Franco' : timeRange(s, '')}${s.breakStart ? ' · cortado' : ''}${t ? ` · ${t.name}` : ''}${s.notes ? ` · ${s.notes}` : ''}${s.status === 'MODIFIED' ? ' · modificado' : ''}${marks ? `\n${changeTooltip(marks)}` : ''}`}
                                   style={{ backgroundColor: `${color}22`, borderColor: color }}
-                                  className="relative w-full rounded border-l-4 px-1 py-0.5 text-left leading-tight hover:brightness-95">
+                                  className="relative flex w-full flex-1 flex-col items-center justify-center rounded border-l-4 px-1 py-0.5 text-center text-[length:clamp(10px,21cqw,15px)] leading-tight hover:brightness-95">
                             {marks && <span aria-hidden className="absolute bottom-0 right-0 h-0 w-0 border-b-[8px] border-l-[8px] border-b-sky-500 border-l-transparent" />}
                             {s.dayOff ? <span className="font-semibold text-slate-500">F</span> : s.breakStart ? (
                               <>
-                                <span className="block whitespace-nowrap text-[10px] font-semibold">{hhmm(s.startTime)}–{hhmm(s.breakStart)}</span>
-                                <span className="block whitespace-nowrap text-[10px] font-semibold">{hhmm(s.breakEnd)}–{hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
+                                <span className="block whitespace-nowrap text-[length:clamp(9px,13cqw,13px)] font-semibold">{hhmm(s.startTime)}–{hhmm(s.breakStart)}</span>
+                                <span className="block whitespace-nowrap text-[length:clamp(9px,13cqw,13px)] font-semibold">{hhmm(s.breakEnd)}–{hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
                               </>
                             ) : (
                               <>
@@ -153,7 +153,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                       {list.length === 0 && <Removed list={changes?.removed.get(removedKey(e.membershipId, d))} />}
                       {away.map((x, i) => (
                         <div key={`x${i}`} title={`En ${x.branchName}: ${x.dayOff ? 'franco' : timeRange(x, '')}`}
-                             className="w-full truncate rounded border border-dashed border-slate-300 bg-slate-50 px-1 py-0.5 leading-tight text-slate-400">
+                             className="w-full truncate rounded border border-dashed border-slate-300 bg-slate-50 px-1 py-0.5 text-center leading-tight text-slate-400">
                           <span className="block truncate text-[10px]">{x.branchName}</span>
                           <span className="block">{x.dayOff ? 'F' : hhmm(x.startTime)}</span>
                         </div>
@@ -188,12 +188,12 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                 const list = vacantsByDay.get(d) ?? []
                 return (
                   <td key={d} {...cellProps(null, d, ci, 'h-12 border-b border-slate-100 bg-red-50/30 p-0.5 align-top')}>
-                    <div className="flex h-full flex-col gap-0.5">
+                    <div className="@container flex h-full min-h-11 flex-col justify-center gap-0.5">
                       {list.length === 0 && <Removed list={changes?.removed.get(removedKey(null, d))} />}
                       {list.map((s) => { const marks = changes?.byShift.get(s.id); return (
                         <button key={s.id} type="button" disabled={!editable && !onShiftClick} {...chipEvents(null, d, s)}
                                 title={`Vacante: ${timeRange(s, '')}${s.notes ? ` · ${s.notes}` : ''}${marks ? `\n${changeTooltip(marks)}` : ''}`}
-                                className="relative w-full rounded border border-dashed border-red-400 bg-surface px-1 py-0.5 text-left leading-tight text-red-700 hover:bg-red-50">
+                                className="relative flex w-full flex-1 flex-col items-center justify-center rounded border border-dashed border-red-400 bg-surface px-1 py-0.5 text-center text-[length:clamp(10px,21cqw,15px)] leading-tight text-red-700 hover:bg-red-50">
                           <span className="block font-semibold">{s.breakStart ? `${hhmm(s.startTime)}–${hhmm(s.breakStart)}` : hhmm(s.startTime)}</span>
                           <span className="block">{s.breakStart ? `${hhmm(s.breakEnd)}–${hhmm(s.endTime)}` : hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
                           {marks && <span aria-hidden className="absolute bottom-0 right-0 h-0 w-0 border-b-[8px] border-l-[8px] border-b-sky-500 border-l-transparent" />}
@@ -235,7 +235,7 @@ function Removed({ list }: { list?: import('./shiftChanges').ShiftChange[] }) {
   if (!list?.length) return null
   return (
     <span title={`Turno quitado: ${list[0].before ?? ''}\n${changeTooltip(list)}`}
-          className="block truncate rounded border border-dashed border-red-300 px-1 text-[10px] leading-tight text-red-500">
+          className="block truncate rounded border border-dashed border-red-300 px-1 text-center text-[10px] leading-tight text-red-500">
       Quitado
     </span>
   )
