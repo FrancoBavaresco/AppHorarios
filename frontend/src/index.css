@@ -107,6 +107,12 @@ html.dark {
   --color-pink-50: #2a0f1d;
   --color-pink-200: #5b1f3d;
   --color-pink-700: #f9a8d4;
+  /* Feriados */
+  --color-emerald-50: #0b2418;
+  --color-emerald-100: #0f3323;
+  --color-emerald-200: #14532d;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
 }
 body { @apply bg-slate-50 text-slate-900 antialiased; }
 
