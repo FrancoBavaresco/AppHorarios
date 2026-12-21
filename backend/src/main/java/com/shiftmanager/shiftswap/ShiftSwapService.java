@@ -41,9 +41,12 @@ public class ShiftSwapService {
     private final AuditService audit;
     private final NotificationService notifications;
 
+    private final com.shiftmanager.vacation.VacationRequestRepository vacations;
+
     public ShiftSwapService(ShiftSwapRepository swaps, ShiftRepository shifts, ScheduleRepository schedules,
                             MembershipRepository memberships, UserRepository users, SchedulingSupport support,
-                            AuditService audit, NotificationService notifications) {
+                            AuditService audit, NotificationService notifications, com.shiftmanager.vacation.VacationRequestRepository vacations) {
+        this.vacations = vacations;
         this.swaps = swaps;
         this.shifts = shifts;
         this.schedules = schedules;
@@ -198,6 +201,9 @@ public class ShiftSwapService {
 
     private void fits(Membership who, Shift incoming, List<Long> exclude) {
         String name = name(who);
+        if (!vacations.findApproved(List.of(who.getId()), incoming.getWorkDate(), incoming.getWorkDate()).isEmpty()) {
+            throw new ConflictException(name + " está de vacaciones ese día.");
+        }
         List<Shift> sameDay = shifts.findOnDateExcluding(who.getId(), incoming.getWorkDate(), exclude);
         if (incoming.isDayOff()) {
             if (!sameDay.isEmpty()) throw new ConflictException(name + " tiene otro turno ese día y no puede tomar el franco.");

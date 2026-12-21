@@ -32,7 +32,11 @@ public class ScheduleIssuesService {
     private final EmployeeProfileRepository profiles;
     private final SchedulingSupport support;
 
-    public ScheduleIssuesService(ShiftRepository shifts, EmployeeProfileRepository profiles, SchedulingSupport support) {
+    private final com.shiftmanager.vacation.VacationRequestRepository vacations;
+
+    public ScheduleIssuesService(ShiftRepository shifts, EmployeeProfileRepository profiles, SchedulingSupport support,
+                                 com.shiftmanager.vacation.VacationRequestRepository vacations) {
+        this.vacations = vacations;
         this.shifts = shifts;
         this.profiles = profiles;
         this.support = support;
@@ -123,6 +127,19 @@ public class ScheduleIssuesService {
         // Turnos vacantes
         own.stream().filter(Shift::isVacant).forEach(x -> out.add(new Issue(Severity.WARNING, "VACANT_SHIFT",
                 "Turno vacante el " + x.getWorkDate().format(DAY) + " (" + x.timeLabel(zone) + ").", null, x.getWorkDate())));
+
+        // Turnos de personas con vacaciones aprobadas ese día (p. ej. se aprobaron cuando ya tenían turnos)
+        if (!planned.isEmpty()) {
+            var approved = vacations.findApproved(planned, first, last);
+            own.stream().filter(x -> !x.isVacant()).filter(x -> approved.stream().anyMatch(v ->
+                            v.getMembership().getId().equals(x.getMembership().getId())
+                            && !x.getWorkDate().isBefore(v.getStartsOn()) && !x.getWorkDate().isAfter(v.getEndsOn())))
+                    .forEach(x -> out.add(new Issue(Severity.WARNING, "VACATION_SHIFT",
+                            x.getMembership().getUser().getFirstName() + " " + x.getMembership().getUser().getLastName()
+                                    + " está de vacaciones el " + x.getWorkDate().format(DAY) + " y tiene "
+                                    + (x.isDayOff() ? "un franco" : "un turno (" + x.timeLabel(zone) + ")") + ".",
+                            x.getMembership().getId(), x.getWorkDate())));
+        }
 
         // Franjas en las que una sola persona está trabajando en la sucursal
         out.addAll(alone(s, own, zone));

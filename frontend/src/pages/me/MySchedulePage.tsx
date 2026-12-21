@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import MonthCalendar, { BranchTag, DayLegend, dayTone, HolidayTag, otherBranch, TONE_CELL } from '../../components/calendar/MonthCalendar'
+import MonthCalendar, { BranchTag, DayLegend, dayTone, HolidayTag, otherBranch, TONE_CELL, VacationTag } from '../../components/calendar/MonthCalendar'
+import { vacationsApi } from '../../services/vacations'
 import { useHolidays } from '../../hooks/useHolidays'
 import { changeNote } from '../../components/calendar/ShiftChip'
 import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
@@ -41,6 +42,13 @@ export default function MySchedulePage() {
     calendarApi.view({ from: addDays(from, -1), to }).then((v) => { if (alive) setTeam(v.shifts) }).catch(() => { /* opcional */ })
     return () => { alive = false }
   }, [view, from, to])
+
+  // Vacaciones aprobadas propias (se pintan en el mes y la semana)
+  const [vacations, setVacations] = useState<{ startsOn: string; endsOn: string }[]>([])
+  useEffect(() => {
+    vacationsApi.mine().then((l) => setVacations(l.filter((v) => v.status === 'APPROVED'))).catch(() => { /* opcional */ })
+  }, [])
+  const onVacation = (d: string) => vacations.some((v) => d >= v.startsOn && d <= v.endsOn)
 
   const load = useCallback(() => {
     setError(null)
@@ -155,7 +163,7 @@ export default function MySchedulePage() {
       )}
       {!data ? <p className="text-slate-500">Cargando…</p> : view === 'month' ? (
         <MonthCalendar year={ym.year} month={ym.month} shifts={shifts} shiftTypes={data.shiftTypes}
-                       showBranch={branches.size > 1} onShiftClick={setSelected} homeBranchId={homeBranchId} />
+                       showBranch={branches.size > 1} onShiftClick={setSelected} homeBranchId={homeBranchId} vacations={vacations} />
       ) : (
         <Card className="p-0">
           <ul className="divide-y divide-slate-100">
@@ -164,8 +172,9 @@ export default function MySchedulePage() {
               const tone = dayTone(d, today, list)
               const elsewhere = otherBranch(list, homeBranchId)
               const holiday = holidays.get(d)
+              const vacation = onVacation(d)
               return (
-                <li key={d} aria-current={tone === 'today' ? 'date' : undefined} className={`flex gap-4 px-4 py-3 ${TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''} ${holiday ? 'border-l-4 border-l-emerald-500' : ''}`}>
+                <li key={d} aria-current={tone === 'today' ? 'date' : undefined} className={`flex gap-4 px-4 py-3 ${vacation && tone !== 'today' ? 'bg-vacation' : TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''} ${holiday ? 'border-l-4 border-l-emerald-500' : ''}`}>
                   <div className="w-14 shrink-0 text-center">
                     <div className={`text-xs uppercase ${tone === 'today' ? 'font-bold text-indigo-600' : 'text-slate-400'}`}>{tone === 'today' ? 'Hoy' : weekdayShort(d)}</div>
                     <div className={`text-lg font-semibold ${tone === 'today' ? 'text-indigo-600' : tone === 'past' ? 'text-slate-400' : ''}`}>{shortDate(d)}</div>
@@ -173,7 +182,8 @@ export default function MySchedulePage() {
                   <div className={`min-w-0 flex-1 space-y-1.5 ${tone === 'past' ? 'opacity-60' : ''}`}>
                     {holiday && <div><HolidayTag name={holiday} full /></div>}
                     {elsewhere && <BranchTag name={elsewhere} />}
-                    {list.length === 0 ? <p className="py-2 text-sm text-slate-400">Sin turno asignado</p> : list.map((s) => (
+                    {vacation && <div><VacationTag full /></div>}
+                    {list.length === 0 ? vacation ? null : <p className="py-2 text-sm text-slate-400">Sin turno asignado</p> : list.map((s) => (
                       <WeekShiftCard key={s.id} shift={s} types={types} team={team} onClick={() => setSelected(s)} />
                     ))}
                   </div>
@@ -183,7 +193,7 @@ export default function MySchedulePage() {
           </ul>
         </Card>
       )}
-      {data && <DayLegend otherBranches={anyElsewhere} holidays={holidays.size > 0} />}
+      {data && <DayLegend otherBranches={anyElsewhere} holidays={holidays.size > 0} vacations={vacations.some((v) => v.endsOn >= from && v.startsOn <= to)} />}
 
       {selected && (
         <Modal title="Turno" onClose={() => setSelected(null)}>

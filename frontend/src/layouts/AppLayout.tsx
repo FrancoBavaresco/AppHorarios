@@ -11,11 +11,11 @@ const linkCls = ({ isActive }: { isActive: boolean }) =>
 
 /** Menú del encargado: primero lo de planificación y personal, después el resto. */
 const MANAGER_MENU: [string, string][] = [
-  ['/', 'Inicio'], ['/branches', 'Sucursales'], ['/templates', 'Horarios'], ['/alerts', 'Alertas'], ['/employees', 'Empleados'], ['/swaps', 'Intercambios'],
+  ['/', 'Inicio'], ['/branches', 'Sucursales'], ['/templates', 'Horarios'], ['/alerts', 'Alertas'], ['/employees', 'Empleados'], ['/swaps', 'Intercambios'], ['/vacations', 'Vacaciones'],
   ['/team', 'Compañeros'], ['/hours', 'Horas'], ['/statistics', 'Estadísticas'], ['/settings', 'Empresa'],
 ]
 const EMPLOYEE_MENU: [string, string][] = [
-  ['/', 'Inicio'], ['/my-schedule', 'Mi horario'], ['/team', 'Compañeros'], ['/swaps', 'Intercambios'],
+  ['/', 'Inicio'], ['/my-schedule', 'Mi horario'], ['/team', 'Compañeros'], ['/swaps', 'Intercambios'], ['/vacations', 'Vacaciones'],
   ['/hours', 'Horas'], ['/statistics', 'Estadísticas'],
 ]
 

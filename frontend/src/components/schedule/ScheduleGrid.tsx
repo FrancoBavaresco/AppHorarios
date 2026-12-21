@@ -1,4 +1,5 @@
 import type React from 'react'
+import type { VacationRange } from '../../types/vacation'
 import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
 import { StaffTag } from '../ui'
 import { cellKey, inSelection, type Row, type Selection } from './gridEditing'
@@ -23,6 +24,8 @@ interface Props {
   editing?: GridEditing
   /** Cambios después de publicar: esquinita en el turno y rastro de los quitados. */
   changes?: ChangeIndex
+  /** Vacaciones aprobadas: el día se pinta y no se le asignan turnos. */
+  vacations?: VacationRange[]
 }
 
 export interface GridEditing {
@@ -36,7 +39,8 @@ export interface GridEditing {
 const FALLBACK = '#64748b'
 
 /** Grilla empleados × días con cobertura diaria y total de horas del período visible. */
-export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = [], onCellClick, onShiftClick, editing, changes }: Props) {
+export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = [], onCellClick, onShiftClick, editing, changes, vacations = [] }: Props) {
+  const onVacation = (membershipId: number, d: string) => vacations.some((v) => v.membershipId === membershipId && d >= v.startsOn && d <= v.endsOn)
   const types = new Map(shiftTypes.map((t) => [t.id, t]))
   const cell = new Map<string, Shift[]>()
   for (const s of shifts) {
@@ -124,8 +128,10 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                 const list = cell.get(`${e.membershipId}|${d}`) ?? []
                 const warn = issueAt.get(`${e.membershipId}|${d}`)
                 const away = external.get(`${e.membershipId}|${d}`) ?? []
+                const vacation = onVacation(e.membershipId, d)
                 return (
-                  <td key={d} {...cellProps(e.membershipId, d, ci, `relative h-12 border-b border-slate-100 p-0.5 align-top ${dayBg(d)}`)}>
+                  <td key={d} {...cellProps(e.membershipId, d, ci, `relative h-12 border-b border-slate-100 p-0.5 align-top ${vacation ? 'bg-vacation' : dayBg(d)}`)}
+                      title={vacation ? `${e.firstName} está de vacaciones` : undefined}>
                     {warn && (
                       // Un puntito por causa (con el color de la causa), hasta tres
                       <span title={warn.map((w) => `${issueKind(w.code).label}: ${w.message}`).join('\n')}
@@ -170,7 +176,9 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                           <span className="block">{x.dayOff ? 'F' : hhmm(x.startTime)}</span>
                         </div>
                       ))}
-                      {editing ? (e.active && (list.length === 0
+                      {vacation && list.length === 0 ? (
+                        <span className="flex min-h-10 flex-1 items-center justify-center rounded border-l-4 border-vacation-bar text-[length:clamp(9px,18cqw,13px)] font-semibold text-vacation-text">Vacaciones</span>
+                      ) : editing ? (e.active && (list.length === 0
                         ? <span aria-hidden="true" className="flex min-h-10 flex-1 items-center justify-center text-base text-slate-300">+</span>
                         : isCursor(e.membershipId, ci) && (
                           <button type="button" onClick={(ev) => { ev.stopPropagation(); editing.onOpen(e.membershipId, d, undefined, true) }}
