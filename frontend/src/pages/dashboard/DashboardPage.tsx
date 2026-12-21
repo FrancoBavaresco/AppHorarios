@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import ManagerPanel from './ManagerPanel'
+import { roleLabel } from '../../components/EmployeeBadges'
 import { manages } from '../../types/auth'
 import PersonalPanel from './PersonalPanel'
 
@@ -16,7 +17,7 @@ export default function DashboardPage() {
       {isManager && (
         <div>
           <h1 className="text-2xl font-bold">Hola, {me.firstName}</h1>
-          <p className="text-slate-600">{me.companyName} · Encargado</p>
+          <p className="text-slate-600">{me.companyName} · {roleLabel(me.role)}</p>
         </div>
       )}
       <PersonalPanel isManager={isManager} />
