@@ -2,6 +2,7 @@ import type React from 'react'
 import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
 import { StaffTag } from '../ui'
 import { cellKey, inSelection, type Row, type Selection } from './gridEditing'
+import { changeTooltip, removedKey, type ChangeIndex } from './shiftChanges'
 import { dayNum, hhmm, timeRange, isWeekend, todayIso, weekdayShort } from '../../utils/dates'
 
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
   onShiftClick?: (shift: Shift) => void
   /** Edición tipo planilla (editor de calendarios): selección, copiado y apertura del editor. */
   editing?: GridEditing
+  /** Cambios después de publicar: esquinita en el turno y rastro de los quitados. */
+  changes?: ChangeIndex
 }
 
 export interface GridEditing {
@@ -31,7 +34,7 @@ export interface GridEditing {
 const FALLBACK = '#64748b'
 
 /** Grilla empleados × días con cobertura diaria y total de horas del período visible. */
-export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = [], onCellClick, onShiftClick, editing }: Props) {
+export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = [], onCellClick, onShiftClick, editing, changes }: Props) {
   const types = new Map(shiftTypes.map((t) => [t.id, t]))
   const cell = new Map<string, Shift[]>()
   for (const s of shifts) {
@@ -125,12 +128,14 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                       {list.map((s) => {
                         const t = s.shiftTypeId ? types.get(s.shiftTypeId) : undefined
                         const color = t?.color ?? FALLBACK
+                        const marks = changes?.byShift.get(s.id)
                         return (
                           <button key={s.id} type="button" disabled={!editable && !onShiftClick}
                                   {...chipEvents(e.membershipId, d, s)}
-                                  title={`${s.employeeName}: ${s.dayOff ? 'Franco' : timeRange(s, '')}${s.breakStart ? ' · cortado' : ''}${t ? ` · ${t.name}` : ''}${s.notes ? ` · ${s.notes}` : ''}${s.status === 'MODIFIED' ? ' · modificado' : ''}`}
+                                  title={`${s.employeeName}: ${s.dayOff ? 'Franco' : timeRange(s, '')}${s.breakStart ? ' · cortado' : ''}${t ? ` · ${t.name}` : ''}${s.notes ? ` · ${s.notes}` : ''}${s.status === 'MODIFIED' ? ' · modificado' : ''}${marks ? `\n${changeTooltip(marks)}` : ''}`}
                                   style={{ backgroundColor: `${color}22`, borderColor: color }}
-                                  className="w-full rounded border-l-4 px-1 py-0.5 text-left leading-tight hover:brightness-95">
+                                  className="relative w-full rounded border-l-4 px-1 py-0.5 text-left leading-tight hover:brightness-95">
+                            {marks && <span aria-hidden className="absolute bottom-0 right-0 h-0 w-0 border-b-[8px] border-l-[8px] border-b-sky-500 border-l-transparent" />}
                             {s.dayOff ? <span className="font-semibold text-slate-500">F</span> : s.breakStart ? (
                               <>
                                 <span className="block whitespace-nowrap text-[10px] font-semibold">{hhmm(s.startTime)}–{hhmm(s.breakStart)}</span>
@@ -145,6 +150,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                           </button>
                         )
                       })}
+                      {list.length === 0 && <Removed list={changes?.removed.get(removedKey(e.membershipId, d))} />}
                       {away.map((x, i) => (
                         <div key={`x${i}`} title={`En ${x.branchName}: ${x.dayOff ? 'franco' : timeRange(x, '')}`}
                              className="w-full truncate rounded border border-dashed border-slate-300 bg-slate-50 px-1 py-0.5 leading-tight text-slate-400">
@@ -183,14 +189,16 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                 return (
                   <td key={d} {...cellProps(null, d, ci, 'h-12 border-b border-slate-100 bg-red-50/30 p-0.5 align-top')}>
                     <div className="flex h-full flex-col gap-0.5">
-                      {list.map((s) => (
+                      {list.length === 0 && <Removed list={changes?.removed.get(removedKey(null, d))} />}
+                      {list.map((s) => { const marks = changes?.byShift.get(s.id); return (
                         <button key={s.id} type="button" disabled={!editable && !onShiftClick} {...chipEvents(null, d, s)}
-                                title={`Vacante: ${timeRange(s, '')}${s.notes ? ` · ${s.notes}` : ''}`}
-                                className="w-full rounded border border-dashed border-red-400 bg-surface px-1 py-0.5 text-left leading-tight text-red-700 hover:bg-red-50">
+                                title={`Vacante: ${timeRange(s, '')}${s.notes ? ` · ${s.notes}` : ''}${marks ? `\n${changeTooltip(marks)}` : ''}`}
+                                className="relative w-full rounded border border-dashed border-red-400 bg-surface px-1 py-0.5 text-left leading-tight text-red-700 hover:bg-red-50">
                           <span className="block font-semibold">{s.breakStart ? `${hhmm(s.startTime)}–${hhmm(s.breakStart)}` : hhmm(s.startTime)}</span>
                           <span className="block">{s.breakStart ? `${hhmm(s.breakEnd)}–${hhmm(s.endTime)}` : hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
+                          {marks && <span aria-hidden className="absolute bottom-0 right-0 h-0 w-0 border-b-[8px] border-l-[8px] border-b-sky-500 border-l-transparent" />}
                         </button>
-                      ))}
+                      ) })}
                       {editing ? (list.length === 0
                         ? <span aria-hidden="true" className="flex min-h-10 flex-1 items-center justify-center text-base text-red-200">+</span>
                         : isCursor(null, ci) && (
@@ -219,5 +227,16 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** Rastro tenue de un turno quitado después de publicar (quién y cuándo, en el globito). */
+function Removed({ list }: { list?: import('./shiftChanges').ShiftChange[] }) {
+  if (!list?.length) return null
+  return (
+    <span title={`Turno quitado: ${list[0].before ?? ''}\n${changeTooltip(list)}`}
+          className="block truncate rounded border border-dashed border-red-300 px-1 text-[10px] leading-tight text-red-500">
+      Quitado
+    </span>
   )
 }

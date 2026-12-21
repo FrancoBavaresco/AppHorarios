@@ -3,6 +3,8 @@ import { ApiError } from '../../services/api'
 import type { PlanEmployee, Shift, ShiftInput, ShiftType } from '../../types/schedule'
 import { hhmm, shortDate, timeRange, weekdayShort } from '../../utils/dates'
 import { Alert, Button, Field, Modal, SelectField, STAFF_LABEL } from '../ui'
+import ShiftChangeLog from './ShiftChangeLog'
+import type { ShiftChange } from './shiftChanges'
 
 interface Props {
   employees: PlanEmployee[]
@@ -17,9 +19,11 @@ interface Props {
   onSave: (input: ShiftInput) => Promise<void>
   onDelete?: () => Promise<void>
   onClose: () => void
+  /** Cambios de este turno después de publicar (del más nuevo al más viejo). */
+  history?: ShiftChange[]
 }
 
-export default function ShiftDialog({ employees, candidates = [], shiftTypes, shift, initial, published, onSave, onDelete, onClose }: Props) {
+export default function ShiftDialog({ employees, candidates = [], shiftTypes, shift, initial, published, onSave, onDelete, onClose, history = [] }: Props) {
   const usable = shiftTypes.filter((t) => t.active || t.id === shift?.shiftTypeId)
   const [membershipId, setMembershipId] = useState<number | null>(shift ? shift.membershipId : initial.membershipId)
   const vacant = membershipId == null
@@ -177,6 +181,7 @@ export default function ShiftDialog({ employees, candidates = [], shiftTypes, sh
           <textarea id="notes" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)}
                     className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         </div>
+        {history.length > 0 && <ShiftChangeLog list={history} />}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button>
           {onDelete && (
