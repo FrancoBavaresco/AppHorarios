@@ -91,7 +91,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
       <table className="w-full border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-20 min-w-36 border-b border-r border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold">
+            <th scope="col" className="sticky left-0 z-20 min-w-36 border-b border-r border-white/15 bg-weekhead px-3 py-2 text-left font-semibold text-weekhead-text">
               Empleado
             </th>
             {days.map((d) => {
@@ -99,14 +99,14 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
               const holiday = holidays.get(d)
               return (
                 <th key={d} scope="col" data-day={d} aria-current={isToday ? 'date' : undefined} title={holiday ? `Feriado: ${holiday}` : undefined}
-                    className={`min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-indigo-600 text-white' : holiday ? 'bg-emerald-100 text-emerald-800' : isWeekend(d) ? 'bg-slate-100' : 'bg-slate-50'} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
-                  <div className={`uppercase ${isToday ? 'text-white/80' : holiday ? 'text-emerald-700' : 'text-slate-400'}`}>{isToday ? 'hoy' : weekdayShort(d)}</div>
+                    className={`min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-surface text-indigo-600 font-bold' : holiday ? 'bg-emerald-100 text-emerald-800' : isWeekend(d) ? 'bg-weekhead-weekend text-weekhead-text' : 'bg-weekhead text-weekhead-text'} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
+                  <div className={`uppercase ${isToday ? 'text-indigo-600' : holiday ? 'text-emerald-700' : 'opacity-75'}`}>{isToday ? 'hoy' : weekdayShort(d)}</div>
                   {holiday && <span className="sr-only">Feriado: {holiday}</span>}
                   <div className="text-sm">{dayNum(d)}</div>
                 </th>
               )
             })}
-            <th scope="col" className="border-b border-l border-slate-200 bg-slate-50 px-2 text-right font-semibold">Hs</th>
+            <th scope="col" className="border-b border-l border-white/15 bg-weekhead px-2 text-right font-semibold text-weekhead-text">Hs</th>
           </tr>
         </thead>
         <tbody>
