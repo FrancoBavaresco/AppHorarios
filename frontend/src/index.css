@@ -100,6 +100,13 @@ html.dark {
   --color-teal-200: #134e48;
   --color-teal-700: #5eead4;
   --color-teal-800: #99f6e4;
+  /* Etiquetas de alertas por causa */
+  --color-orange-50: #2b1708;
+  --color-orange-200: #5c3212;
+  --color-orange-700: #fdba74;
+  --color-pink-50: #2a0f1d;
+  --color-pink-200: #5b1f3d;
+  --color-pink-700: #f9a8d4;
 }
 body { @apply bg-slate-50 text-slate-900 antialiased; }
 

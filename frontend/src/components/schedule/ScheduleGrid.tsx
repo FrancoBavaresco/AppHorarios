@@ -3,6 +3,7 @@ import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../..
 import { StaffTag } from '../ui'
 import { cellKey, inSelection, type Row, type Selection } from './gridEditing'
 import { changeTooltip, removedKey, type ChangeIndex } from './shiftChanges'
+import { issueKind } from './issueKinds'
 import { dayNum, hhmm, timeRange, isWeekend, todayIso, weekdayShort } from '../../utils/dates'
 
 interface Props {
@@ -121,8 +122,14 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                 return (
                   <td key={d} {...cellProps(e.membershipId, d, ci, `relative h-12 border-b border-slate-100 p-0.5 align-top ${isWeekend(d) ? 'bg-slate-50' : ''}`)}>
                     {warn && (
-                      <span title={warn.map((w) => w.message).join('\n')} aria-label="Alerta de planificación"
-                            className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-amber-500" />
+                      // Un puntito por causa (con el color de la causa), hasta tres
+                      <span title={warn.map((w) => `${issueKind(w.code).label}: ${w.message}`).join('\n')}
+                            aria-label={`Alertas: ${[...new Set(warn.map((w) => issueKind(w.code).label))].join(', ')}`}
+                            className="absolute right-0.5 top-0.5 z-[5] flex gap-0.5">
+                        {[...new Set(warn.map((w) => w.code))].slice(0, 3).map((c) => (
+                          <span key={c} className={`h-2 w-2 rounded-full ring-1 ring-surface ${issueKind(c).dot}`} />
+                        ))}
+                      </span>
                     )}
                     <div className="@container flex h-full min-h-11 flex-col justify-center gap-0.5">
                       {list.map((s) => {
@@ -180,7 +187,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
           ))}
           {showVacants && (
             <tr>
-              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-red-50/60 px-3 py-1 text-left font-medium text-red-800">
+              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-red-50 px-3 py-1 text-left font-medium text-red-800">
                 <div>Vacantes</div>
                 <div className="font-normal text-red-400">Sin asignar</div>
               </th>
