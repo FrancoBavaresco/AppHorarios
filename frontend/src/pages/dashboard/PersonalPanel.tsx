@@ -11,25 +11,20 @@ import type { CalendarShift, CalendarView, Swap } from '../../types/calendar'
 import type { ShiftType } from '../../types/schedule'
 import { addDays, dayPhrase, parseIso, shortDate, timeRange, todayIso } from '../../utils/dates'
 
-/** Panel personal: saludo con el próximo turno, fichaje, próximos turnos y solicitudes de intercambio. El encargado no tiene horario: solo ve los intercambios a aprobar. */
-export default function PersonalPanel({ isManager }: { isManager: boolean }) {
+/** Panel personal del empleado: saludo con el próximo turno, fichaje, próximos turnos y solicitudes de intercambio. El encargado y el dueño ven su propio inicio (ManagerPanel). */
+export default function PersonalPanel() {
   const today = todayIso()
   const [next, setNext] = useState<CalendarView | null>(null)
   const [mine, setMine] = useState<Swap[]>([])
-  const [toApprove, setToApprove] = useState<Swap[]>([])
   // Próximo turno publicado sin límite de días (para cuando no hay nada en los próximos 30)
   const [later, setLater] = useState<{ next: string | null } | null>(null)
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (isManager) {
-      swapsApi.all(true).then(setToApprove).catch(() => {})
-      return
-    }
     calendarApi.view({ from: today, to: addDays(today, 30), mine: true }).then(setNext).catch(() => {})
     swapsApi.mine().then(setMine).catch(() => {})
     calendarApi.around(addDays(today, 1)).then(setLater).catch(() => {})
-  }, [today, isManager])
+  }, [today])
 
   const types = new Map((next?.shiftTypes ?? []).map((t) => [t.id, t]))
   const now = new Date()
@@ -40,23 +35,10 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
   const toAnswer = mine.filter((w) => w.canAccept)
   const waiting = mine.filter((w) => w.canCancel)
 
-  if (isManager) return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">Intercambios esperando tu aprobación</h2>
-          <p className="text-sm text-slate-500">Los empleados proponen intercambios de turnos y vos los aprobás o rechazás.</p>
-        </div>
-        <span className={`text-2xl font-bold tabular-nums ${toApprove.length ? 'text-indigo-600' : 'text-slate-400'}`}>{toApprove.length}</span>
-        <Link to="/swaps" className="text-sm font-medium text-indigo-600 hover:underline">Ver intercambios</Link>
-      </div>
-    </Card>
-  )
-
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-3"><NextShiftHero view={next} types={types} later={later?.next ?? null} /></div>
-      {!isManager && <UpcomingVacation />}
+      <UpcomingVacation />
       <Card className="lg:col-span-3">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-semibold">Tus próximos turnos</h2>

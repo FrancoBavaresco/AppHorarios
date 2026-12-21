@@ -1,28 +1,47 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { clearBranding, loadBranding, useBranding } from '../utils/branding'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Icon } from '../components/dashboard/icons'
 import NotificationBell from '../components/NotificationBell'
 import ThemeToggle from '../components/ThemeToggle'
 import { manages } from '../types/auth'
 import { useAuth } from '../hooks/useAuth'
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-2 text-[15px] font-semibold ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
+  `rounded-md px-2.5 py-2 text-[15px] font-semibold lg:px-2 ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
 
-/** Menú del encargado: primero lo de planificación y personal, después el resto. */
-const MANAGER_MENU: [string, string][] = [
-  ['/', 'Inicio'], ['/branches', 'Sucursales'], ['/templates', 'Horarios'], ['/alerts', 'Alertas'], ['/employees', 'Empleados'], ['/swaps', 'Intercambios'], ['/vacations', 'Vacaciones'],
-  ['/team', 'Compañeros'], ['/hours', 'Horas'], ['/statistics', 'Estadísticas'], ['/settings', 'Empresa'],
+interface MenuGroup { title: string; items: [string, string][] }
+
+/** Menú por grupos: en pantallas grandes, una fila con separadores; en chicas, un panel desplegable con títulos. */
+const MANAGER_MENU: MenuGroup[] = [
+  { title: 'General', items: [['/', 'Inicio']] },
+  { title: 'Planificación', items: [['/branches', 'Sucursales'], ['/templates', 'Horarios'], ['/alerts', 'Alertas']] },
+  { title: 'Personal', items: [['/employees', 'Empleados'], ['/team', 'Compañeros']] },
+  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/swaps', 'Intercambios']] },
+  { title: 'Control', items: [['/hours', 'Horas'], ['/statistics', 'Estadísticas']] },
+  { title: 'Configuración', items: [['/settings', 'Empresa']] },
 ]
-const EMPLOYEE_MENU: [string, string][] = [
-  ['/', 'Inicio'], ['/my-schedule', 'Mi horario'], ['/team', 'Compañeros'], ['/swaps', 'Intercambios'], ['/vacations', 'Vacaciones'],
-  ['/hours', 'Horas'], ['/statistics', 'Estadísticas'],
+const EMPLOYEE_MENU: MenuGroup[] = [
+  { title: 'General', items: [['/', 'Inicio'], ['/my-schedule', 'Mi horario']] },
+  { title: 'Personal', items: [['/team', 'Compañeros']] },
+  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/swaps', 'Intercambios']] },
+  { title: 'Control', items: [['/hours', 'Horas'], ['/statistics', 'Estadísticas']] },
 ]
+
+/** Sección actual para el botón del menú en pantallas chicas (la ruta más larga que coincide). */
+function currentLabel(groups: MenuGroup[], path: string) {
+  const all = groups.flatMap((g) => g.items)
+  const hit = all.filter(([to]) => to === '/' ? path === '/' : path === to || path.startsWith(to + '/'))
+    .sort((a, b) => b[0].length - a[0].length)[0]
+  return hit?.[1] ?? 'Menú'
+}
 
 export default function AppLayout() {
   const { me, logout, switchCompany } = useAuth()
   const { logoUrl } = useBranding()
   const companyId = me?.companyId
+  const { pathname } = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
   // Apariencia de la empresa activa (colores y logo); al salir, la de la app
   useEffect(() => {
     if (companyId == null) return
@@ -30,6 +49,7 @@ export default function AppLayout() {
     return () => clearBranding()
   }, [companyId])
   if (!me) return null
+  const menu = manages(me.role) ? MANAGER_MENU : EMPLOYEE_MENU
 
   return (
     <div className="min-h-svh">
@@ -61,10 +81,36 @@ export default function AppLayout() {
           </div>
         </div>
         <div className="border-b border-slate-300 bg-surface">
-          <nav className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 py-2">
-            {(manages(me.role) ? MANAGER_MENU : EMPLOYEE_MENU).map(([to, label]) => (
-              <NavLink key={to} to={to} end={to === '/'} className={linkCls}>{label}</NavLink>
-            ))}
+          <nav aria-label="Principal" className="mx-auto max-w-6xl px-4 py-2">
+            <div className="hidden flex-wrap items-center gap-y-1 lg:flex">
+              {menu.map((g, i) => (
+                <div key={g.title} role="group" aria-label={g.title} className="flex items-center gap-0.5">
+                  {i > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-slate-300" />}
+                  {g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={linkCls}>{label}</NavLink>)}
+                </div>
+              ))}
+            </div>
+            <div className="lg:hidden">
+              <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-controls="mobile-menu"
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-[15px] font-semibold text-slate-900 hover:bg-slate-100">
+                <Icon name={menuOpen ? 'close' : 'menu'} className="h-5 w-5 text-slate-600" />
+                <span className="text-slate-500">Menú</span>
+                <span aria-hidden className="text-slate-300">/</span>
+                <span className="truncate text-indigo-700">{currentLabel(menu, pathname)}</span>
+              </button>
+              {menuOpen && (
+                <div id="mobile-menu" className="grid gap-4 pt-2 pb-3 sm:grid-cols-2 md:grid-cols-3">
+                  {menu.map((g) => (
+                    <div key={g.title} role="group" aria-label={g.title}>
+                      <p className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{g.title}</p>
+                      <div className="flex flex-col">
+                        {g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)} className={linkCls}>{label}</NavLink>)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </nav>
         </div>
       </header>
