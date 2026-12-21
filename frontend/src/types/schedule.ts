@@ -175,3 +175,19 @@ export interface ScheduleStats {
   days: { date: string; people: number; hours: number; vacant: number }[]
   types: { shiftTypeId: number | null; name: string; color: string; shifts: number; hours: number }[]
 }
+
+/** Página «Alertas»: alertas del mes de una sucursal (sin calendario ⇒ scheduleId null). */
+export interface BranchAlerts {
+  branchId: number
+  branchName: string
+  scheduleId: number | null
+  status: 'DRAFT' | 'PUBLISHED' | null
+  version: number
+  issues: Issue[]
+}
+
+export interface MonthAlerts {
+  year: number
+  month: number
+  branches: BranchAlerts[]
+}

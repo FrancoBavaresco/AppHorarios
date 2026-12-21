@@ -14,6 +14,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,8 +59,17 @@ class AdminPanelIntegrationTest {
         register("Soporte " + suffix, ADMIN);
         String clientEmail = "dueno-" + suffix + "@test.com";
         String client = register("Cliente " + suffix, clientEmail);
-        call(post("/api/employees"), client, """
-            {"firstName":"Zoe","lastName":"Privada","email":"zoe-%s@test.com"}""".formatted(suffix)).andExpect(status().isCreated());
+        long zoe = body(call(post("/api/employees"), client, """
+            {"firstName":"Zoe","lastName":"Privada","email":"zoe-%s@test.com"}""".formatted(suffix)).andExpect(status().isCreated()))
+                .get("employee").get("id").asLong();
+        // Un turno de Zoe sola este mes: genera una alerta «una sola persona» con su nombre en el mensaje
+        YearMonth month = YearMonth.now(ZoneId.of("America/Argentina/Buenos_Aires"));
+        long branch = body(call(get("/api/branches"), client, null)).get(0).get("id").asLong();
+        long type = body(call(get("/api/shift-types"), client, null)).get(0).get("id").asLong();
+        long sched = body(call(post("/api/schedules"), client, "{\"branchId\":%d,\"year\":%d,\"month\":%d}"
+                .formatted(branch, month.getYear(), month.getMonthValue())).andExpect(status().isCreated())).get("schedule").get("id").asLong();
+        call(post("/api/schedules/" + sched + "/shifts"), client, "{\"membershipId\":%d,\"workDate\":\"%s\",\"shiftTypeId\":%d}"
+                .formatted(zoe, month.atEndOfMonth(), type)).andExpect(status().isCreated());
 
         // Sin sesión, con contraseña errónea o con un correo no habilitado: nada
         call(get("/api/admin/companies"), null, null).andExpect(status().isUnauthorized());
@@ -95,6 +106,8 @@ class AdminPanelIntegrationTest {
                 .andExpect(jsonPath("$.people.owners").value(1))
                 .andExpect(jsonPath("$.people.invited").value(1))
                 .andExpect(jsonPath("$.branches.length()").value(1))
+                // Alertas del mes: solo cantidades por tipo, nunca el mensaje (que nombra a Zoe)
+                .andExpect(jsonPath("$.branches[0].alerts.ALONE").value(1))
                 .andExpect(jsonPath("$.findings").isArray())
                 .andReturn().getResponse().getContentAsString();
         assertThat(detail).doesNotContain("Zoe", "Privada", "zoe-", clientEmail, "Ana");
