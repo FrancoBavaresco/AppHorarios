@@ -6,11 +6,31 @@ import { ApiError } from '../../services/api'
 import { adminApi, adminToken, type ActionResult, type CompanyDetail, type CompanyRow, type MonthStatus } from '../../services/admin'
 import { formatDateTime } from '../../utils/format'
 import { actionLabels } from '../../utils/history'
+import { issueKind } from '../../components/schedule/issueKinds'
 
 /**
  * Panel de soporte de la plataforma (nivel 1): lista de empresas y diagnóstico, solo lectura y sin datos personales.
  * Sesión propia (contraseña + código de app autenticadora), separada de la de empresa.
  */
+/** Cantidad de alertas del mes por tipo (sin nombres: el nivel 1 no muestra datos personales). */
+function AlertCounts({ alerts }: { alerts?: Record<string, number> }) {
+  const list = Object.entries(alerts ?? {})
+  const total = list.reduce((n, [, c]) => n + c, 0)
+  return (
+    <span className="flex w-full flex-wrap items-center gap-1.5 text-xs">
+      {total === 0 ? <span className="text-green-700">Sin alertas este mes</span> : (
+        <>
+          <span className="font-medium text-slate-600">{total} {total === 1 ? 'alerta' : 'alertas'}:</span>
+          {list.map(([code, n]) => {
+            const k = issueKind(code)
+            return <span key={code} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ${k.tag}`}><span aria-hidden className={`h-2 w-2 rounded-full ${k.dot}`} />{k.label} {n}</span>
+          })}
+        </>
+      )}
+    </span>
+  )
+}
+
 export default function AdminPage() {
   const [authed, setAuthed] = useState(!!adminToken.get())
   const [email, setEmail] = useState<string | null>(null)
@@ -266,13 +286,14 @@ function Company({ onLogout }: { onLogout: () => void }) {
       </div>
 
       <Card className="p-0">
-        <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Sucursales y horarios</h2>
+        <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Sucursales y horarios <span className="text-xs font-normal text-slate-500">· alertas del mes actual, solo cantidades</span></h2>
         <ul className="divide-y divide-slate-100">
           {data.branches.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
               <span className="font-medium">{b.name}{!b.active && <span className="ml-2 text-xs text-slate-400">(desactivada)</span>}
                 <span className="ml-2 text-xs font-normal text-slate-500">{b.staff} {b.staff === 1 ? 'empleado' : 'empleados'}</span></span>
               <span className="flex flex-wrap gap-1.5"><MonthPill m={b.current} /><MonthPill m={b.next} /></span>
+              <AlertCounts alerts={b.alerts} />
             </li>
           ))}
         </ul>

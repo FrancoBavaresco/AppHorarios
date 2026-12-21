@@ -4,6 +4,8 @@ import com.shiftmanager.audit.AuditService;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.LoginThrottle;
 import com.shiftmanager.notification.Mailer;
+import com.shiftmanager.scheduling.ScheduleIssuesService;
+import com.shiftmanager.scheduling.ScheduleRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Nivel 1 del panel de soporte: cifras y estados de cada empresa, SIN datos personales (ni nombres ni correos del
@@ -35,7 +38,9 @@ public class AdminService {
 
     public record MonthStatus(int year, int month, String status, Integer version, Instant publishedAt) {}
 
-    public record BranchStatus(Long id, String name, boolean active, long staff, MonthStatus current, MonthStatus next) {}
+    /** alerts: cantidad de alertas de planificación del mes actual por tipo (código), sin nombres ni mensajes. */
+    public record BranchStatus(Long id, String name, boolean active, long staff, MonthStatus current, MonthStatus next,
+                               Map<String, Long> alerts) {}
 
     public record Activity(String action, String entityType, Instant at) {}
 
@@ -60,8 +65,13 @@ public class AdminService {
     private final Mailer mailer;
     private final LoginThrottle throttle;
     private final AuditService audit;
+    private final ScheduleRepository schedules;
+    private final ScheduleIssuesService issues;
 
-    public AdminService(JdbcTemplate db, Mailer mailer, LoginThrottle throttle, AuditService audit) {
+    public AdminService(JdbcTemplate db, Mailer mailer, LoginThrottle throttle, AuditService audit,
+                        ScheduleRepository schedules, ScheduleIssuesService issues) {
+        this.schedules = schedules;
+        this.issues = issues;
         this.db = db;
         this.mailer = mailer;
         this.throttle = throttle;
@@ -104,7 +114,7 @@ public class AdminService {
                     where a.branch_id = b.id and a.end_date is null and m.active and m.role = 'EMPLOYEE') as staff
                 from branches b where b.company_id = ? order by b.active desc, lower(b.name)
                 """, (rs, i) -> new BranchStatus(rs.getLong(1), rs.getString(2), rs.getBoolean(3), rs.getLong(4),
-                        month(rs.getLong(1), now), month(rs.getLong(1), next)), id);
+                        month(rs.getLong(1), now), month(rs.getLong(1), next), alertCounts(id, rs.getLong(1), now)), id);
 
         long openInv = count("""
                 select count(*) from invitations where company_id = ? and accepted_at is null and revoked_at is null and expires_at > now()
@@ -133,6 +143,14 @@ public class AdminService {
         audit.record(null, adminUserId, "ADMIN_VIEW_COMPANY", "Company", id, Map.of("company", c.name()));
         return new CompanyDetail(c, people, branches, openInv, expiredInv, pendingJoin, locked, mailOff, mailer.enabled(),
                 activity, findings);
+    }
+
+    /** Solo cuenta por código: los mensajes llevan nombres de personas y no salen del nivel 1. */
+    private Map<String, Long> alertCounts(Long companyId, Long branchId, YearMonth period) {
+        Map<String, Long> out = new TreeMap<>();
+        schedules.findByBranchAndPeriod(branchId, (short) period.getYear(), (short) period.getMonthValue())
+                .ifPresent(s -> issues.issues(s, companyId).forEach(i -> out.merge(i.code(), 1L, Long::sum)));
+        return out;
     }
 
     private List<Finding> findings(CompanyRow c, People p, List<BranchStatus> branches, long expiredInv, long pendingJoin,
