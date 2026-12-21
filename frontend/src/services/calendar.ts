@@ -17,6 +17,8 @@ export const calendarApi = {
     if (q.mine) p.set('mine', 'true')
     return api<CalendarView>(`/calendar?${p}`)
   },
+  /** Próximo (desde la fecha) y último día con turno propio publicado. */
+  around: (date: string) => api<{ next: string | null; previous: string | null }>(`/calendar/mine/around?date=${date}`),
 }
 
 const json = (body: unknown) => JSON.stringify(body)

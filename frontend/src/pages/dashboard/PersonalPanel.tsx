@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import ClockCard from '../../components/hours/ClockCard'
-import { Card } from '../../components/ui'
+import { Card, InfoNote } from '../../components/ui'
 import { calendarApi, swapsApi } from '../../services/calendar'
 import { useAuth } from '../../hooks/useAuth'
 import type { CalendarShift, CalendarView, Swap } from '../../types/calendar'
 import type { ShiftType } from '../../types/schedule'
-import { addDays, parseIso, shortDate, timeRange, todayIso } from '../../utils/dates'
+import { addDays, dayPhrase, parseIso, shortDate, timeRange, todayIso } from '../../utils/dates'
 
 /** Panel personal: saludo con el próximo turno, fichaje, próximos turnos y solicitudes de intercambio. El encargado no tiene horario: solo ve los intercambios a aprobar. */
 export default function PersonalPanel({ isManager }: { isManager: boolean }) {
@@ -14,6 +14,9 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
   const [next, setNext] = useState<CalendarView | null>(null)
   const [mine, setMine] = useState<Swap[]>([])
   const [toApprove, setToApprove] = useState<Swap[]>([])
+  // Próximo turno publicado sin límite de días (para cuando no hay nada en los próximos 30)
+  const [later, setLater] = useState<{ next: string | null } | null>(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     if (isManager) {
@@ -22,6 +25,7 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
     }
     calendarApi.view({ from: today, to: addDays(today, 30), mine: true }).then(setNext).catch(() => {})
     swapsApi.mine().then(setMine).catch(() => {})
+    calendarApi.around(addDays(today, 1)).then(setLater).catch(() => {})
   }, [today, isManager])
 
   const types = new Map((next?.shiftTypes ?? []).map((t) => [t.id, t]))
@@ -48,14 +52,20 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <div className="lg:col-span-3"><NextShiftHero view={next} types={types} /></div>
+      <div className="lg:col-span-3"><NextShiftHero view={next} types={types} later={later?.next ?? null} /></div>
       <Card className="lg:col-span-3">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-semibold">Tus próximos turnos</h2>
           <Link to="/my-schedule" className="text-sm font-medium text-indigo-600 hover:underline">Ver mi horario</Link>
         </div>
         {!next ? <p className="text-sm text-slate-500">Cargando…</p> : upcoming.length === 0 ? (
-          <p className="text-sm text-slate-500">No tenés turnos publicados en los próximos 14 días.</p>
+          later?.next ? (
+            <InfoNote action="Ver en mi horario" onAction={() => navigate('/my-schedule')}>
+              No tenés turnos en las próximas dos semanas. El próximo es <strong>{dayPhrase(later.next)}</strong>.
+            </InfoNote>
+          ) : (
+            <InfoNote>No tenés más turnos publicados por ahora. Cuando tu encargado publique el horario te va a llegar un aviso.</InfoNote>
+          )
         ) : (
           <ul className="divide-y divide-slate-200">
             {upcoming.map((s) => {
@@ -110,7 +120,7 @@ function dayLabel(iso: string, today: string) {
 }
 
 /** Lo primero que ve el empleado: «Hola, nombre» y su próximo turno publicado (o el que está en curso), con la sucursal. */
-function NextShiftHero({ view, types }: { view: CalendarView | null; types: Map<number, ShiftType> }) {
+function NextShiftHero({ view, types, later }: { view: CalendarView | null; types: Map<number, ShiftType>; later: string | null }) {
   const { me } = useAuth()
   const now = new Date()
   const today = todayIso()
@@ -124,7 +134,15 @@ function NextShiftHero({ view, types }: { view: CalendarView | null; types: Map<
       <p className="mt-1 text-sm text-white/80">{me?.companyName}</p>
       <div className="mt-5 rounded-xl bg-white/10 p-4">
         {!view ? <p className="text-white/80">Buscando tu próximo turno…</p> : !shift ? (
-          <p className="text-white/90">No tenés turnos publicados en los próximos 30 días.</p>
+          later && later > addDays(today, 30) ? (
+            <>
+              <p className="text-xs font-semibold uppercase tracking-wide text-white/75">Tu próximo turno</p>
+              <p className="mt-1 text-lg font-semibold">{dayPhrase(later).replace(/^el /, '').replace(/^./, (c) => c.toUpperCase())}</p>
+              <p className="text-sm text-white/80">No tenés turnos en el próximo mes. <Link to="/my-schedule" className="font-semibold underline">Ver en mi horario</Link></p>
+            </>
+          ) : (
+            <p className="text-white/90">No tenés más turnos publicados por ahora. Cuando tu encargado publique el horario te va a llegar un aviso.</p>
+          )
         ) : (
           <>
             <p className="text-xs font-semibold uppercase tracking-wide text-white/75">{working ? 'Tu turno de hoy · en curso' : 'Tu próximo turno'}</p>

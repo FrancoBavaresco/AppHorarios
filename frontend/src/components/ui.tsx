@@ -33,6 +33,19 @@ export function Alert({ children }: { children: ReactNode }) {
   return <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{children}</div>
 }
 
+/** Cartelito informativo (no es un error): explica por qué algo está vacío y, si sirve, ofrece adónde ir. */
+export function InfoNote({ children, action, onAction }: { children: ReactNode; action?: string; onAction?: () => void }) {
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800">
+      <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white">i</span>
+      <p className="min-w-0 flex-1">{children}</p>
+      {action && onAction && (
+        <button type="button" onClick={onAction} className="shrink-0 font-semibold text-sky-700 underline-offset-2 hover:underline">{action} →</button>
+      )}
+    </div>
+  )
+}
+
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-xl border border-slate-200 bg-surface p-6 shadow-sm ${className}`}>{children}</div>
 }

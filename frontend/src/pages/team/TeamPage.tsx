@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
 import ScheduleGrid from '../../components/schedule/ScheduleGrid'
-import { Alert, Card } from '../../components/ui'
+import { Alert, InfoNote } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { ApiError } from '../../services/api'
 import { calendarApi } from '../../services/calendar'
 import type { CalendarShift, CalendarView } from '../../types/calendar'
 import type { PlanEmployee, Shift } from '../../types/schedule'
 import { manages } from '../../types/auth'
-import { addDays, lastDayOfMonth, mondayOf, monthLabel, shiftMonth, shortDate, todayIso } from '../../utils/dates'
+import { addDays, dayPhrase, lastDayOfMonth, mondayOf, monthLabel, monthName, shiftMonth, shortDate, todayIso, ymOf } from '../../utils/dates'
 
 type Period = 'month' | 'week'
 
@@ -81,6 +81,24 @@ export default function TeamPage() {
   const shifts: Shift[] = (data?.shifts ?? []).map((s) => ({ ...s, startsAt: null, endsAt: null }))
   const branches = data?.branches ?? []
   const branchName = branches.find((b) => b.id === branchId)?.name
+  const isManager = manages(me?.role)
+
+  // Planilla vacía: al empleado se le indica cuándo es su próximo turno publicado para saltar a ese período
+  const [nextMine, setNextMine] = useState<string | null>(null)
+  // Sin ningún turno publicado en el período (las filas del personal fijo aparecen igual, vacías)
+  const empty = !!data && (employees.length === 0 || data.shifts.length === 0)
+  useEffect(() => {
+    setNextMine(null)
+    if (!empty || isManager) return
+    let stale = false
+    calendarApi.around(from).then((r) => { if (!stale) setNextMine(r.next) }).catch(() => {})
+    return () => { stale = true }
+  }, [empty, isManager, from])
+  const periodName = period === 'month' ? `En ${monthName(ym.month)}` : from <= today && today <= to ? 'Esta semana' : `Del ${shortDate(from)} al ${shortDate(to)}`
+  function goTo(iso: string) {
+    if (period === 'month') setYm(ymOf(iso))
+    else setWeek(mondayOf(iso))
+  }
 
   return (
     <div className="space-y-4">
@@ -120,8 +138,17 @@ export default function TeamPage() {
       </div>
 
       {error && <Alert>{error}</Alert>}
-      {!data ? <p className="text-slate-500">Cargando…</p> : employees.length === 0 ? (
-        <Card><p className="text-sm text-slate-500">No hay turnos publicados en {branchName ?? 'esta sucursal'} para este período.</p></Card>
+      {!data ? <p className="text-slate-500">Cargando…</p> : empty ? (
+        nextMine && nextMine > to ? (
+          <InfoNote action={period === 'month' ? `Ver ${monthName(ymOf(nextMine).month)}` : 'Ver esa semana'} onAction={() => goTo(nextMine)}>
+            {periodName} todavía no hay turnos publicados en {branchName ?? 'esta sucursal'}. Tu próximo turno es <strong>{dayPhrase(nextMine)}</strong>.
+          </InfoNote>
+        ) : (
+          <InfoNote>
+            {periodName} todavía no hay turnos publicados en {branchName ?? 'esta sucursal'}.{' '}
+            {isManager ? 'Se ven acá cuando publicás el horario desde Sucursales.' : 'Cuando tu encargado publique el horario te va a llegar un aviso.'}
+          </InfoNote>
+        )
       ) : (
         <div ref={gridRef}><ScheduleGrid days={days} employees={employees} shifts={shifts} shiftTypes={data.shiftTypes} issues={[]} editable={false}
                       onShiftClick={(s) => { const c = byId.get(s.id); if (c?.swappable) setSwapWith(c) }} /></div>

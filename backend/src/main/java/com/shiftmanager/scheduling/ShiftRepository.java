@@ -58,6 +58,22 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             """)
     List<Shift> findForCalendar(Long companyId, LocalDate from, LocalDate to, boolean publishedOnly, Long branchId);
 
+    /** Primer día con turno de trabajo propio publicado desde esa fecha (para avisar «tu próximo turno es…»). */
+    @Query("""
+            select min(s.workDate) from Shift s where s.membership.id = :membershipId and s.dayOff = false
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+              and s.scheduleId in (select sc.id from Schedule sc where sc.status = com.shiftmanager.scheduling.Schedule.Status.PUBLISHED) and s.workDate >= :from
+            """)
+    LocalDate nextPublishedWorkDate(Long membershipId, LocalDate from);
+
+    /** Último día con turno de trabajo propio publicado antes de esa fecha. */
+    @Query("""
+            select max(s.workDate) from Shift s where s.membership.id = :membershipId and s.dayOff = false
+              and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+              and s.scheduleId in (select sc.id from Schedule sc where sc.status = com.shiftmanager.scheduling.Schedule.Status.PUBLISHED) and s.workDate < :before
+            """)
+    LocalDate lastPublishedWorkDate(Long membershipId, LocalDate before);
+
     /** Turnos publicados de personas activas que empiezan en (from, to] y todavía no se recordaron. */
     @Query("""
             select s from Shift s join fetch s.membership m join fetch m.user u
