@@ -317,7 +317,7 @@ export default function ScheduleEditorPage() {
             </div>
           )}
           <ScheduleGrid days={gridDays} employees={data.employees}
-                        shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere}
+                        shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere} vacations={data.vacations}
                         editing={{ selection: sel, copied, onPointer, onOpen: open }} changes={changeIndex} />
           <GridToolbar selectionLabel={selectionLabel} single={single} clipLabel={clip?.label ?? null} templates={templates}
                        multi={multi} pasteMode={pasteMode} busy={busy} note={note}
@@ -336,7 +336,7 @@ export default function ScheduleEditorPage() {
           </span>
         ))}
         <Link to="/templates" className="font-medium text-indigo-600 hover:underline">Editar plantillas</Link>
-        <span>⁺ termina al día siguiente · <span className="inline-flex gap-0.5 align-middle"><span className="h-2 w-2 rounded-full bg-violet-500" /><span className="h-2 w-2 rounded-full bg-orange-500" /><span className="h-2 w-2 rounded-full bg-sky-500" /></span> alertas (el color indica la causa) · <span className="inline-block h-3 w-3 rounded-sm border-t-4 border-emerald-500 bg-emerald-100 align-middle" /> feriado · <span className="inline-block h-3 w-4 rounded border border-dashed border-slate-400 align-middle" /> en otra sucursal</span>
+        <span>⁺ termina al día siguiente · <span className="inline-flex gap-0.5 align-middle"><span className="h-2 w-2 rounded-full bg-violet-500" /><span className="h-2 w-2 rounded-full bg-orange-500" /><span className="h-2 w-2 rounded-full bg-sky-500" /></span> alertas (el color indica la causa) · <span className="inline-block h-3 w-3 rounded-sm border-t-4 border-emerald-500 bg-emerald-100 align-middle" /> feriado · <span className="inline-block h-3 w-3 rounded-sm border-l-4 border-vacation-bar bg-vacation align-middle" /> vacaciones · <span className="inline-block h-3 w-4 rounded border border-dashed border-slate-400 align-middle" /> en otra sucursal</span>
       </div>
 
       <Card className="scroll-mt-4 p-0">

@@ -82,6 +82,8 @@ export interface ScheduleDetail {
   elsewhere: ExternalShift[]
   /** Personal que rota sin fila en este calendario: se puede agregar. */
   candidates: PlanEmployee[]
+  /** Vacaciones aprobadas de las personas de la planilla que tocan el mes. */
+  vacations?: import('./vacation').VacationRange[]
 }
 
 export interface ShiftInput {

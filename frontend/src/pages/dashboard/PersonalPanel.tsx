@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import ClockCard from '../../components/hours/ClockCard'
 import { Card, InfoNote } from '../../components/ui'
 import { calendarApi, swapsApi } from '../../services/calendar'
+import { vacationsApi } from '../../services/vacations'
+import type { Vacation } from '../../types/vacation'
+import { formatDate } from '../../utils/format'
 import { useAuth } from '../../hooks/useAuth'
 import type { CalendarShift, CalendarView, Swap } from '../../types/calendar'
 import type { ShiftType } from '../../types/schedule'
@@ -53,6 +56,7 @@ export default function PersonalPanel({ isManager }: { isManager: boolean }) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-3"><NextShiftHero view={next} types={types} later={later?.next ?? null} /></div>
+      {!isManager && <UpcomingVacation />}
       <Card className="lg:col-span-3">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-semibold">Tus próximos turnos</h2>
@@ -170,4 +174,26 @@ function longDay(iso: string, today: string) {
   if (iso === today) return `Hoy · ${label}`
   if (iso === addDays(today, 1)) return `Mañana · ${label}`
   return label[0].toUpperCase() + label.slice(1)
+}
+
+/** Próximas vacaciones propias (aprobadas o pendientes) o las que están en curso. */
+function UpcomingVacation() {
+  const today = todayIso()
+  const [list, setList] = useState<Vacation[]>([])
+  useEffect(() => { vacationsApi.mine().then(setList).catch(() => {}) }, [])
+  const v = list.filter((x) => (x.status === 'APPROVED' || x.status === 'PENDING') && x.endsOn >= today)
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0]
+  if (!v) return null
+  const now = v.startsOn <= today
+  const approved = v.status === 'APPROVED'
+  return (
+    <Link to="/vacations" className={`flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 lg:col-span-3 ${approved ? 'border-l-4 border-vacation-bar bg-vacation text-vacation-text' : 'border border-amber-200 bg-amber-50 text-amber-800'}`}>
+      <span aria-hidden className="text-2xl">{approved ? '🌴' : '⏳'}</span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{now && approved ? 'Estás de vacaciones' : approved ? 'Tus próximas vacaciones' : 'Pediste vacaciones'}</p>
+        <p className="text-sm">Del {formatDate(v.startsOn)} al {formatDate(v.endsOn)} · {v.days} días{approved ? '' : ' · esperando aprobación'}</p>
+      </div>
+      <span className="text-sm font-semibold">Ver →</span>
+    </Link>
+  )
 }

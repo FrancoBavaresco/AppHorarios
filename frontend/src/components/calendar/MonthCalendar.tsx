@@ -13,6 +13,8 @@ interface Props {
   onShiftClick?: (s: CalendarShift) => void
   /** Sucursal propia: los turnos en otra se marcan con un cartelito. */
   homeBranchId?: number | null
+  /** Vacaciones aprobadas propias: el día se pinta y dice «Vacaciones». */
+  vacations?: { startsOn: string; endsOn: string }[]
 }
 
 export type DayTone = 'today' | 'past' | 'work' | 'free'
@@ -61,7 +63,7 @@ export function HolidayTag({ name, full = false }: { name: string; full?: boolea
 }
 
 /** Referencia de colores debajo del calendario. */
-export function DayLegend({ otherBranches = false, holidays = false }: { otherBranches?: boolean; holidays?: boolean }) {
+export function DayLegend({ otherBranches = false, holidays = false, vacations = false }: { otherBranches?: boolean; holidays?: boolean; vacations?: boolean }) {
   const items: [DayTone, string][] = [['today', 'Hoy'], ['work', 'Con turno'], ['free', 'Libre o franco'], ['past', 'Ya pasó']]
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Referencia de colores">
@@ -75,6 +77,11 @@ export function DayLegend({ otherBranches = false, holidays = false }: { otherBr
           <span aria-hidden className="h-3.5 w-3.5 rounded border-2 border-emerald-500 bg-emerald-100" />Feriado
         </li>
       )}
+      {vacations && (
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-3.5 w-3.5 rounded border-l-4 border-vacation-bar bg-vacation" />Vacaciones
+        </li>
+      )}
       {otherBranches && (
         <li className="inline-flex items-center gap-1.5">
           <span aria-hidden className="h-3.5 w-3.5 rounded border-2 border-amber-500" />En otra sucursal
@@ -84,8 +91,17 @@ export function DayLegend({ otherBranches = false, holidays = false }: { otherBr
   )
 }
 
+/** Cartelito de vacaciones aprobadas. */
+export function VacationTag({ full = false }: { full?: boolean }) {
+  return (
+    <span className={`inline-flex items-center rounded border-l-4 border-vacation-bar bg-vacation py-0.5 font-semibold leading-none text-vacation-text ${full ? 'px-2 text-xs' : 'px-1 text-[9px] sm:text-[11px]'}`}>
+      Vacaciones
+    </span>
+  )
+}
+
 /** Calendario mensual clásico (lunes a domingo) con los turnos de cada día. */
-export default function MonthCalendar({ year, month, shifts, shiftTypes, showBranch, onShiftClick, homeBranchId }: Props) {
+export default function MonthCalendar({ year, month, shifts, shiftTypes, showBranch, onShiftClick, homeBranchId, vacations = [] }: Props) {
   const types = new Map(shiftTypes.map((t) => [t.id, t]))
   const byDay = new Map<string, CalendarShift[]>()
   shifts.forEach((s) => byDay.set(s.workDate, [...(byDay.get(s.workDate) ?? []), s]))
@@ -107,9 +123,10 @@ export default function MonthCalendar({ year, month, shifts, shiftTypes, showBra
             const tone = dayTone(d, today, list)
             const elsewhere = otherBranch(list, homeBranchId)
             const holiday = inMonth ? holidays.get(d) : undefined
+            const vacation = inMonth && vacations.some((v) => d >= v.startsOn && d <= v.endsOn)
             return (
               <div key={d} aria-current={tone === 'today' ? 'date' : undefined}
-                   className={`@container flex min-h-20 flex-col border-r border-slate-200 p-1 last:border-r-0 sm:min-h-24 ${!inMonth ? 'bg-day-outside' : holiday && tone === 'free' ? 'bg-emerald-50' : TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
+                   className={`@container flex min-h-20 flex-col border-r border-slate-200 p-1 last:border-r-0 sm:min-h-24 ${!inMonth ? 'bg-day-outside' : vacation && tone !== 'today' ? 'bg-vacation' : holiday && tone === 'free' ? 'bg-emerald-50' : TONE_CELL[tone]} ${elsewhere && tone !== 'today' ? 'ring-2 ring-inset ring-amber-500' : ''} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
                 {elsewhere && <div className="mb-0.5 flex sm:hidden"><BranchTag name={elsewhere} compact /></div>}
                 <div className={`mb-1 flex items-center justify-end gap-1 text-xs ${!inMonth ? 'text-slate-300' : tone === 'past' ? 'text-slate-400' : 'text-slate-600'}`}>
                   {elsewhere && <span className="mr-auto hidden min-w-0 sm:inline-flex"><BranchTag name={elsewhere} /></span>}
@@ -120,6 +137,7 @@ export default function MonthCalendar({ year, month, shifts, shiftTypes, showBra
                 </div>
                 {holiday && <div className="mb-0.5 flex"><HolidayTag name={holiday} /></div>}
                 <div className={`flex flex-1 flex-col justify-center gap-1 ${tone === 'past' ? 'opacity-60' : ''}`}>
+                  {vacation && list.length === 0 && <div className="flex justify-center"><VacationTag /></div>}
                   {list.map((s) => (
                     <ShiftChip key={s.id} shift={s} types={types} showBranch={showBranch} centered
                                onClick={onShiftClick ? () => onShiftClick(s) : undefined} />

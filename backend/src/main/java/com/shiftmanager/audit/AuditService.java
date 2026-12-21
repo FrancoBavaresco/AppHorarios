@@ -40,7 +40,7 @@ public class AuditService {
     /** Historial de una entidad dentro de una empresa, del más reciente al más antiguo. */
     @Transactional(readOnly = true)
     public List<AuditEntry> history(Long companyId, String entityType, Long entityId) {
-        List<AuditLog> logs = repo.findByCompanyIdAndEntityTypeAndEntityIdOrderByCreatedAtDesc(companyId, entityType, entityId);
+        List<AuditLog> logs = repo.findByCompanyIdAndEntityTypeAndEntityIdOrderByCreatedAtDescIdDesc(companyId, entityType, entityId);
         Set<Long> actorIds = logs.stream().map(AuditLog::getActorUserId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> names = users.findAllById(actorIds).stream()
                 .collect(Collectors.toMap(User::getId, u -> u.getFirstName() + " " + u.getLastName()));

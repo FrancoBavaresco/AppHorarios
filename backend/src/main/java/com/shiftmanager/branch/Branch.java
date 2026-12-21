@@ -21,6 +21,10 @@ public class Branch extends AuditedEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Cuántas personas de esta sucursal pueden estar de vacaciones a la vez (módulo vacation). */
+    @Column(name = "max_on_vacation", nullable = false)
+    private int maxOnVacation = 1;
+
     protected Branch() {}
 
     public Branch(Long companyId, String name, String address) {
@@ -39,4 +43,6 @@ public class Branch extends AuditedEntity {
     public String getAddress() { return address; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public int getMaxOnVacation() { return maxOnVacation; }
+    public void setMaxOnVacation(int maxOnVacation) { this.maxOnVacation = maxOnVacation; }
 }

@@ -47,12 +47,14 @@ public class ScheduleService {
     private final JsonMapper json;
     private final BranchService branches;
     private final BranchAssignmentRepository assignments;
+    private final com.shiftmanager.vacation.VacationRequestRepository vacations;
 
     public ScheduleService(ScheduleRepository schedules, ScheduleVersionRepository versions, ShiftRepository shifts,
                            ShiftService shiftService, ShiftTypeService shiftTypes, MembershipRepository memberships,
                            UserRepository users, EmployeeProfileRepository profiles, SchedulingSupport support, AuditService audit,
                            NotificationService notifications, JsonMapper json,
-                           BranchService branches, BranchAssignmentRepository assignments) {
+                           BranchService branches, BranchAssignmentRepository assignments, com.shiftmanager.vacation.VacationRequestRepository vacations) {
+        this.vacations = vacations;
         this.schedules = schedules;
         this.versions = versions;
         this.shifts = shifts;
@@ -124,7 +126,10 @@ public class ScheduleService {
 
         return new ScheduleDetail(ScheduleSummary.from(s), zone.getId(),
                 live.stream().map(x -> ShiftResponse.from(x, zone)).toList(), employees,
-                shiftTypes.list(cu.companyId()).stream().map(ShiftTypeResponse::from).toList(), elsewhere, plan.candidates());
+                shiftTypes.list(cu.companyId()).stream().map(ShiftTypeResponse::from).toList(), elsewhere, plan.candidates(),
+                ids.isEmpty() ? List.of() : vacations.findApproved(ids, first, last).stream()
+                        .map(v -> new com.shiftmanager.vacation.VacationDtos.VacationRange(v.getMembership().getId(), v.getStartsOn(), v.getEndsOn()))
+                        .toList());
     }
 
     private record Plan(List<PlanEmployee> rows, List<PlanEmployee> candidates) {}
