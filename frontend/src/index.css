@@ -37,6 +37,10 @@
   --color-day-past: #dfe2e7;
   --color-day-past-stripe: #c9ced6;
   --color-day-outside: #eef0f3;
+  /* Fila de días de la semana del calendario mensual (sábado y domingo un tono más oscuro) */
+  --color-weekhead: #b91c1c;
+  --color-weekhead-weekend: #991b1b;
+  --color-weekhead-text: #ffffff;
 }
 
 html { color-scheme: light; }
@@ -54,6 +58,9 @@ html.dark {
   --color-day-past: #2f2f33;
   --color-day-past-stripe: #424248;
   --color-day-outside: #121213;
+  --color-weekhead: #5a1a1a;
+  --color-weekhead-weekend: #451313;
+  --color-weekhead-text: #fecaca;
 
   --color-slate-50: #121213;
   --color-slate-100: #26262a;
