@@ -152,6 +152,7 @@ public class ShiftSwapService {
             String beforeA = ShiftService.describe(a, zone), beforeB = ShiftService.describe(b, zone);
             a.swapWith(b, cu.userId());
             Map<String, Object> d1 = new LinkedHashMap<>(), d2 = new LinkedHashMap<>();
+            d1.put("shiftId", a.getId()); d2.put("shiftId", b.getId());
             d1.put("swapId", w.getId()); d1.put("before", beforeA); d1.put("after", ShiftService.describe(a, zone));
             d2.put("swapId", w.getId()); d2.put("before", beforeB); d2.put("after", ShiftService.describe(b, zone));
             audit.record(cu.companyId(), cu.userId(), "SHIFT_SWAPPED", SCHEDULE_ENTITY, a.getScheduleId(), d1);

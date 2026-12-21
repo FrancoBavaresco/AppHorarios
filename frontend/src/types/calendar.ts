@@ -24,6 +24,8 @@ export interface CalendarShift {
   swappable: boolean
   breakStart: string | null
   breakEnd: string | null
+  /** Último cambio después de publicar (modificación o intercambio). */
+  modifiedAt: string | null
 }
 
 export interface CalendarPerson {

@@ -190,10 +190,18 @@ class Phase3SchedulingIntegrationTest {
         assertThat(changes.findValuesAsString("action")).contains("SHIFT_UPDATED", "SHIFT_CREATED", "SCHEDULE_PUBLISHED", "SCHEDULE_CREATED");
         assertThat(changes.get(0).get("details").asString()).contains("06:00").contains("07:00");
         call(get("/api/notifications/unread-count"), emp, null).andExpect(jsonPath("$.count").value(3));
+        // El empleado ve cuándo se modificó su turno
+        JsonNode cal = body(call(get("/api/calendar?from=2026-12-01&to=2026-12-31&mine=true"), emp, null));
+        for (JsonNode x : cal.get("shifts")) {
+            assertThat(x.get("modifiedAt").isNull()).isEqualTo(x.get("id").asLong() != shiftId);
+        }
 
         // Borrado después de publicar: no se elimina físicamente
         call(delete("/api/schedules/" + s + "/shifts/" + shiftId), mgr, null).andExpect(status().isNoContent());
         assertThat(jdbc.queryForObject("select status from shifts where id = ?", String.class, shiftId)).isEqualTo("CANCELLED");
+        // El historial guarda persona y día del turno borrado (para marcarlo en la planilla)
+        assertThat(body(call(get("/api/schedules/" + s + "/changes"), mgr, null)).get(0).get("details").asString())
+                .contains("\"date\": \"2026-12-01\"").contains("\"membershipId\": " + empMember);
         call(get("/api/schedules/" + s), mgr, null).andExpect(jsonPath("$.shifts.length()").value(1));
 
         // Republicar crea la versión 2; la 1 conserva la instantánea original

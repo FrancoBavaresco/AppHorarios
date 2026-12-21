@@ -8,6 +8,7 @@ import {
   type Clip, type Row, type Selection,
 } from '../../components/schedule/gridEditing'
 import ShiftDialog from '../../components/schedule/ShiftDialog'
+import { indexChanges, when } from '../../components/schedule/shiftChanges'
 import { Alert, Button, Card, Modal, Notice, StaffTag } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
@@ -82,6 +83,9 @@ export default function ScheduleEditorPage() {
   useEffect(() => {
     reload().catch(() => setLoadError('Calendario no encontrado.'))
   }, [reload])
+
+  // Cambios por turno (solo los posteriores a la publicación quedan en el historial)
+  const changeIndex = useMemo(() => indexChanges(changes), [changes])
 
   const monthDays = useMemo(() => (data ? daysOfMonth(data.schedule.year, data.schedule.month) : []), [data])
   const week = weekStart ?? (monthDays[0] ? mondayOf(monthDays[0]) : '')
@@ -245,6 +249,12 @@ export default function ScheduleEditorPage() {
         <h1 className="text-2xl font-bold">{monthLabel(schedule.year, schedule.month)} <span className="font-normal text-slate-500">· {schedule.branchName}</span></h1>
         <StatusPill s={schedule} />
         <span className="text-xs text-slate-500">Zona horaria: {data.timeZone}</span>
+        {changes[0] && (
+          <button type="button" onClick={() => { setTab('changes'); document.getElementById('schedule-tabs')?.scrollIntoView({ behavior: 'smooth' }) }}
+                  className="text-xs text-slate-500 hover:text-indigo-600 hover:underline" title="Ver el historial completo">
+            Último cambio: {changes[0].actorName ?? 'sistema'} · {when(changes[0].at)}
+          </button>
+        )}
       </div>
 
       {message && <Notice ok={message.ok}>{message.text}</Notice>}
@@ -306,7 +316,7 @@ export default function ScheduleEditorPage() {
           )}
           <ScheduleGrid days={gridDays} employees={data.employees}
                         shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere}
-                        editing={{ selection: sel, copied, onPointer, onOpen: open }} />
+                        editing={{ selection: sel, copied, onPointer, onOpen: open }} changes={changeIndex} />
           <GridToolbar selectionLabel={selectionLabel} single={single} clipLabel={clip?.label ?? null} templates={templates}
                        multi={multi} pasteMode={pasteMode} busy={busy} note={note}
                        onEdit={() => sel && open(rows[sel.focus.r], gridDays[sel.focus.c])}
@@ -327,8 +337,8 @@ export default function ScheduleEditorPage() {
         <span>⁺ termina al día siguiente · <span className="inline-block h-2 w-2 rounded-full bg-amber-500" /> alerta · <span className="inline-block h-3 w-4 rounded border border-dashed border-slate-400 align-middle" /> en otra sucursal</span>
       </div>
 
-      <Card className="p-0">
-        <div className="flex border-b border-slate-200 text-sm" role="tablist">
+      <Card className="scroll-mt-4 p-0">
+        <div id="schedule-tabs" className="flex border-b border-slate-200 text-sm" role="tablist">
           {([
             ['issues', `Alertas (${issues.length})`],
             ['changes', `Historial (${changes.length})`],
@@ -387,7 +397,7 @@ export default function ScheduleEditorPage() {
                      initial={{ membershipId: dialog.membershipId, workDate: dialog.workDate }}
                      onSave={(input) => saveShift(input, dialog.shift)}
                      onDelete={dialog.shift ? async () => { await schedulesApi.deleteShift(id, dialog.shift!.id); await reload() } : undefined}
-                     onClose={() => setDialog(null)} />
+                     onClose={() => setDialog(null)} history={dialog.shift ? changeIndex.byShift.get(dialog.shift.id) : undefined} />
       )}
       {dialog?.kind === 'copy' && (
         <CopyDialog defaultDate={view === 'week' ? week : first} year={schedule.year} month={schedule.month}

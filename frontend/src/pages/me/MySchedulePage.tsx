@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MonthCalendar, { BranchTag, DayLegend, dayTone, otherBranch, TONE_CELL } from '../../components/calendar/MonthCalendar'
-import ShiftChip from '../../components/calendar/ShiftChip'
+import ShiftChip, { changeNote } from '../../components/calendar/ShiftChip'
 import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
 import { Alert, Card, InfoNote, Modal } from '../../components/ui'
 import { calendarApi } from '../../services/calendar'
@@ -182,7 +182,7 @@ export default function MySchedulePage() {
               <div><dt className="text-slate-500">Sucursal</dt><dd>{selected.branchName}</dd></div>
               <div><dt className="text-slate-500">Tipo</dt><dd>{selected.shiftTypeId ? types.get(selected.shiftTypeId)?.name : selected.dayOff ? 'Franco' : 'Personalizado'}</dd></div>
               {!selected.dayOff && <div><dt className="text-slate-500">Horas</dt><dd>{selected.hours}</dd></div>}
-              {selected.status !== 'ACTIVE' && <div><dt className="text-slate-500">Estado</dt><dd>{selected.status === 'SWAPPED' ? 'Intercambiado' : 'Modificado'}</dd></div>}
+              {changeNote(selected) && <div className="col-span-2"><dt className="text-slate-500">Cambios</dt><dd>{changeNote(selected)}</dd></div>}
             </dl>
             {selected.notes && <p className="rounded-lg bg-slate-50 px-3 py-2">{selected.notes}</p>}
             {selected.swappable ? (

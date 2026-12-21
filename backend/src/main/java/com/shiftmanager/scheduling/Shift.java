@@ -74,6 +74,10 @@ public class Shift extends AuditedEntity {
     @Column(name = "reminder_sent_at")
     private Instant reminderSentAt;
 
+    /** Último cambio después de publicar (modificación o intercambio); null = como se publicó. */
+    @Column(name = "modified_at")
+    private Instant modifiedAt;
+
     protected Shift() {}
 
     public Shift(Schedule schedule, Membership membership, Long createdBy) {
@@ -118,9 +122,14 @@ public class Shift extends AuditedEntity {
         other.updatedBy = actor;
         this.reminderSentAt = null;
         other.reminderSentAt = null;
+        this.modifiedAt = other.modifiedAt = Instant.now();
     }
 
-    public void markModified() { if (status == Status.ACTIVE) status = Status.MODIFIED; }
+    public void markModified() {
+        if (status == Status.ACTIVE) status = Status.MODIFIED;
+        modifiedAt = Instant.now();
+    }
+    public Instant getModifiedAt() { return modifiedAt; }
     public void cancel(Long actor) { status = Status.CANCELLED; updatedBy = actor; }
 
     public boolean isVacant() { return membership == null; }

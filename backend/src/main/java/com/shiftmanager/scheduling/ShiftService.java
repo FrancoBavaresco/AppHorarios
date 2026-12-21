@@ -175,8 +175,13 @@ public class ShiftService {
         String desc = describe(shift, zone);
         shift.cancel(cu.userId());
         events.publishEvent(new ShiftChangedEvent(cu.companyId(), shift.getId(), "el turno fue quitado del horario"));
-        audit.record(cu.companyId(), cu.userId(), "SHIFT_DELETED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
-                Map.of("shiftId", shift.getId(), "before", desc));
+        // Persona y día, para marcar en la planilla dónde estaba el turno borrado
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("shiftId", shift.getId());
+        details.put("before", desc);
+        details.put("membershipId", shift.getMembership() == null ? null : shift.getMembership().getId());
+        details.put("date", shift.getWorkDate().toString());
+        audit.record(cu.companyId(), cu.userId(), "SHIFT_DELETED", SchedulingSupport.AUDIT_ENTITY, s.getId(), details);
         return new Change(shift, Collections.singletonList(shift.getMembership()), "Se quitó un turno de tu horario", desc);
     }
 
