@@ -35,6 +35,10 @@
   --color-header: #dc2626;
   --color-header-text: #ffffff;
   --color-page: #f9fafb;
+  /* Vacaciones (celeste verdoso): fondo del día, barra y texto */
+  --color-vacation: #cffafe;
+  --color-vacation-bar: #0891b2;
+  --color-vacation-text: #155e75;
   /* Días de «Mi horario» (modo claro con más contraste entre tipos de día) */
   --color-day-work: #fcd9d9;
   --color-day-today: #f9bcbc;
@@ -60,6 +64,9 @@ html.dark {
   --color-header: #dc2626;
   --color-header-text: #ffffff;
   --color-page: #121213;
+  --color-vacation: #0b3038;
+  --color-vacation-bar: #22d3ee;
+  --color-vacation-text: #a5f3fc;
   --color-day-work: #2c1212;
   --color-day-today: #3b1515;
   --color-day-past: #2f2f33;

@@ -40,9 +40,13 @@ public class ShiftService {
     private final BranchService branches;
     private final org.springframework.context.ApplicationEventPublisher events;
 
+    private final com.shiftmanager.vacation.VacationRequestRepository vacations;
+
     public ShiftService(ShiftRepository shifts, MembershipRepository memberships, ShiftTypeService shiftTypes,
                         SchedulingSupport support, AuditService audit, NotificationService notifications,
-                        BranchService branches, org.springframework.context.ApplicationEventPublisher events) {
+                        BranchService branches, org.springframework.context.ApplicationEventPublisher events,
+                        com.shiftmanager.vacation.VacationRequestRepository vacations) {
+        this.vacations = vacations;
         this.shifts = shifts;
         this.memberships = memberships;
         this.shiftTypes = shiftTypes;
@@ -280,6 +284,11 @@ public class ShiftService {
         // Los encargados no tienen horario: solo se planifica a los empleados
         if (m != null && m.getRole().manages()) {
             throw new ConflictException("Los encargados no tienen horario: asigná el turno a un empleado.");
+        }
+        // Vacaciones aprobadas: ese día la persona no trabaja (ni franco: el día ya es de vacaciones)
+        if (m != null && !vacations.findApproved(List.of(m.getId()), date, date).isEmpty()) {
+            throw new ConflictException(m.getUser().getFirstName() + " " + m.getUser().getLastName()
+                    + " está de vacaciones el " + date.format(DAY) + ".");
         }
         ShiftType type = req.shiftTypeId() == null ? null : shiftTypes.find(cu.companyId(), req.shiftTypeId());
         if (type != null && !type.isActive() && !type.equals(shift.getShiftType())) {

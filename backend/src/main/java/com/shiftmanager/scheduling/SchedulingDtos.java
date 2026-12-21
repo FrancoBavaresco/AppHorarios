@@ -66,7 +66,9 @@ public final class SchedulingDtos {
                                  List<PlanEmployee> employees, List<ShiftTypeResponse> shiftTypes,
                                  List<ExternalShift> elsewhere,
                                  /** Personal que rota (franqueros, refuerzos, a prueba) sin fila todavía: se puede agregar a la planilla. */
-                                 List<PlanEmployee> candidates) {}
+                                 List<PlanEmployee> candidates,
+                                 /** Vacaciones aprobadas de las personas de la planilla que tocan el mes. */
+                                 List<com.shiftmanager.vacation.VacationDtos.VacationRange> vacations) {}
 
     // ---------------------------------------------------------------- turnos
 
