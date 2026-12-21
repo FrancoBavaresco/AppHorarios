@@ -7,7 +7,7 @@ import { manages } from '../types/auth'
 import { useAuth } from '../hooks/useAuth'
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
+  `rounded-md px-3 py-2 text-[15px] font-semibold ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
 
 /** Menú del encargado: primero lo de planificación y personal, después el resto. */
 const MANAGER_MENU: [string, string][] = [
@@ -38,25 +38,25 @@ export default function AppLayout() {
         <div className="bg-header text-header-text">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
             {logoUrl
-              ? <img src={logoUrl} alt={me.companyName} className="h-8 max-w-40 object-contain" />
-              : <span className="font-bold tracking-wide">Shift Manager</span>}
+              ? <img src={logoUrl} alt={me.companyName} className="h-9 max-w-44 object-contain" />
+              : <span className="text-xl font-extrabold tracking-wide">Shift Manager</span>}
             {me.companies.length > 1 ? (
               <select
                 aria-label="Empresa activa"
                 value={me.companyId}
                 onChange={(e) => switchCompany(Number(e.target.value))}
-                className="rounded-md border border-header-text/40 bg-surface px-2 py-1 text-sm text-slate-900"
+                className="rounded-md border border-header-text/40 bg-surface px-2 py-1 text-base font-semibold text-slate-900"
               >
                 {me.companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.name}</option>)}
               </select>
             ) : (
-              <span className="text-sm text-header-text/80">{me.companyName}</span>
+              <span className="text-lg font-semibold text-header-text/90">{me.companyName}</span>
             )}
-            <div className="ml-auto flex items-center gap-3 text-sm">
+            <div className="ml-auto flex items-center gap-3 text-base">
               <ThemeToggle />
               <NotificationBell onDark />
-              <span className="hidden text-header-text/90 sm:inline">{me.firstName} {me.lastName}</span>
-              <button onClick={logout} className="rounded-md px-2 py-1 text-header-text/90 hover:bg-header-text/15 hover:text-header-text">Salir</button>
+              <span className="hidden font-semibold text-header-text sm:inline">{me.firstName} {me.lastName}</span>
+              <button onClick={logout} className="rounded-md px-2 py-1 font-semibold text-header-text/90 hover:bg-header-text/15 hover:text-header-text">Salir</button>
             </div>
           </div>
         </div>
