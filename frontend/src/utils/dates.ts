@@ -34,6 +34,15 @@ const WEEKDAYS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do']
 
 export const monthName = (m: number) => MONTHS[m - 1]
 export const monthLabel = (y: number, m: number) => `${MONTHS[m - 1][0].toUpperCase()}${MONTHS[m - 1].slice(1)} ${y}`
+const WEEKDAYS_LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+/** «el jueves 7 de enero» (con el año si no es el actual). */
+export function dayPhrase(iso: string) {
+  const d = parseIso(iso)
+  const year = d.getFullYear() !== new Date().getFullYear() ? ` de ${d.getFullYear()}` : ''
+  return `el ${WEEKDAYS_LONG[(d.getDay() + 6) % 7]} ${d.getDate()} de ${MONTHS[d.getMonth()]}${year}`
+}
+/** Año y mes de una fecha ISO. */
+export const ymOf = (iso: string) => ({ year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) })
 export const weekdayShort = (iso: string) => WEEKDAYS[(parseIso(iso).getDay() + 6) % 7]
 export const isWeekend = (iso: string) => [0, 6].includes(parseIso(iso).getDay())
 export const dayNum = (iso: string) => Number(iso.slice(8))

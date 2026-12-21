@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MonthCalendar, { BranchTag, DayLegend, dayTone, otherBranch, TONE_CELL } from '../../components/calendar/MonthCalendar'
 import ShiftChip from '../../components/calendar/ShiftChip'
 import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
-import { Alert, Card, Modal } from '../../components/ui'
+import { Alert, Card, InfoNote, Modal } from '../../components/ui'
 import { calendarApi } from '../../services/calendar'
 import type { CalendarShift, CalendarView } from '../../types/calendar'
-import { addDays, lastDayOfMonth, mondayOf, monthLabel, shiftMonth, shortDate, timeRange, todayIso, weekdayShort } from '../../utils/dates'
+import { addDays, dayPhrase, lastDayOfMonth, mondayOf, monthLabel, monthName, shiftMonth, shortDate, timeRange, todayIso, weekdayShort, ymOf } from '../../utils/dates'
 
 type View = 'month' | 'week'
+/** Aviso cuando el período no tiene turnos (o ya no le quedan): adónde están los próximos. */
+type Hint = { kind: 'empty' | 'noneLeft'; next: string | null; previous: string | null }
 
 /** RF-05: calendario personal mensual y semanal. Desde un turno se propone un intercambio. */
 export default function MySchedulePage() {
@@ -20,15 +22,52 @@ export default function MySchedulePage() {
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<CalendarShift | null>(null)
   const [swapFrom, setSwapFrom] = useState<CalendarShift | null>(null)
+  const [hint, setHint] = useState<Hint | null>(null)
+  // Al abrir, si el mes actual no tiene turnos pendientes se salta al mes del próximo turno (una sola vez)
+  const autoJump = useRef(true)
+  const [jumpedFrom, setJumpedFrom] = useState<{ year: number; month: number; hadShifts: boolean } | null>(null)
 
   const from = view === 'month' ? `${ym.year}-${String(ym.month).padStart(2, '0')}-01` : week
   const to = view === 'month' ? lastDayOfMonth(ym.year, ym.month) : addDays(week, 6)
 
   const load = useCallback(() => {
     setError(null)
+    setHint(null)
     calendarApi.view({ from, to, mine: true }).then(setData).catch(() => setError('No se pudo cargar tu horario.'))
   }, [from, to])
   useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    if (!data || data.from !== from) return
+    const own = data.shifts.filter((s) => !s.dayOff)
+    const hasToday = from <= today && today <= to
+    const empty = own.length === 0
+    const noneLeft = !empty && hasToday && !own.some((s) => s.workDate >= today)
+    const first = autoJump.current
+    if (!empty && !noneLeft) { autoJump.current = false; return }
+    let stale = false
+    calendarApi.around(noneLeft ? today : from).then((r) => {
+      if (stale) return
+      autoJump.current = false
+      if (first && view === 'month' && hasToday && r.next && r.next > to) {
+        setJumpedFrom({ ...ym, hadShifts: !empty })
+        setYm(ymOf(r.next))
+        return
+      }
+      setHint({ kind: noneLeft ? 'noneLeft' : 'empty', ...r })
+    }).catch(() => { /* el aviso es opcional */ })
+    return () => { stale = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data])
+
+  /** Lleva el calendario al período de esa fecha (mes o semana, según la vista). */
+  function goTo(iso: string) {
+    setJumpedFrom(null)
+    if (view === 'month') setYm(ymOf(iso))
+    else setWeek(mondayOf(iso))
+  }
+  const periodName = view === 'month' ? `En ${monthName(ym.month)}` : from <= today && today <= to ? 'Esta semana' : `Del ${shortDate(from)} al ${shortDate(to)}`
+  const periodOf = (iso: string) => view === 'month' ? `Ver ${monthLabel(ymOf(iso).year, ymOf(iso).month).toLowerCase()}` : 'Ver esa semana'
 
   const shifts = data?.shifts ?? []
   const types = new Map((data?.shiftTypes ?? []).map((t) => [t.id, t]))
@@ -39,6 +78,7 @@ export default function MySchedulePage() {
   const anyElsewhere = shifts.some((s) => otherBranch([s], homeBranchId))
 
   function move(delta: number) {
+    setJumpedFrom(null)
     if (view === 'month') setYm(shiftMonth(ym.year, ym.month, delta))
     else setWeek(addDays(week, 7 * delta))
   }
@@ -66,7 +106,7 @@ export default function MySchedulePage() {
           </span>
           <button className="rounded-md border border-slate-300 bg-surface px-2 py-1" aria-label="Siguiente" onClick={() => move(1)}>›</button>
           <button className="ml-1 text-xs text-indigo-600 hover:underline"
-                  onClick={() => { setYm({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }); setWeek(mondayOf(today)) }}>
+                  onClick={() => { setJumpedFrom(null); setYm({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }); setWeek(mondayOf(today)) }}>
             Hoy
           </button>
         </div>
@@ -79,6 +119,28 @@ export default function MySchedulePage() {
       </div>
 
       {error && <Alert>{error}</Alert>}
+      {jumpedFrom && (
+        <InfoNote action={`Volver a ${monthName(jumpedFrom.month)}`}
+                  onAction={() => { setYm({ year: jumpedFrom.year, month: jumpedFrom.month }); setJumpedFrom(null) }}>
+          {jumpedFrom.hadShifts ? `Ya no te quedan turnos en ${monthName(jumpedFrom.month)}.` : `En ${monthName(jumpedFrom.month)} no tenés turnos publicados.`}{' '}
+          Te mostramos <strong>{monthLabel(ym.year, ym.month).toLowerCase()}</strong>, donde está tu próximo turno.
+        </InfoNote>
+      )}
+      {!jumpedFrom && hint && (
+        hint.next ? (
+          <InfoNote action={periodOf(hint.next)} onAction={() => goTo(hint.next!)}>
+            {hint.kind === 'noneLeft' ? `Ya no te quedan turnos ${view === 'month' ? 'este mes' : 'esta semana'}.` : `${periodName} no tenés turnos publicados.`}{' '}
+            Tu próximo turno es <strong>{dayPhrase(hint.next)}</strong>.
+          </InfoNote>
+        ) : hint.previous ? (
+          <InfoNote action={hint.kind === 'empty' ? periodOf(hint.previous) : undefined} onAction={() => goTo(hint.previous!)}>
+            {hint.kind === 'noneLeft' ? `Ya no te quedan turnos ${view === 'month' ? 'este mes' : 'esta semana'}` : `${periodName} no tenés turnos publicados`}
+            {' '}y todavía no se publicaron turnos tuyos más adelante. {hint.kind === 'empty' && <>Tu último turno fue <strong>{dayPhrase(hint.previous)}</strong>.</>}
+          </InfoNote>
+        ) : (
+          <InfoNote>Todavía no tenés turnos publicados. Cuando tu encargado publique el horario te va a llegar un aviso.</InfoNote>
+        )
+      )}
       {!data ? <p className="text-slate-500">Cargando…</p> : view === 'month' ? (
         <MonthCalendar year={ym.year} month={ym.month} shifts={shifts} shiftTypes={data.shiftTypes}
                        showBranch={branches.size > 1} onShiftClick={setSelected} homeBranchId={homeBranchId} />
@@ -108,9 +170,6 @@ export default function MySchedulePage() {
         </Card>
       )}
       {data && <DayLegend otherBranches={anyElsewhere} />}
-      {data && shifts.length === 0 && (
-        <p className="text-sm text-slate-500">No tenés turnos publicados en este período.</p>
-      )}
 
       {selected && (
         <Modal title="Turno" onClose={() => setSelected(null)}>
