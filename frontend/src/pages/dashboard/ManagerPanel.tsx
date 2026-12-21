@@ -1,98 +1,106 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import DashboardHeader, { rangeLabel } from '../../components/dashboard/DashboardHeader'
+import EventsTimeline from '../../components/dashboard/EventsTimeline'
+import KpiCards from '../../components/dashboard/KpiCards'
+import { Skeleton } from '../../components/dashboard/Panel'
+import PendingCenter from '../../components/dashboard/PendingCenter'
+import PlanningStatus from '../../components/dashboard/PlanningStatus'
+import QuickActions from '../../components/dashboard/QuickActions'
 import { roleLabel } from '../../components/EmployeeBadges'
-import { Alert, Card } from '../../components/ui'
-import { employeesApi } from '../../services/employees'
-import { joinAdminApi } from '../../services/join'
-import type { Employee } from '../../types/employee'
-import { manages } from '../../types/auth'
-import { fullName } from '../../utils/format'
+import { InfoNote } from '../../components/ui'
+import { useAuth } from '../../hooks/useAuth'
+import { ApiError } from '../../services/api'
+import { dashboardApi } from '../../services/dashboard'
+import type { Dashboard, DashboardPeriod } from '../../types/dashboard'
 
-function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
-  return (
-    <Card className="p-4">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 text-3xl font-bold tabular-nums">{value}</p>
-      {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
-    </Card>
-  )
+const STORE = 'sm.dashboard'
+
+function stored(): { period: DashboardPeriod; branchId: number | null } {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE) ?? '{}')
+    return { period: v.period === 'MONTH' ? 'MONTH' : 'WEEK', branchId: typeof v.branchId === 'number' ? v.branchId : null }
+  } catch {
+    return { period: 'WEEK', branchId: null }
+  }
 }
 
-/** Panel del encargado (Fase 2): estado del plantel. Se amplía con cobertura y solicitudes en fases siguientes. */
+/**
+ * Inicio del dueño y el encargado: contexto y filtros, indicadores, solicitudes pendientes, planificación,
+ * eventos y accesos rápidos. Todo sale de `GET /api/dashboard` (y las solicitudes, de sus endpoints de siempre).
+ */
 export default function ManagerPanel() {
-  const [employees, setEmployees] = useState<Employee[] | null>(null)
-  const [error, setError] = useState(false)
-  const [joinPending, setJoinPending] = useState(0)
+  const { me } = useAuth()
+  const [{ period, branchId }, setFilters] = useState(stored)
+  const [data, setData] = useState<Dashboard | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const request = useRef(0)
+
+  const load = useCallback(() => {
+    const id = ++request.current
+    setError(null)
+    dashboardApi.get(period, branchId)
+      .then((d) => { if (id === request.current) setData(d) })
+      .catch((e) => {
+        if (id !== request.current) return
+        // La sucursal guardada ya no existe o se desactivó: volver a todas
+        if (e instanceof ApiError && e.status === 404 && branchId != null) setFilters({ period, branchId: null })
+        else setError('No se pudo cargar el resumen de la empresa.')
+      })
+  }, [period, branchId])
 
   useEffect(() => {
-    employeesApi.list(true).then(setEmployees).catch(() => setError(true))
-    joinAdminApi.pending().then((r) => setJoinPending(r.length)).catch(() => {})
-  }, [])
+    load()
+    localStorage.setItem(STORE, JSON.stringify({ period, branchId }))
+  }, [load, period, branchId])
 
-  if (error) return <Alert>No se pudo cargar el resumen del plantel.</Alert>
-  if (!employees) return <p className="text-slate-500">Cargando…</p>
-
-  const active = employees.filter((e) => e.status === 'ACTIVE')
-  const invited = employees.filter((e) => e.status === 'INVITED')
-  const inactive = employees.filter((e) => e.status === 'INACTIVE')
-  const managers = employees.filter((e) => manages(e.role) && e.status !== 'INACTIVE')
-  const incomplete = employees.filter((e) => e.status !== 'INACTIVE' && e.role === 'EMPLOYEE' && e.weeklyHours == null)
-  const weeklyHours = active.reduce((sum, e) => sum + (e.weeklyHours ?? 0), 0)
+  if (!me) return null
+  const current = data && data.range.period === period && data.branchId === branchId ? data : null
+  const branchName = data?.branches.find((b) => b.id === branchId)?.name ?? null
 
   return (
     <div className="space-y-6">
-      {joinPending > 0 && (
-        <Link to="/employees" className="block rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
-          {joinPending === 1 ? 'Hay 1 persona que pidió sumarse' : `Hay ${joinPending} personas que pidieron sumarse`} con el link de la empresa.
-          <span className="ml-1 font-semibold">Revisar →</span>
-        </Link>
-      )}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Empleados activos" value={active.length} />
-        <Stat label="Invitaciones pendientes" value={invited.length} />
-        <Stat label="Encargados" value={managers.length} />
-        <Stat label="Horas semanales pactadas" value={weeklyHours} hint="Suma de los activos" />
-      </div>
+      <DashboardHeader firstName={me.firstName} companyName={me.companyName} roleName={roleLabel(me.role)}
+                       period={period} onPeriod={(p) => setFilters({ period: p, branchId })}
+                       branchId={branchId} onBranch={(b) => setFilters({ period, branchId: b })}
+                       branches={data?.branches ?? []}
+                       range={data ? rangeLabel(data.range.period, data.range.from, data.range.to) : null} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-semibold">Pendientes de aceptar invitación</h2>
-            <Link to="/employees/new" className="text-sm font-medium text-indigo-600 hover:underline">Invitar</Link>
+      {error && <InfoNote action="Reintentar" onAction={load}>{error}</InfoNote>}
+
+      {!data ? (!error && <Loading />) : (
+        <div className={`space-y-6 transition-opacity ${current ? '' : 'opacity-60'}`} aria-busy={!current}>
+          <KpiCards k={data.kpis} period={data.range.period} />
+          {/* En pantallas chicas va todo en una columna, en orden de prioridad: solicitudes, planificación, eventos */}
+          <div className="flex flex-col gap-6 lg:grid lg:grid-cols-5 lg:items-start">
+            <div className="contents lg:col-span-3 lg:block lg:min-w-0 lg:space-y-6">
+              <div className="order-1 min-w-0">
+                <PendingCenter pending={data.pending} branchId={data.branchId} branchName={branchName} onChanged={load} />
+              </div>
+              <div className="order-3 min-w-0">
+                <EventsTimeline events={data.events} today={data.range.today} showBranch={data.branchId == null && data.branches.length > 1} />
+              </div>
+            </div>
+            <div className="order-2 min-w-0 lg:order-none lg:col-span-2">
+              <PlanningStatus k={data.kpis} planning={data.planning} unscheduled={data.unscheduled} />
+            </div>
           </div>
-          {invited.length === 0 ? <p className="text-sm text-slate-500">No hay invitaciones pendientes.</p> : (
-            <ul className="divide-y divide-slate-100 text-sm">
-              {invited.map((e) => (
-                <li key={e.id} className="flex justify-between gap-2 py-2">
-                  <Link to={`/employees/${e.id}`} className="font-medium text-indigo-700 hover:underline">{fullName(e)}</Link>
-                  <span className="truncate text-slate-500">{e.email}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card>
-          <h2 className="mb-3 font-semibold">Fichas incompletas</h2>
-          {incomplete.length === 0 ? <p className="text-sm text-slate-500">Todas las fichas tienen puesto y horas semanales.</p> : (
-            <ul className="divide-y divide-slate-100 text-sm">
-              {incomplete.map((e) => (
-                <li key={e.id} className="flex justify-between gap-2 py-2">
-                  <Link to={`/employees/${e.id}`} className="font-medium text-indigo-700 hover:underline">{fullName(e)}</Link>
-                  <span className="text-slate-500">
-                    sin horas pactadas · {roleLabel(e.role)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
-      {inactive.length > 0 && (
-        <p className="text-sm text-slate-500">
-          {inactive.length} {inactive.length === 1 ? 'persona dada de baja conserva' : 'personas dadas de baja conservan'} su historial.{' '}
-          <Link to="/employees" className="text-indigo-600 hover:underline">Ver empleados</Link>
-        </p>
+          <QuickActions />
+        </div>
       )}
+    </div>
+  )
+}
+
+function Loading() {
+  return (
+    <div className="space-y-6" aria-label="Cargando">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36" />)}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Skeleton className="h-72 lg:col-span-3" />
+        <Skeleton className="h-72 lg:col-span-2" />
+      </div>
     </div>
   )
 }
