@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { clearBranding, loadBranding, useBranding } from '../utils/branding'
 import { NavLink, Outlet } from 'react-router-dom'
 import NotificationBell from '../components/NotificationBell'
 import ThemeToggle from '../components/ThemeToggle'
@@ -19,32 +21,42 @@ const EMPLOYEE_MENU: [string, string][] = [
 
 export default function AppLayout() {
   const { me, logout, switchCompany } = useAuth()
+  const { logoUrl } = useBranding()
+  const companyId = me?.companyId
+  // Apariencia de la empresa activa (colores y logo); al salir, la de la app
+  useEffect(() => {
+    if (companyId == null) return
+    loadBranding()
+    return () => clearBranding()
+  }, [companyId])
   if (!me) return null
 
   return (
     <div className="min-h-svh">
       <header>
-        {/* Encabezado rojo (marca, empresa, notificaciones) y menú blanco debajo */}
-        <div className="bg-indigo-600 text-white">
+        {/* Encabezado (marca o logo de la empresa, empresa, notificaciones) y menú debajo */}
+        <div className="bg-header text-header-text">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-            <span className="font-bold tracking-wide">Shift Manager</span>
+            {logoUrl
+              ? <img src={logoUrl} alt={me.companyName} className="h-8 max-w-40 object-contain" />
+              : <span className="font-bold tracking-wide">Shift Manager</span>}
             {me.companies.length > 1 ? (
               <select
                 aria-label="Empresa activa"
                 value={me.companyId}
                 onChange={(e) => switchCompany(Number(e.target.value))}
-                className="rounded-md border border-white/40 bg-surface px-2 py-1 text-sm text-slate-900"
+                className="rounded-md border border-header-text/40 bg-surface px-2 py-1 text-sm text-slate-900"
               >
                 {me.companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.name}</option>)}
               </select>
             ) : (
-              <span className="text-sm text-white/80">{me.companyName}</span>
+              <span className="text-sm text-header-text/80">{me.companyName}</span>
             )}
             <div className="ml-auto flex items-center gap-3 text-sm">
               <ThemeToggle />
               <NotificationBell onDark />
-              <span className="hidden text-white/90 sm:inline">{me.firstName} {me.lastName}</span>
-              <button onClick={logout} className="rounded-md px-2 py-1 text-white/90 hover:bg-white/15 hover:text-white">Salir</button>
+              <span className="hidden text-header-text/90 sm:inline">{me.firstName} {me.lastName}</span>
+              <button onClick={logout} className="rounded-md px-2 py-1 text-header-text/90 hover:bg-header-text/15 hover:text-header-text">Salir</button>
             </div>
           </div>
         </div>

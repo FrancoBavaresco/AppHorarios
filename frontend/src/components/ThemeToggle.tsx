@@ -7,7 +7,7 @@ export default function ThemeToggle() {
   return (
     <button type="button" onClick={() => setTheme(dark ? 'light' : 'dark')}
             aria-label={dark ? 'Pasar a modo claro' : 'Pasar a modo oscuro'} title={dark ? 'Modo claro' : 'Modo oscuro'}
-            className="rounded-md p-1.5 text-white/90 hover:bg-white/15 hover:text-white">
+            className="rounded-md p-1.5 text-header-text/90 hover:bg-header-text/15 hover:text-header-text">
       {dark ? (
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <circle cx="12" cy="12" r="4" />
