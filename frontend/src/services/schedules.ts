@@ -1,11 +1,13 @@
 import type {
-  AppNotification, AuditEntry, BatchItem, BatchResult, BranchHistoryEntry, ScheduleStats, CopyResult, Issue, ScheduleDetail, ScheduleSummary, Shift, ShiftInput, ShiftType, VersionSummary,
+  AppNotification, AuditEntry, BatchItem, BatchResult, BranchHistoryEntry, ScheduleStats, CopyResult, Issue, ScheduleDetail, ScheduleSummary, Shift, ShiftInput, ShiftType, VersionSummary, MonthAlerts,
 } from '../types/schedule'
 import { api, download } from './api'
 
 const json = (body: unknown) => JSON.stringify(body)
 
 export const schedulesApi = {
+  /** Página «Alertas»: alertas del mes por sucursal. */
+  alerts: (year: number, month: number) => api<MonthAlerts>(`/alerts?year=${year}&month=${month}`),
   list: (branchId?: number) => api<ScheduleSummary[]>(`/schedules${branchId ? `?branchId=${branchId}` : ''}`),
   get: (id: number) => api<ScheduleDetail>(`/schedules/${id}`),
   create: (branchId: number, year: number, month: number, copyPreviousMonth: boolean) =>

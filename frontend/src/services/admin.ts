@@ -44,7 +44,8 @@ export interface MonthStatus { year: number; month: number; status: 'NONE' | 'DR
 export interface CompanyDetail {
   company: CompanyRow
   people: { owners: number; managers: number; employees: number; invited: number; inactive: number }
-  branches: { id: number; name: string; active: boolean; staff: number; current: MonthStatus; next: MonthStatus }[]
+  /** alerts: alertas del mes actual por tipo (solo cantidades). */
+  branches: { id: number; name: string; active: boolean; staff: number; current: MonthStatus; next: MonthStatus; alerts?: Record<string, number> }[]
   openInvitations: number
   expiredInvitations: number
   pendingJoinRequests: number

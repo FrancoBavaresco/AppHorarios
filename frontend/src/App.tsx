@@ -20,6 +20,7 @@ import HoursPage from './pages/hours/HoursPage'
 const StatisticsPage = lazy(() => import('./pages/statistics/StatisticsPage'))
 // Panel de soporte de la plataforma: sesión propia, fuera de la app de empresas
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'))
+const AlertsPage = lazy(() => import('./pages/alerts/AlertsPage'))
 import TeamPage from './pages/team/TeamPage'
 import BranchesPage from './pages/branches/BranchesPage'
 import ScheduleEditorPage from './pages/schedules/ScheduleEditorPage'
@@ -69,6 +70,7 @@ export default function App() {
             <Route path="schedules/:id" element={<RequireAuth role="MANAGER"><ScheduleEditorPage /></RequireAuth>} />
             <Route path="settings" element={<RequireAuth role="MANAGER"><CompanySettingsPage /></RequireAuth>} />
             <Route path="templates" element={<RequireAuth role="MANAGER"><ShiftTemplatesPage /></RequireAuth>} />
+            <Route path="alerts" element={<RequireAuth role="MANAGER"><Suspense fallback={<p className="text-slate-500">Cargando…</p>}><AlertsPage /></Suspense></RequireAuth>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

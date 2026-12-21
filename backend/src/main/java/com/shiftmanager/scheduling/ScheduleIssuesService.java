@@ -40,7 +40,12 @@ public class ScheduleIssuesService {
 
     @Transactional(readOnly = true)
     public List<Issue> issues(CurrentUser cu, Long scheduleId) {
-        Schedule s = support.schedule(cu, scheduleId);
+        return issues(support.schedule(cu, scheduleId), cu.companyId());
+    }
+
+    /** Alertas de un calendario ya resuelto de la empresa (página de alertas y panel de soporte). */
+    @Transactional(readOnly = true)
+    public List<Issue> issues(Schedule s, Long companyId) {
         YearMonth period = s.period();
         LocalDate first = period.atDay(1), last = period.atEndOfMonth();
         LocalDate from = first.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusDays(1);
@@ -48,10 +53,10 @@ public class ScheduleIssuesService {
         // Personas: se miran todos sus turnos (cualquier sucursal). Cobertura y vacantes: solo este calendario.
         List<Shift> own = shifts.findLiveBySchedule(s.getId());
         Set<Long> planned = own.stream().filter(x -> !x.isVacant()).map(x -> x.getMembership().getId()).collect(Collectors.toSet());
-        List<Shift> all = shifts.findLiveByCompanyAndDates(cu.companyId(), from, to).stream()
+        List<Shift> all = shifts.findLiveByCompanyAndDates(companyId, from, to).stream()
                 .filter(x -> planned.contains(x.getMembership().getId())).toList();
-        ZoneId zone = support.zone(cu.companyId());
-        Map<Long, EmployeeProfile> profileByMember = profiles.findByCompanyId(cu.companyId()).stream()
+        ZoneId zone = support.zone(companyId);
+        Map<Long, EmployeeProfile> profileByMember = profiles.findByCompanyId(companyId).stream()
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), Function.identity()));
 
         List<Issue> out = new ArrayList<>();

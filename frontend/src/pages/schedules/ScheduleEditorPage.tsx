@@ -9,7 +9,7 @@ import {
 } from '../../components/schedule/gridEditing'
 import ShiftDialog from '../../components/schedule/ShiftDialog'
 import { indexChanges, when } from '../../components/schedule/shiftChanges'
-import { issueCounts, issueKind } from '../../components/schedule/issueKinds'
+import { IssueFilter, IssueList } from '../../components/schedule/IssueList'
 import { Alert, Button, Card, Modal, Notice, StaffTag } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
@@ -356,34 +356,8 @@ export default function ScheduleEditorPage() {
           {tab === 'issues' && (issues.length === 0 ? <p className="text-sm text-slate-500">Sin alertas de planificación.</p> : (
             <>
               <p className="mb-3 text-xs text-slate-500">{counts.ERROR} errores · {counts.WARNING} advertencias · {counts.INFO} avisos</p>
-              <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar alertas por causa">
-                <button type="button" onClick={() => setIssueFilter(null)} aria-pressed={issueFilter === null}
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${issueFilter === null ? 'bg-indigo-600 text-white ring-indigo-600' : 'text-slate-600 ring-slate-300 hover:bg-slate-50'}`}>
-                  Todas ({issues.length})
-                </button>
-                {issueCounts(issues).map(([code, n]) => {
-                  const k = issueKind(code)
-                  const on = issueFilter === code
-                  return (
-                    <button key={code} type="button" onClick={() => setIssueFilter(on ? null : code)} aria-pressed={on}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${k.tag} ${on ? 'ring-2 ring-offset-1 ring-offset-surface' : issueFilter ? 'opacity-50' : ''}`}>
-                      <span aria-hidden className={`h-2 w-2 rounded-full ${k.dot}`} />{k.label} ({n})
-                    </button>
-                  )
-                })}
-              </div>
-              <ul className="space-y-2">
-                {issues.filter((i) => !issueFilter || i.code === issueFilter).map((i, k) => {
-                  const kind = issueKind(i.code)
-                  return (
-                    <li key={k} className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-l-4 border-slate-200 bg-surface px-3 py-2 text-sm ${kind.bar}`}>
-                      <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ring-1 ${kind.tag}`}>{kind.label}</span>
-                      {i.severity === 'ERROR' && <span className="text-xs font-semibold text-red-600">Error</span>}
-                      <span className="min-w-0 flex-1">{i.message}</span>
-                    </li>
-                  )
-                })}
-              </ul>
+              <div className="mb-3"><IssueFilter issues={issues} value={issueFilter} onChange={setIssueFilter} /></div>
+              <IssueList issues={issues.filter((i) => !issueFilter || i.code === issueFilter)} />
             </>
           ))}
           {tab === 'changes' && (changes.length === 0 ? <p className="text-sm text-slate-500">Sin movimientos.</p> : (
