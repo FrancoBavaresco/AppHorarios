@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Button, Card, Field } from '../../components/ui'
+import BrandingCard from '../../components/settings/BrandingCard'
 import { api, ApiError } from '../../services/api'
 import type { Company } from '../../types/auth'
 import { zoneOptions } from '../../utils/timezones'
@@ -39,9 +40,9 @@ export default function CompanySettingsPage() {
   }
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="max-w-5xl space-y-4">
       <h1 className="text-2xl font-bold">Empresa</h1>
-      <Card>
+      <Card className="max-w-2xl">
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           {message && (message.ok
             ? <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{message.text}</div>
@@ -63,7 +64,8 @@ export default function CompanySettingsPage() {
           <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button>
         </form>
       </Card>
-      <Card>
+      <BrandingCard />
+      <Card className="max-w-2xl">
         <p className="text-sm text-slate-600">Las plantillas de horario (Mañana, Tarde, Cortado, Franco y las tuyas) ahora están en <Link to="/templates" className="font-medium text-indigo-600 hover:underline">Horarios</Link>.</p>
       </Card>
     </div>

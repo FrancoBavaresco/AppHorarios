@@ -31,6 +31,10 @@
 
   /* superficie de tarjetas, modales y tablas (bg-surface): blanco en claro */
   --color-surface: #ffffff;
+  /* Encabezado y fondo de página: la empresa los puede personalizar (utils/branding.ts) */
+  --color-header: #dc2626;
+  --color-header-text: #ffffff;
+  --color-page: #f9fafb;
   /* Días de «Mi horario» (modo claro con más contraste entre tipos de día) */
   --color-day-work: #fcd9d9;
   --color-day-today: #f9bcbc;
@@ -53,6 +57,9 @@ html.dark {
   color-scheme: dark;
 
   --color-surface: #1c1c1e;
+  --color-header: #dc2626;
+  --color-header-text: #ffffff;
+  --color-page: #121213;
   --color-day-work: #2c1212;
   --color-day-today: #3b1515;
   --color-day-past: #2f2f33;
@@ -132,7 +139,7 @@ html.dark {
   --color-emerald-700: #6ee7b7;
   --color-emerald-800: #a7f3d0;
 }
-body { @apply bg-slate-50 text-slate-900 antialiased; }
+body { @apply bg-page text-slate-900 antialiased; }
 
 /* Días que ya pasaron en «Mi horario»: gris rayado para no confundirlos con los días libres (blancos). */
 @utility bg-past {
