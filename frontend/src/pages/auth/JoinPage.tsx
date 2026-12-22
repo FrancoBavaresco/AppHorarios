@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import GoogleButton from '../../components/GoogleButton'
+import GooglePasswordStep, { type GooglePending } from '../../components/GooglePasswordStep'
 import { Alert, Button, Field } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import AuthLayout from '../../layouts/AuthLayout'
@@ -20,6 +21,7 @@ export default function JoinPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<GooglePending | null>(null)
   const [done, setDone] = useState<JoinResult | null>(null)
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export default function JoinPage() {
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
 
-  async function finish(run: () => Promise<JoinResult>) {
+  async function finish(run: () => Promise<JoinResult>, credential?: string) {
     setError(null)
     setBusy(true)
     try {
@@ -39,7 +41,8 @@ export default function JoinPage() {
         navigate('/', { replace: true })
       } else setDone(r)
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (credential && err instanceof ApiError && err.passwordNeed) setPending({ ...err.passwordNeed, credential })
+      else if (err instanceof ApiError) {
         setError(err.message)
         setErrors(err.fieldErrors)
       } else setError('No se pudo conectar con el servidor.')
@@ -47,6 +50,8 @@ export default function JoinPage() {
       setBusy(false)
     }
   }
+
+  const google = (credential: string, password?: string) => finish(() => joinApi.withGoogle(code, credential, password), credential)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -87,6 +92,14 @@ export default function JoinPage() {
     )
   }
 
+  if (pending) {
+    return (
+      <GooglePasswordStep pending={pending} busy={busy} error={error}
+                        onSubmit={(password) => google(pending.credential, password)}
+                        onCancel={() => { setPending(null); setError(null) }} />
+    )
+  }
+
   return (
     <AuthLayout title={`Sumate a ${info.companyName}`}>
       <div className="space-y-4">
@@ -95,7 +108,7 @@ export default function JoinPage() {
         </p>
         {error && <Alert>{error}</Alert>}
         {info.googleEnabled && (
-          <GoogleButton text="signup_with" divider="below" onCredential={(c) => finish(() => joinApi.withGoogle(code, c))} />
+          <GoogleButton text="signup_with" divider="below" onCredential={(c) => google(c)} />
         )}
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
