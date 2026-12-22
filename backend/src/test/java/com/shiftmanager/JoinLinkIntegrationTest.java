@@ -49,6 +49,7 @@ class JoinLinkIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     String mgr, mgrEmail, code;
 
@@ -137,8 +138,15 @@ class JoinLinkIntegrationTest {
     @Test
     void googleJoinRejectAndLogin() throws Exception {
         String beto = email("beto");
+        // La primera vez con Google hay que elegir una contraseña; sin ella no se crea nada
         call(post("/api/join/" + code + "/google"), null, """
-                {"credential":"%s"}""".formatted(google(beto, "Beto"))).andExpect(status().isOk())
+                {"credential":"%s"}""".formatted(google(beto, "Beto"))).andExpect(status().isPreconditionRequired())
+                .andExpect(jsonPath("$.passwordStep").value("CREATE")).andExpect(jsonPath("$.email").value(beto));
+        assertThat(body(call(get("/api/join-requests"), mgr, null)).size()).isZero();
+        call(post("/api/join/" + code + "/google"), null, """
+                {"credential":"%s","password":"corta"}""".formatted(google(beto, "Beto"))).andExpect(status().isBadRequest());
+        call(post("/api/join/" + code + "/google"), null, """
+                {"credential":"%s","password":"betoclave1"}""".formatted(google(beto, "Beto"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING"));
         long id = body(call(get("/api/join-requests"), mgr, null)).get(0).get("id").asLong();
         call(post("/api/join-requests/" + id + "/reject"), mgr, null).andExpect(status().isNoContent());
@@ -155,19 +163,52 @@ class JoinLinkIntegrationTest {
                 {"credential":"%s"}""".formatted(google(beto, "Beto"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.me.role").value("MANAGER"));
 
-        // Con contraseña no puede reclamar una cuenta que entra con Google
+        // Con el correo y la contraseña que eligió también entra
+        call(post("/api/auth/login"), null, """
+                {"email":"%s","password":"betoclave1"}""".formatted(beto)).andExpect(status().isOk());
+
+        // Con otra contraseña no puede reclamar una cuenta que entra con Google
         call(post("/api/join/" + code), null, """
                 {"firstName":"X","lastName":"Y","email":"%s","password":"otraclave1"}""".formatted(beto))
                 .andExpect(status().isUnauthorized());
 
-        // El encargado con contraseña también puede entrar con Google con el mismo correo (se vincula)
-        call(post("/api/auth/google"), null, """
-                {"credential":"%s"}""".formatted(google(mgrEmail, "Eva"))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.me.role").value("OWNER"));
+        // Quien se registró con contraseña la confirma una vez para vincular Google; después entra directo
+        String eva = google(mgrEmail, "Eva");
+        call(post("/api/auth/google"), null, "{\"credential\":\"%s\"}".formatted(eva)).andExpect(status().isPreconditionRequired())
+                .andExpect(jsonPath("$.passwordStep").value("CONFIRM"));
+        call(post("/api/auth/google"), null, "{\"credential\":\"%s\",\"password\":\"equivocada1\"}".formatted(eva))
+                .andExpect(status().isUnauthorized());
+        call(post("/api/auth/google"), null, "{\"credential\":\"%s\"}".formatted(eva)).andExpect(status().isPreconditionRequired());
+        call(post("/api/auth/google"), null, "{\"credential\":\"%s\",\"password\":\"secreto123\"}".formatted(eva))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.me.role").value("OWNER"));
+        call(post("/api/auth/google"), null, "{\"credential\":\"%s\"}".formatted(eva)).andExpect(status().isOk());
+        call(post("/api/auth/login"), null, """
+                {"email":"%s","password":"secreto123"}""".formatted(mgrEmail)).andExpect(status().isOk());
         // Google de alguien sin cuenta: no se crea nada, se sugiere pedir el link
         call(post("/api/auth/google"), null, """
                 {"credential":"%s"}""".formatted(google(email("nadie"), "Nadie"))).andExpect(status().isNotFound());
         call(get("/api/auth/config"), null, null).andExpect(jsonPath("$.googleClientId").value("test-client"));
+    }
+
+    /** Cuenta anterior a esta regla (solo Google): al entrar elige su contraseña, una sola vez. */
+    @Test
+    void oldGoogleOnlyAccountChoosesPasswordOnNextLogin() throws Exception {
+        jdbc.update("update users set password_hash = null, google_subject = ? where email = ?", "sub-" + mgrEmail, mgrEmail);
+        String eva = google(mgrEmail, "Eva");
+        call(post("/api/auth/google"), null, "{\"credential\":\"%s\"}".formatted(eva)).andExpect(status().isPreconditionRequired())
+                .andExpect(jsonPath("$.passwordStep").value("CREATE"));
+        call(post("/api/auth/google"), null, "{\"credential\":\"%s\",\"password\":\"evanueva1\"}".formatted(eva)).andExpect(status().isOk());
+        call(post("/api/auth/google"), null, "{\"credential\":\"%s\"}".formatted(eva)).andExpect(status().isOk());
+        call(post("/api/auth/login"), null, """
+                {"email":"%s","password":"evanueva1"}""".formatted(mgrEmail)).andExpect(status().isOk());
+    }
+
+    /** Vincular Google no sirve para probar contraseñas sin límite. */
+    @Test
+    void linkingGoogleIsThrottled() throws Exception {
+        String wrong = "{\"credential\":\"%s\",\"password\":\"equivocada1\"}".formatted(google(mgrEmail, "Eva"));
+        for (int i = 0; i < 5; i++) call(post("/api/auth/google"), null, wrong).andExpect(status().isUnauthorized());
+        call(post("/api/auth/google"), null, wrong).andExpect(status().isTooManyRequests());
     }
 
     @Test
@@ -186,6 +227,10 @@ class JoinLinkIntegrationTest {
         String owner = email("duenio");
         call(post("/api/auth/register/google"), null, """
                 {"credential":"%s","companyName":"Google SRL","timeZone":"America/Argentina/Buenos_Aires"}"""
+                .formatted(google(owner, "Dueño"))).andExpect(status().isPreconditionRequired())
+                .andExpect(jsonPath("$.passwordStep").value("CREATE"));
+        call(post("/api/auth/register/google"), null, """
+                {"credential":"%s","companyName":"Google SRL","timeZone":"America/Argentina/Buenos_Aires","password":"duenioclave1"}"""
                 .formatted(google(owner, "Dueño"))).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.me.role").value("OWNER"));
         call(post("/api/auth/register/google"), null, """

@@ -15,9 +15,9 @@ interface AuthState {
   me: Me | null
   loading: boolean
   login: (email: string, password: string) => Promise<void>
-  /** Entrar con el ID token de «Continuar con Google». */
-  loginWithGoogle: (credential: string) => Promise<void>
-  registerWithGoogle: (credential: string, companyName: string, timeZone: string) => Promise<void>
+  /** Entrar con el ID token de «Continuar con Google» (con contraseña solo si el servidor la pidió). */
+  loginWithGoogle: (credential: string, password?: string) => Promise<void>
+  registerWithGoogle: (credential: string, companyName: string, timeZone: string, password?: string) => Promise<void>
   register: (input: RegisterInput) => Promise<void>
   switchCompany: (companyId: number) => Promise<void>
   /** Adopta una sesión emitida por otro flujo (p. ej. aceptar invitación). */
@@ -57,10 +57,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     adopt: accept,
     login: async (email, password) =>
       accept(await api<TokenResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })),
-    loginWithGoogle: async (credential) =>
-      accept(await api<TokenResponse>('/auth/google', { method: 'POST', body: JSON.stringify({ credential }) })),
-    registerWithGoogle: async (credential, companyName, timeZone) =>
-      accept(await api<TokenResponse>('/auth/register/google', { method: 'POST', body: JSON.stringify({ credential, companyName, timeZone }) })),
+    loginWithGoogle: async (credential, password) =>
+      accept(await api<TokenResponse>('/auth/google', { method: 'POST', body: JSON.stringify({ credential, password }) })),
+    registerWithGoogle: async (credential, companyName, timeZone, password) =>
+      accept(await api<TokenResponse>('/auth/register/google', { method: 'POST', body: JSON.stringify({ credential, companyName, timeZone, password }) })),
     register: async (input) =>
       accept(await api<TokenResponse>('/auth/register', { method: 'POST', body: JSON.stringify(input) })),
     switchCompany: async (companyId) =>

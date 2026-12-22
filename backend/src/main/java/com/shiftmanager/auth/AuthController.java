@@ -38,8 +38,10 @@ public class AuthController {
     }
 
     @PostMapping("/auth/google")
-    public TokenResponse google(@Valid @RequestBody GoogleLoginRequest req) {
-        return auth.googleLogin(req);
+    public TokenResponse google(@Valid @RequestBody GoogleLoginRequest req, HttpServletRequest http) {
+        if (req.password() == null) return auth.googleLogin(req);
+        // Con contraseña (vincular Google) se puede probar suerte: mismo freno que el login
+        return throttle.attempt(auth.googleEmail(req.credential()), http, () -> auth.googleLogin(req));
     }
 
     @PostMapping("/auth/register/google")
