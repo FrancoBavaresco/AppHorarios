@@ -26,14 +26,16 @@ public final class AuthDtos {
 
     public record TokenResponse(String accessToken, Instant expiresAt, MeResponse me) {}
 
-    /** credential: ID token que entrega el botón de Google. */
-    public record GoogleLoginRequest(@NotBlank @Size(max = 4096) String credential, Long companyId) {}
+    /** credential: ID token que entrega el botón de Google. password: solo la primera vez (crearla o vincular Google). */
+    public record GoogleLoginRequest(@NotBlank @Size(max = 4096) String credential, Long companyId,
+                                     @Size(max = 72) String password) {}
 
     /** Alta de empresa con la cuenta de Google del encargado (nombre y correo salen de Google). */
     public record GoogleRegisterRequest(
             @NotBlank @Size(max = 4096) String credential,
             @NotBlank @Size(max = 150) String companyName,
-            @NotBlank @ValidTimeZone String timeZone) {}
+            @NotBlank @ValidTimeZone String timeZone,
+            @Size(max = 72) String password) {}
 
     /** Configuración pública del inicio de sesión: googleClientId null = Google desactivado. */
     public record AuthConfig(String googleClientId) {}

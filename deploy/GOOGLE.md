@@ -40,7 +40,9 @@ Para desarrollo local: definí la variable de entorno `GOOGLE_CLIENT_ID` antes d
 - El botón de Google entrega un *ID token* firmado; el backend verifica firma (claves públicas de Google), emisor,
   audiencia (tu ID de cliente), vencimiento y que el correo esté verificado.
 - La cuenta se vincula por el identificador de Google; la primera vez se busca por correo, así que un encargado o
-  empleado que ya tenía contraseña puede entrar también con Google sin hacer nada.
+  empleado que ya tenía contraseña puede entrar también con Google: escribe su contraseña una sola vez, para vincularlo.
+- Quien llega por primera vez con Google elige una contraseña en el momento. Es la misma cuenta: después entra con Google
+  o con correo y contraseña.
 - Iniciar sesión con Google **no crea empresas ni membresías**: quien no pertenece a ninguna empresa recibe el aviso de
   pedirle el link a su encargado.
 

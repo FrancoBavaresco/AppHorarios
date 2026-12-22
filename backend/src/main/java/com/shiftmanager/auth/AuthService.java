@@ -5,7 +5,9 @@ import com.shiftmanager.auth.AuthDtos.*;
 import com.shiftmanager.common.error.ConflictException;
 import com.shiftmanager.auth.GoogleTokenVerifier.GoogleIdentity;
 import com.shiftmanager.common.error.ForbiddenException;
+import com.shiftmanager.common.error.InvalidRequestException;
 import com.shiftmanager.common.error.NotFoundException;
+import com.shiftmanager.common.error.PasswordNeededException;
 import com.shiftmanager.common.security.CurrentUser;
 import com.shiftmanager.common.security.JwtService;
 import com.shiftmanager.company.Company;
@@ -72,16 +74,16 @@ public class AuthService {
         return createCompany(user, req.companyName(), req.timeZone());
     }
 
-    /** Alta de empresa con Google: el encargado es la cuenta de Google (sin contraseña). */
+    /** Alta de empresa con Google: el dueño es la cuenta de Google, con una contraseña elegida en el momento. */
     @Transactional
     public TokenResponse googleRegister(GoogleRegisterRequest req) {
         GoogleIdentity id = google.verify(req.credential());
         if (users.findByGoogleSubject(id.subject()).isPresent() || users.existsByEmail(id.email())) {
             throw new ConflictException("Ya existe una cuenta con " + id.email() + ": iniciá sesión con Google.");
         }
-        User user = new User(id.email(), null, id.firstName(), id.lastName());
+        User user = users.save(new User(id.email(), newPassword(id.email(), req.password()), id.firstName(), id.lastName()));
         user.linkGoogle(id.subject());
-        return createCompany(users.save(user), req.companyName(), req.timeZone());
+        return createCompany(user, req.companyName(), req.timeZone());
     }
 
     private TokenResponse createCompany(User user, String companyName, String timeZone) {
@@ -112,7 +114,10 @@ public class AuthService {
         return enter(user, req.companyId());
     }
 
-    /** Entrar con Google: la cuenta se encuentra por su identificador de Google o, la primera vez, por el correo. */
+    /**
+     * Entrar con Google: la cuenta se encuentra por su identificador de Google o, la primera vez, por el correo.
+     * Si falta la contraseña (crearla o confirmarla para vincular) ⇒ {@link PasswordNeededException}.
+     */
     @Transactional
     public TokenResponse googleLogin(GoogleLoginRequest req) {
         GoogleIdentity id = google.verify(req.credential());
@@ -120,18 +125,61 @@ public class AuthService {
                 .orElseThrow(() -> new NotFoundException("No hay una cuenta con " + id.email()
                         + ". Si tu empresa ya usa Shift Manager, pedile a tu encargado el link para unirte; si no, registrala."));
         if (!user.isActive()) throw new BadCredentialsException("La cuenta está desactivada.");
-        if (user.getGoogleSubject() == null) user.linkGoogle(id.subject()); // Google verificó que el correo es suyo
-        return enter(user, req.companyId());
+        // Primero si puede entrar: a quien espera la aprobación no se le pide la contraseña en vano
+        TokenResponse session = enter(user, req.companyId());
+        secureGoogle(user, id, req.password());
+        return session;
     }
 
-    /** Busca (o crea, sin contraseña) la cuenta de quien se identificó con Google; vincula Google si hacía falta. */
+    /** Busca (o crea) la cuenta de quien se identificó con Google, con la misma regla de contraseña que el ingreso. */
     @Transactional
-    public User googleUser(GoogleIdentity id) {
-        User user = users.findByGoogleSubject(id.subject()).or(() -> users.findByEmail(id.email()))
-                .orElseGet(() -> users.save(new User(id.email(), null, id.firstName(), id.lastName())));
+    public User googleUser(GoogleIdentity id, String password) {
+        User user = users.findByGoogleSubject(id.subject()).or(() -> users.findByEmail(id.email())).orElse(null);
+        if (user == null) {
+            user = users.save(new User(id.email(), newPassword(id.email(), password), id.firstName(), id.lastName()));
+            user.linkGoogle(id.subject());
+            return user;
+        }
         if (!user.isActive()) throw new BadCredentialsException("La cuenta está desactivada.");
-        if (user.getGoogleSubject() == null) user.linkGoogle(id.subject());
+        secureGoogle(user, id, password);
         return user;
+    }
+
+    /** Correo de la cuenta de Google (para el freno de intentos, que cuenta por correo). */
+    public String googleEmail(String credential) {
+        return google.verify(credential).email();
+    }
+
+    /**
+     * Toda cuenta que usa Google tiene también contraseña, y es la misma para los dos ingresos: sin contraseña, se elige
+     * ahora (Google ya probó que el correo es suyo); con contraseña y otro Google o ninguno, hay que escribirla para vincular.
+     */
+    private void secureGoogle(User user, GoogleIdentity id, String password) {
+        boolean linked = id.subject().equals(user.getGoogleSubject());
+        if (!user.hasPassword()) {
+            user.setPasswordHash(newPassword(user.getEmail(), password));
+            audit.record(null, user.getId(), "PASSWORD_CREATED", "User", user.getId(), null);
+        } else if (!linked) {
+            if (password == null || password.isEmpty()) {
+                throw new PasswordNeededException(PasswordNeededException.Step.CONFIRM, user.getEmail());
+            }
+            if (!encoder.matches(password, user.getPasswordHash())) throw new BadCredentialsException("La contraseña no es correcta.");
+        }
+        if (!linked) {
+            user.linkGoogle(id.subject());
+            audit.record(null, user.getId(), "GOOGLE_LINKED", "User", user.getId(), null);
+        }
+    }
+
+    /** Hash de la contraseña elegida al entrar con Google; si no la mandó, se la pide. */
+    private String newPassword(String email, String password) {
+        if (password == null || password.isEmpty()) {
+            throw new PasswordNeededException(PasswordNeededException.Step.CREATE, email);
+        }
+        if (password.isBlank() || password.length() < 8) {
+            throw new InvalidRequestException("La contraseña debe tener entre 8 y 72 caracteres");
+        }
+        return encoder.encode(password);
     }
 
     public AuthConfig config() {

@@ -56,6 +56,15 @@ public class ApiExceptionHandler {
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage()));
     }
 
+    /** 428: el front muestra el paso de contraseña ({@code passwordStep}) y reintenta con ella. */
+    @ExceptionHandler(PasswordNeededException.class)
+    ProblemDetail passwordNeeded(PasswordNeededException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage());
+        pd.setProperty("passwordStep", ex.step());
+        pd.setProperty("email", ex.email());
+        return pd;
+    }
+
     @ExceptionHandler(BadCredentialsException.class)
     ProblemDetail badCredentials(BadCredentialsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());

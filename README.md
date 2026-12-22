@@ -182,7 +182,7 @@ Sin `format` (o `format=xlsx`) las exportaciones siguen devolviendo Excel. Los P
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
 | GET | `/api/auth/config` | público | `googleClientId` (null = Google apagado) |
-| POST | `/api/auth/google` | público | Entrar con el ID token de Google (`credential`) |
+| POST | `/api/auth/google` | público | Entrar con el ID token de Google (`credential`). La primera vez responde 428 con `passwordStep` (`CREATE`/`CONFIRM`) y se reintenta con `password` |
 | POST | `/api/auth/register/google` | público | Registrar empresa con Google (`credential`, `companyName`, `timeZone`) |
 | GET | `/api/join/{code}` | público | Empresa del link y si Google está activo |
 | POST | `/api/join/{code}` · `/api/join/{code}/google` | público | Pedir unirse con correo y contraseña o con Google ⇒ `PENDING` (o `MEMBER` + token si ya pertenecía) |

@@ -1,5 +1,6 @@
 package com.shiftmanager.employee;
 
+import com.shiftmanager.auth.AuthService;
 import com.shiftmanager.common.security.CurrentUserProvider;
 import com.shiftmanager.common.security.LoginThrottle;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,8 +20,10 @@ public class JoinController {
     private final JoinService service;
     private final CurrentUserProvider currentUser;
     private final LoginThrottle throttle;
+    private final AuthService auth;
 
-    public JoinController(JoinService service, CurrentUserProvider currentUser, LoginThrottle throttle) {
+    public JoinController(JoinService service, CurrentUserProvider currentUser, LoginThrottle throttle, AuthService auth) {
+        this.auth = auth;
         this.service = service;
         this.currentUser = currentUser;
         this.throttle = throttle;
@@ -38,8 +41,9 @@ public class JoinController {
     }
 
     @PostMapping("/join/{code}/google")
-    public JoinResult joinWithGoogle(@PathVariable String code, @Valid @RequestBody GoogleJoin req) {
-        return service.joinWithGoogle(code, req);
+    public JoinResult joinWithGoogle(@PathVariable String code, @Valid @RequestBody GoogleJoin req, HttpServletRequest http) {
+        if (req.password() == null) return service.joinWithGoogle(code, req);
+        return throttle.attempt(auth.googleEmail(req.credential()), http, () -> service.joinWithGoogle(code, req));
     }
 
     @GetMapping("/join-link")

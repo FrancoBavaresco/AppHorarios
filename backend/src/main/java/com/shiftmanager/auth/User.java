@@ -29,7 +29,7 @@ public class User extends AuditedEntity {
     @Column(name = "email_notifications", nullable = false)
     private boolean emailNotifications = true;
 
-    /** Cuenta de Google vinculada (claim "sub"); permite entrar con Google además de (o en vez de) la contraseña. */
+    /** Cuenta de Google vinculada (claim "sub"); permite entrar con Google además de la contraseña (cuentas viejas pueden no tenerla: se pide al entrar). */
     @Column(name = "google_subject")
     private String googleSubject;
 

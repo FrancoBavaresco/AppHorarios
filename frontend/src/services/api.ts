@@ -6,15 +6,21 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
+/** CREATE: la cuenta no tiene contraseña y hay que elegirla. CONFIRM: ya tiene, se escribe para vincular Google. */
+export interface PasswordNeed { step: 'CREATE' | 'CONFIRM'; email: string }
+
 /** Error de API con el detalle RFC 9457 que devuelve el backend. */
 export class ApiError extends Error {
   status: number
   fieldErrors: Record<string, string>
+  /** Google identificó a la persona pero falta su contraseña (428). */
+  passwordNeed: PasswordNeed | null
 
-  constructor(status: number, message: string, fieldErrors: Record<string, string> = {}) {
+  constructor(status: number, message: string, fieldErrors: Record<string, string> = {}, passwordNeed: PasswordNeed | null = null) {
     super(message)
     this.status = status
     this.fieldErrors = fieldErrors
+    this.passwordNeed = passwordNeed
   }
 }
 
@@ -32,12 +38,14 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   if (!res.ok) {
     let detail = 'Ocurrió un error inesperado.'
     let errors: Record<string, string> = {}
+    let need: PasswordNeed | null = null
     try {
       const body = await res.json()
       detail = body.detail ?? detail
       errors = body.errors ?? {}
+      if (body.passwordStep) need = { step: body.passwordStep, email: body.email }
     } catch { /* respuesta sin cuerpo JSON */ }
-    throw new ApiError(res.status, detail, errors)
+    throw new ApiError(res.status, detail, errors, need)
   }
   return res
 }

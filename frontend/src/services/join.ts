@@ -41,8 +41,8 @@ export const joinApi = {
   info: (code: string) => api<JoinInfo>(`/join/${encodeURIComponent(code)}`),
   withPassword: (code: string, input: PasswordJoinInput) =>
     api<JoinResult>(`/join/${encodeURIComponent(code)}`, { method: 'POST', body: JSON.stringify(input) }),
-  withGoogle: (code: string, credential: string) =>
-    api<JoinResult>(`/join/${encodeURIComponent(code)}/google`, { method: 'POST', body: JSON.stringify({ credential }) }),
+  withGoogle: (code: string, credential: string, password?: string) =>
+    api<JoinResult>(`/join/${encodeURIComponent(code)}/google`, { method: 'POST', body: JSON.stringify({ credential, password }) }),
 }
 
 /** Encargado: el link de la empresa y las solicitudes pendientes. */
