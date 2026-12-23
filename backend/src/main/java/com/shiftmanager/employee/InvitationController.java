@@ -1,6 +1,8 @@
 package com.shiftmanager.employee;
 
 import com.shiftmanager.auth.AuthDtos.TokenResponse;
+import com.shiftmanager.common.security.LoginThrottle;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -11,8 +13,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/invitations")
 public class InvitationController {
     private final InvitationService service;
+    private final LoginThrottle throttle;
 
-    public InvitationController(InvitationService service) {
+    public InvitationController(InvitationService service, LoginThrottle throttle) {
+        this.throttle = throttle;
         this.service = service;
     }
 
@@ -26,7 +30,8 @@ public class InvitationController {
     }
 
     @PostMapping("/{token}/accept")
-    public TokenResponse accept(@PathVariable String token, @Valid @RequestBody AcceptRequest req) {
-        return service.accept(token, req.password());
+    public TokenResponse accept(@PathVariable String token, @Valid @RequestBody AcceptRequest req,
+                                HttpServletRequest http) {
+        return throttle.attempt(service.email(token), http, () -> service.accept(token, req.password()));
     }
 }

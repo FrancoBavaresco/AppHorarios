@@ -8,19 +8,30 @@ import java.util.Optional;
 
 public interface MembershipRepository extends JpaRepository<Membership, Long> {
 
+    /** Membresía con la que se puede entrar: activa y con la invitación aceptada. */
     @Query("""
             select m from Membership m join fetch m.user u join fetch m.company c
             where u.id = :userId and c.id = :companyId
-              and m.active = true and u.active = true and c.active = true
+              and m.acceptedAt is not null and m.active = true and u.active = true and c.active = true
             """)
     Optional<Membership> findActive(Long userId, Long companyId);
 
     @Query("""
             select m from Membership m join fetch m.company c
-            where m.user.id = :userId and m.active = true and c.active = true
+            where m.user.id = :userId and m.acceptedAt is not null and m.active = true and c.active = true
             order by m.createdAt, m.id
             """)
     List<Membership> findActiveByUser(Long userId);
+
+    /** Empresas que invitaron a la persona y todavía no aceptó. */
+    @Query("""
+            select m from Membership m join fetch m.company c
+            where m.user.id = :userId and m.acceptedAt is null and m.active = true and c.active = true
+            """)
+    List<Membership> findInvitedByUser(Long userId);
+
+    /** Incluye invitaciones sin aceptar. */
+    boolean existsByUserIdAndCompanyIdAndActiveTrueAndCompanyActiveTrue(Long userId, Long companyId);
 
     @Query("""
             select m from Membership m join fetch m.user u

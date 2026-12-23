@@ -1,5 +1,6 @@
 package com.shiftmanager.employee;
 
+import java.time.Instant;
 import com.shiftmanager.auth.User;
 import com.shiftmanager.common.AuditedEntity;
 import com.shiftmanager.company.Company;
@@ -26,6 +27,10 @@ public class Membership extends AuditedEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Cuándo la persona aceptó sumarse a esta empresa. NULL = invitada: todavía no puede entrar. */
+    @Column(name = "accepted_at")
+    private Instant acceptedAt;
+
     protected Membership() {}
 
     public Membership(Company company, User user, Role role) {
@@ -40,5 +45,7 @@ public class Membership extends AuditedEntity {
     public Role getRole() { return role; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public boolean isAccepted() { return acceptedAt != null; }
+    public void accept(Instant now) { if (acceptedAt == null) acceptedAt = now; }
     public void setRole(Role role) { this.role = role; }
 }

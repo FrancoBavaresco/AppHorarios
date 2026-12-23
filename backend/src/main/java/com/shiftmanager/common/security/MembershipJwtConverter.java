@@ -36,6 +36,7 @@ public class MembershipJwtConverter implements Converter<Jwt, AbstractAuthentica
         var m = memberships.findActive(userId, companyId)
                 .orElseThrow(() -> new DisabledException("Membresía inactiva o inexistente"));
         var user = m.getUser();
+        if (!user.acceptsSessionFrom(jwt.getIssuedAt())) throw new DisabledException("Sesión cerrada");
         return new CurrentUserAuthentication(
                 new CurrentUser(user.getId(), user.getEmail(), companyId, m.getId(), m.getRole()), jwt);
     }

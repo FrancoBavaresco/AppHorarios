@@ -187,13 +187,13 @@ public class DashboardService {
                         || branchId.equals(branchOfSchedule.get(w.getTargetShift().getScheduleId())))
                 .count();
         int pendingVacations = vacations.search(companyId, VacationRequest.Status.PENDING, branchId).size();
-        List<Membership> invitedAll = people.values().stream().filter(m -> !m.getUser().hasAccount()).toList();
+        List<Membership> invitedAll = people.values().stream().filter(m -> !m.isAccepted()).toList();
         int invitations = (int) invitedAll.stream().filter(m -> inShown(baseOf.get(m.getId()), shownIds, branchId)).count();
         // Los pedidos para sumarse con el link no tienen sucursal: cuentan siempre
         int joins = joinRequests.findPending(companyId).size();
         Pending pending = new Pending(pendingSwaps, pendingVacations, invitations, joins);
 
-        int activeCount = (int) employees.stream().filter(m -> m.getUser().hasAccount()).count();
+        int activeCount = (int) employees.stream().filter(Membership::isAccepted).count();
         int managers = (int) people.values().stream().filter(m -> m.getRole().manages()).count();
         Kpis kpis = new Kpis(activeCount, managers, invitations, toPlan.size(), planned, draftOnly,
                 round(scheduledHours), round(draftHours), pendingSwaps + pendingVacations + invitations + joins);
