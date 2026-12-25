@@ -29,7 +29,8 @@ public class CalendarController {
                                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                              @RequestParam(required = false) Long branchId,
                                              @RequestParam(required = false) Long membershipId,
-                                             @RequestParam(defaultValue = "false") boolean mine) {
-        return service.view(currentUser.get(), from, to, branchId, membershipId, mine);
+                                             @RequestParam(defaultValue = "false") boolean mine,
+                                             @RequestParam(defaultValue = "false") boolean ownBranch) {
+        return service.view(currentUser.get(), from, to, branchId, membershipId, mine, ownBranch);
     }
 }

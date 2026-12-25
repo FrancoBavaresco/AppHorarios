@@ -15,6 +15,10 @@ import { manages } from '../../types/auth'
 import DownloadButton from '../../components/DownloadButton'
 
 const selectCls = 'rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm'
+const TOP = 10
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** Horas de diferencia para ordenar; sin nada registrado todavía no hay diferencia que mostrar. */
+const gap = (e: CompanyStats['employees'][number]) => (notRecorded(e.summary) ? 0 : Math.abs(e.summary.differenceHours))
 
 /** RF-08: estadísticas personales y, para encargados, de la empresa e individuales de cada empleado. */
 export default function StatisticsPage() {
@@ -71,7 +75,7 @@ function Employee({ id, month, onBack }: { id: number; month: YearMonth; onBack:
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button onClick={onBack} className="text-sm font-medium text-indigo-600 hover:underline">← Toda la empresa</button>
+        <button onClick={onBack} className="text-sm font-medium link">← Toda la empresa</button>
         <DownloadButton label="Informe individual (PDF)" download={() => statisticsApi.exportEmployeePdf(id, month.year, month.month)} />
       </div>
       {error && <Alert>{error}</Alert>}
@@ -99,7 +103,12 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
     try { await statisticsApi.exportCompany(month.year, month.month, branchId || undefined) } finally { setExporting(false) }
   }
 
-  const active = (data?.employees ?? []).filter((e) => e.summary.shifts > 0 || e.summary.workedHours > 0 || e.summary.overtimeHours > 0)
+  const [search, setSearch] = useState('')
+  const matches = (name: string) => plain(name).includes(plain(search.trim()))
+  const listed = (data?.employees ?? []).filter((e) => matches(e.name))
+  const active = listed.filter((e) => e.summary.shifts > 0 || e.summary.workedHours > 0 || e.summary.overtimeHours > 0)
+  // Con muchas personas las barras no se pueden leer: quedan las de mayor diferencia; las demás, en la tabla
+  const compared = active.length <= TOP ? active : [...active].sort((a, b) => gap(b) - gap(a) || b.summary.scheduledHours - a.summary.scheduledHours).slice(0, TOP)
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -108,6 +117,10 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
             <option value="">Todas las sucursales</option>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
+        )}
+        {(data?.employees.length ?? 0) > TOP && (
+          <input type="search" aria-label="Buscar empleado" placeholder="Buscar empleado…" value={search} onChange={(e) => setSearch(e.target.value)}
+                 className={`${selectCls} max-sm:w-full`} />
         )}
         <button onClick={exportExcel} disabled={exporting}
                 className="ml-auto rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
@@ -122,8 +135,14 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
           <div className="grid gap-4 lg:grid-cols-5">
             <Card className="lg:col-span-3">
               <h2 className="mb-2 font-semibold">Comparación entre empleados</h2>
-              {active.length === 0 ? <p className="text-sm text-slate-500">Sin horas en {data.periodLabel}.</p> : (
-                <ComparisonChart rows={active.map((e) => ({ name: e.name, ...e.summary }))} />
+              {active.length > TOP && (
+                <p className="mb-2 text-sm text-slate-600">
+                  {compared.some((e) => gap(e) > 0) ? `Los ${TOP} con mayor diferencia entre lo programado y lo registrado.` : `Los ${TOP} con más horas programadas.`}
+                  {' '}Los {active.length} están en la tabla de abajo.
+                </p>
+              )}
+              {active.length === 0 ? <p className="text-sm text-slate-500">{search ? 'Nadie con ese nombre tiene horas en el período.' : `Sin horas en ${data.periodLabel}.`}</p> : (
+                <ComparisonChart rows={compared.map((e) => ({ name: e.name, ...e.summary }))} />
               )}
             </Card>
             <div className="space-y-4 lg:col-span-2">
@@ -160,10 +179,10 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data.employees.map((e) => (
+                  {listed.map((e) => (
                     <tr key={e.membershipId} className="hover:bg-slate-50">
                       <td className="px-4 py-2">
-                        <button onClick={() => onPick(e.membershipId)} className="font-medium text-indigo-700 hover:underline">{e.name}</button>
+                        <button onClick={() => onPick(e.membershipId)} className="font-medium link">{e.name}</button>
                         <span className="block text-xs text-slate-500">{e.branchName}{e.floater && ' · franquero'}{!e.active && ' · baja'}</span>
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums">{e.summary.scheduledHours}</td>

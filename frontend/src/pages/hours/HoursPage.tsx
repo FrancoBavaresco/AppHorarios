@@ -16,6 +16,7 @@ import { fullName } from '../../utils/format'
 
 type Tab = 'approve' | 'overtime' | 'worked' | 'mine'
 type Option = { id: number; name: string }
+const NO_BRANCHES: Option[] = []
 
 const selectCls = 'rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm'
 
@@ -25,11 +26,12 @@ export default function HoursPage() {
   const isManager = manages(me?.role)
   const [tab, setTab] = useState<Tab>(isManager ? 'approve' : 'mine')
   const [employees, setEmployees] = useState<Option[]>([])
-  const [branches, setBranches] = useState<Option[]>([])
+  const [branchList, setBranches] = useState<Option[] | null>(null)
+  const branches = branchList ?? NO_BRANCHES
   const [pendingCount, setPendingCount] = useState(0)
 
   useEffect(() => {
-    branchesApi.list().then((l) => setBranches(l.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name })))).catch(() => {})
+    branchesApi.list().then((l) => setBranches(l.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name })))).catch(() => setBranches([]))
     if (!isManager) return
     employeesApi.list(true).then((l) => setEmployees(l.filter((e) => e.role === 'EMPLOYEE').map((e) => ({ id: e.id, name: fullName(e) + (e.status === 'INACTIVE' ? ' (baja)' : '') })))).catch(() => {})
   }, [isManager])
@@ -56,7 +58,7 @@ export default function HoursPage() {
       </div>
       {tab === 'approve' && <ManagerOvertime fixedStatus="PENDING" employees={employees} branches={branches} onChange={refreshCount} />}
       {tab === 'overtime' && <ManagerOvertime employees={employees} branches={branches} onChange={refreshCount} />}
-      {tab === 'worked' && (isManager ? <ManagerWorked employees={employees} branches={branches} /> : <MyWorked />)}
+      {tab === 'worked' && (!isManager ? <MyWorked /> : branchList ? <ManagerWorked employees={employees} branches={branches} /> : <p className="text-slate-500">Cargando…</p>)}
       {tab === 'mine' && <MyOvertime branches={branches} />}
     </div>
   )
@@ -142,7 +144,8 @@ const monthRange = (m: YearMonth) => [isoDate(m.year, m.month, 1), lastDayOfMont
 
 function ManagerWorked({ employees, branches }: { employees: Option[]; branches: Option[] }) {
   const [month, setMonth] = useState<YearMonth>(currentMonth())
-  const [branchId, setBranchId] = useState<number | ''>('')
+  // Con varias sucursales abre en la primera: todas juntas pueden ser miles de turnos
+  const [branchId, setBranchId] = useState<number | ''>(branches.length > 1 ? branches[0].id : '')
   const [person, setPerson] = useState<number | ''>('')
   const [sheet, setSheet] = useState<WorkSheet | null>(null)
   const [error, setError] = useState(false)
@@ -164,7 +167,7 @@ function ManagerWorked({ employees, branches }: { employees: Option[]; branches:
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         )}
-        <select aria-label="Empleado" value={person} onChange={(e) => setPerson(e.target.value ? Number(e.target.value) : '')} className={selectCls}>
+        <select aria-label="Empleado" value={person} onChange={(e) => { setPerson(e.target.value ? Number(e.target.value) : ''); if (e.target.value) setBranchId('') }} className={selectCls}>
           <option value="">Todos los empleados</option>
           {employees.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
@@ -178,7 +181,7 @@ function ManagerWorked({ employees, branches }: { employees: Option[]; branches:
       </p>
       {error && <Alert>No se pudo cargar la planilla.</Alert>}
       {!sheet ? <p className="text-slate-500">Cargando…</p> : (
-        <WorkSheetTable sheet={sheet} editable showName employees={employees} onChange={load} />
+        <WorkSheetTable key={`${sheet.from}|${branchId}|${person}`} sheet={sheet} editable showName employees={employees} onChange={load} />
       )}
       {importing && <ImportClockForm onDone={load} onClose={() => setImporting(false)} />}
     </div>

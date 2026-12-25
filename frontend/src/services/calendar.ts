@@ -7,6 +7,8 @@ export interface CalendarQuery {
   branchId?: number
   membershipId?: number
   mine?: boolean
+  /** Sin sucursal elegida, el servidor usa la propia (o la primera que se puede ver) y la informa en branchId. */
+  ownBranch?: boolean
 }
 
 export const calendarApi = {
@@ -15,6 +17,7 @@ export const calendarApi = {
     if (q.branchId) p.set('branchId', String(q.branchId))
     if (q.membershipId) p.set('membershipId', String(q.membershipId))
     if (q.mine) p.set('mine', 'true')
+    if (q.ownBranch) p.set('ownBranch', 'true')
     return api<CalendarView>(`/calendar?${p}`)
   },
   /** Próximo (desde la fecha) y último día con turno propio publicado. */

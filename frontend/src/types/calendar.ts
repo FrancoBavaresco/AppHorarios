@@ -46,6 +46,8 @@ export interface CalendarView {
   shifts: CalendarShift[]
   shiftTypes: ShiftType[]
   branches: { id: number; name: string }[]
+  /** Sucursal mostrada (null = todas las que se pueden ver). */
+  branchId: number | null
 }
 
 export type SwapStatus = 'PENDING_PEER' | 'PEER_REJECTED' | 'PENDING_MANAGER' | 'APPROVED' | 'MANAGER_REJECTED' | 'CANCELLED' | 'INVALIDATED'

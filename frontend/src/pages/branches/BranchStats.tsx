@@ -38,7 +38,7 @@ export default function BranchStats({ branch }: { branch: Branch }) {
             {schedules.map((s) => <option key={s.id} value={s.id}>{monthLabel(s.year, s.month)}{s.status === 'DRAFT' ? ' (borrador)' : ''}</option>)}
           </SelectField>
         </div>
-        {selected && <Link to={`/schedules/${selected}`} className="pb-2 text-sm text-indigo-600 hover:underline">Abrir calendario</Link>}
+        {selected && <Link to={`/schedules/${selected}`} className="pb-2 text-sm link">Abrir calendario</Link>}
       </div>
 
       {!stats ? <p className="text-slate-500">Cargando…</p> : (

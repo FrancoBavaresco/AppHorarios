@@ -18,11 +18,11 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <h2 className="font-semibold">Compañeros</h2>
-          <p className="mt-1 text-sm text-slate-500">Consultá el horario de tu equipo por sucursal, persona y fecha. <Link to="/team" className="font-medium text-indigo-600 hover:underline">Ver compañeros</Link></p>
+          <p className="mt-1 text-sm text-slate-500">Consultá el horario de tu equipo por sucursal, persona y fecha. <Link to="/team" className="font-medium link">Ver compañeros</Link></p>
         </Card>
         <Card>
           <h2 className="font-semibold">Estadísticas</h2>
-          <p className="mt-1 text-sm text-slate-500">Horas programadas, registradas y extras del mes. <Link to="/statistics" className="font-medium text-indigo-600 hover:underline">Ver estadísticas</Link> · <Link to="/hours" className="font-medium text-indigo-600 hover:underline">Horas extras</Link></p>
+          <p className="mt-1 text-sm text-slate-500">Horas programadas, registradas y extras del mes. <Link to="/statistics" className="font-medium link">Ver estadísticas</Link> · <Link to="/hours" className="font-medium link">Horas extras</Link></p>
         </Card>
       </div>
     </div>

@@ -269,7 +269,7 @@ function PeriodsPanel({ branches }: { branches: { id: number; name: string }[] }
                   <p className="font-semibold">{p.name} {!p.active && <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">Cerrado</span>}</p>
                   <p className="text-sm text-slate-600">Del {formatDate(p.startsOn)} al {formatDate(p.endsOn)} · {p.branchName ?? 'Todas las sucursales'} · {periodLimits(p)}</p>
                 </div>
-                <button type="button" onClick={() => setEditing(p)} className="text-sm font-medium text-indigo-600 hover:underline">Editar</button>
+                <button type="button" onClick={() => setEditing(p)} className="text-sm font-medium link">Editar</button>
                 <button type="button" onClick={() => toggle(p)} className="text-sm font-medium text-slate-600 hover:underline">{p.active ? 'Cerrar' : 'Reabrir'}</button>
               </li>
             ))}

@@ -50,7 +50,7 @@ export default function GooglePasswordStep({ pending, busy, error, onSubmit, onC
         <Button type="submit" disabled={busy || !password || (create && !confirm)} className="w-full">
           {busy ? 'Un momento…' : create ? 'Guardar y continuar' : 'Vincular y continuar'}
         </Button>
-        <button type="button" onClick={onCancel} className="block w-full text-center text-sm font-medium text-indigo-600 hover:underline">Volver</button>
+        <button type="button" onClick={onCancel} className="block w-full text-center text-sm font-medium link">Volver</button>
       </form>
     </AuthLayout>
   )

@@ -35,14 +35,17 @@ public class AlertsService {
         Map<Long, Schedule> byBranch = new HashMap<>();
         schedules.findByCompanyAndPeriod(cu.companyId(), (short) period.getYear(), (short) period.getMonthValue())
                 .forEach(s -> byBranch.put(s.getBranch().getId(), s));
+        List<Branch> active = branches.findByCompanyIdAndActiveTrueOrderByNameAsc(cu.companyId());
+        Map<Long, List<Issue>> found = issues.issues(
+                active.stream().map(b -> byBranch.get(b.getId())).filter(Objects::nonNull).toList(), cu.companyId());
         List<BranchAlerts> out = new ArrayList<>();
-        for (Branch b : branches.findByCompanyIdAndActiveTrueOrderByNameAsc(cu.companyId())) {
+        for (Branch b : active) {
             Schedule s = byBranch.get(b.getId());
             if (s == null) {
                 out.add(new BranchAlerts(b.getId(), b.getName(), null, null, 0, List.of()));
                 continue;
             }
-            List<Issue> list = new ArrayList<>(issues.issues(s, cu.companyId()));
+            List<Issue> list = new ArrayList<>(found.get(s.getId()));
             list.sort(Comparator.comparing(Issue::date, Comparator.nullsLast(Comparator.naturalOrder())));
             out.add(new BranchAlerts(b.getId(), b.getName(), s.getId(), s.getStatus().name(), s.getCurrentVersion(), list));
         }

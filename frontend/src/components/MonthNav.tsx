@@ -15,7 +15,7 @@ export default function MonthNav({ value, onChange }: { value: YearMonth; onChan
       <button className={btn} aria-label="Mes anterior" onClick={() => onChange(shiftMonth(value.year, value.month, -1))}>‹</button>
       <span className="min-w-32 px-1 text-center font-medium">{monthLabel(value.year, value.month)}</span>
       <button className={btn} aria-label="Mes siguiente" onClick={() => onChange(shiftMonth(value.year, value.month, 1))}>›</button>
-      <button className="ml-1 text-sm text-indigo-600 hover:underline max-sm:min-h-11" onClick={() => onChange(currentMonth())}>Este mes</button>
+      <button className="ml-1 text-sm link max-sm:min-h-11" onClick={() => onChange(currentMonth())}>Este mes</button>
     </div>
   )
 }

@@ -85,7 +85,7 @@ function EventRow({ item, showBranch }: { item: Item; showBranch: boolean }) {
             {!vacation && <span className="sr-only">· {sev.name}</span>}
             {showBranch && e.branchName && <span>· {e.branchName}</span>}
             {many && (
-              <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="font-medium text-indigo-600 hover:underline">
+              <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="font-medium link">
                 {open ? 'Ocultar detalle' : 'Ver detalle'}
               </button>
             )}
@@ -96,7 +96,7 @@ function EventRow({ item, showBranch }: { item: Item; showBranch: boolean }) {
             </ul>
           )}
         </div>
-        {to && <Link to={to} className="shrink-0 text-xs font-medium text-indigo-600 hover:underline">Ir</Link>}
+        {to && <Link to={to} className="shrink-0 text-xs font-medium link">Ir</Link>}
       </div>
     </li>
   )
@@ -144,7 +144,7 @@ export default function EventsTimeline({ events, today, showBranch }: { events: 
             ))}
           </ol>
           {items.length > INITIAL && (
-            <button type="button" onClick={() => setAll((v) => !v)} className="mt-3 text-sm font-medium text-indigo-600 hover:underline">
+            <button type="button" onClick={() => setAll((v) => !v)} className="mt-3 text-sm font-medium link">
               {all ? 'Mostrar menos' : `Mostrar ${items.length - INITIAL} más`}
             </button>
           )}

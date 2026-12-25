@@ -24,8 +24,11 @@ export default function NotificationBell({ onDark = false }: { onDark?: boolean 
 
   useEffect(() => {
     refresh()
-    const t = setInterval(refresh, POLL_MS)
-    return () => clearInterval(t)
+    // Con la pestaña oculta no se consulta; al volver se actualiza enseguida
+    const t = setInterval(() => { if (!document.hidden) refresh() }, POLL_MS)
+    const back = () => { if (!document.hidden) refresh() }
+    document.addEventListener('visibilitychange', back)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', back) }
   }, [refresh, me?.companyId])
 
   useEffect(() => {
@@ -72,7 +75,7 @@ export default function NotificationBell({ onDark = false }: { onDark?: boolean 
         <div className="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] text-slate-900 max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:w-auto max-sm:max-w-none rounded-xl border border-slate-200 bg-surface shadow-lg">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2">
             <span className="text-sm font-semibold">Notificaciones</span>
-            {count > 0 && <button className="text-xs text-indigo-600 hover:underline" onClick={readAll}>Marcar todas como leídas</button>}
+            {count > 0 && <button className="text-xs link" onClick={readAll}>Marcar todas como leídas</button>}
           </div>
           <ul className="max-h-96 overflow-y-auto">
             {!items ? <li className="px-4 py-3 text-sm text-slate-500">Cargando…</li> : items.length === 0 ? (

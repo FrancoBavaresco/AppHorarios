@@ -48,7 +48,7 @@ export default function AlertsPage() {
           <span className="min-w-36 text-center font-semibold">{monthLabel(ym.year, ym.month)}</span>
           <button type="button" aria-label="Mes siguiente" onClick={() => setYm(shiftMonth(ym.year, ym.month, 1))}
                   className="rounded-md border border-slate-300 px-2.5 py-1 text-slate-600 hover:bg-slate-100">›</button>
-          {!isCurrent && <button type="button" onClick={() => setYm(current)} className="text-sm font-medium text-indigo-600 hover:underline">Este mes</button>}
+          {!isCurrent && <button type="button" onClick={() => setYm(current)} className="text-sm font-medium link">Este mes</button>}
         </div>
       </div>
 
@@ -129,9 +129,9 @@ function BranchSection({ b, type, month }: { b: BranchAlerts; type: string | nul
         )}
         <span className="ml-auto">
           {b.scheduleId != null ? (
-            <Link to={`/schedules/${b.scheduleId}`} className="text-sm font-medium text-indigo-600 hover:underline">Abrir calendario →</Link>
+            <Link to={`/schedules/${b.scheduleId}`} className="text-sm font-medium link">Abrir calendario →</Link>
           ) : (
-            <Link to={`/branches/${b.branchId}`} className="text-sm font-medium text-indigo-600 hover:underline">Ir a la sucursal →</Link>
+            <Link to={`/branches/${b.branchId}`} className="text-sm font-medium link">Ir a la sucursal →</Link>
           )}
         </span>
       </div>

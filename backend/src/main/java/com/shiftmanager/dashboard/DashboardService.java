@@ -227,10 +227,11 @@ public class DashboardService {
         List<Event> events = new ArrayList<>();
         LocalDate start = today.isAfter(from) ? today : from;
         if (!start.isAfter(to)) {
-            for (Schedule sc : scheduleById.values()) {
+            List<Schedule> visible = scheduleById.values().stream().filter(sc -> shownIds.contains(sc.getBranch().getId())).toList();
+            Map<Long, List<Issue>> found = issues.issues(visible, companyId);
+            for (Schedule sc : visible) {
                 Branch b = sc.getBranch();
-                if (!shownIds.contains(b.getId())) continue;
-                for (Issue i : issues.issues(sc, companyId)) {
+                for (Issue i : found.get(sc.getId())) {
                     if (i.date() != null && (i.date().isBefore(start) || i.date().isAfter(to))) continue;
                     events.add(new Event(i.code(), i.severity().name(), i.date(), null, i.message(), b.getId(), b.getName(), sc.getId()));
                 }

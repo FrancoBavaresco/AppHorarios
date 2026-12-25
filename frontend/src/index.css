@@ -148,11 +148,20 @@ html.dark {
 }
 body { @apply bg-page text-slate-900 antialiased; }
 
+/* Enlaces de texto: oscuros y subrayados. El color de marca queda para la acción principal y el rojo, para lo que borra. */
+@utility link {
+  color: var(--color-slate-800);
+  text-decoration: underline;
+  text-decoration-color: var(--color-slate-400);
+  text-underline-offset: 3px;
+  &:hover { color: var(--color-indigo-700); text-decoration-color: currentColor; }
+}
+
 /* Con el dedo: los enlaces de texto sueltos se pueden tocar en unos 44 px de alto, sin cambiar cómo se ven. */
 @layer base {
   @media (pointer: coarse) {
-    :where(a, button).text-indigo-600.hover\:underline { position: relative; }
-    :where(a, button).text-indigo-600.hover\:underline::after { content: ''; position: absolute; inset: -12px -4px; }
+    :where(a, button).link { position: relative; }
+    :where(a, button).link::after { content: ''; position: absolute; inset: -12px -4px; }
   }
 }
 

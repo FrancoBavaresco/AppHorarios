@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
 import ScheduleGrid from '../../components/schedule/ScheduleGrid'
 import { Alert, InfoNote } from '../../components/ui'
@@ -23,33 +23,30 @@ export default function TeamPage() {
   const [period, setPeriod] = useState<Period>('month')
   const [ym, setYm] = useState({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })
   const [week, setWeek] = useState(mondayOf(today))
-  const [branchId, setBranchId] = useState<number | null>(null)
+  const [chosen, setChosen] = useState<number | null>(null)
   const [data, setData] = useState<CalendarView | null>(null)
+  const branchId = data?.branchId ?? null
   const [error, setError] = useState<string | null>(null)
   const [swapWith, setSwapWith] = useState<CalendarShift | null>(null)
 
   const from = period === 'month' ? `${ym.year}-${String(ym.month).padStart(2, '0')}-01` : week
   const to = period === 'month' ? lastDayOfMonth(ym.year, ym.month) : addDays(week, 6)
 
+  const lastRequest = useRef(0)
   const load = useCallback(() => {
+    const n = ++lastRequest.current
+    const stale = () => n !== lastRequest.current // llegó tarde: ya se pidió otra cosa
     setError(null)
-    // Sin sucursal elegida, el backend devuelve las permitidas: se elige la propia (o la primera) y se vuelve a pedir
-    calendarApi.view({ from, to, branchId: branchId ?? undefined })
-      .then((v) => {
-        const allowed = v.branches.map((b) => b.id)
-        if (branchId == null || !allowed.includes(branchId)) {
-          const own = v.people.find((p) => p.me)?.branchId
-          const pick = own != null && allowed.includes(own) ? own : allowed[0] ?? null
-          if (pick != null && pick !== branchId) { setBranchId(pick); return }
-        }
-        setData(v)
-      })
+    // Sin sucursal elegida, el servidor usa la propia (o la primera permitida)
+    calendarApi.view({ from, to, branchId: chosen ?? undefined, ownBranch: true })
+      .then((v) => { if (!stale()) setData(v) })
       .catch((err) => {
+        if (stale()) return
         // Al cambiar de período, la sucursal elegida puede dejar de estar disponible: se vuelve a la propia
-        if (err instanceof ApiError && err.status === 403 && branchId != null) { setBranchId(null); return }
+        if (err instanceof ApiError && err.status === 403 && chosen != null) { setChosen(null); return }
         setError(err instanceof ApiError ? err.message : 'No se pudo cargar la planilla.')
       })
-  }, [from, to, branchId])
+  }, [from, to, chosen])
   useEffect(() => { load() }, [load])
 
   function move(delta: number) {
@@ -104,7 +101,7 @@ export default function TeamPage() {
         {branches.length > 1 && (
           <label className="flex items-center gap-2">
             <span className="font-medium text-slate-700">Sucursal</span>
-            <select value={branchId ?? ''} onChange={(e) => setBranchId(Number(e.target.value))}
+            <select value={chosen ?? branchId ?? ''} onChange={(e) => setChosen(Number(e.target.value))}
                     className="rounded-lg border border-slate-300 bg-surface px-3 py-2">
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
@@ -124,7 +121,7 @@ export default function TeamPage() {
             {period === 'month' ? monthLabel(ym.year, ym.month) : `${shortDate(from)} – ${shortDate(to)}`}
           </span>
           <button className="rounded-md border border-slate-300 bg-surface px-2 py-2" aria-label="Siguiente" onClick={() => move(1)}>›</button>
-          <button className="ml-1 text-indigo-600 hover:underline" onClick={goToday}>Hoy</button>
+          <button className="ml-1 link" onClick={goToday}>Hoy</button>
         </div>
       </div>
 

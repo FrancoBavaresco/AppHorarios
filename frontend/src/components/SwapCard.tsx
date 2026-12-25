@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ApiError } from '../services/api'
+import { confirmAction } from './confirm'
 import { swapsApi } from '../services/calendar'
 import type { Swap, SwapShift, SwapStatus } from '../types/calendar'
 import { shortDate, timeRange, weekdayShort } from '../utils/dates'
@@ -82,7 +83,7 @@ export default function SwapCard({ swap: w, onChange }: { swap: Swap; onChange: 
             <button disabled={busy} onClick={() => run(() => swapsApi.decline(w.id, comment))} className={`${btn} border border-red-300 bg-surface text-red-700 hover:bg-red-50`}>Rechazar</button>
           </>}
           {w.canCancel && (
-            <button disabled={busy} onClick={() => { if (confirm('¿Cancelar la solicitud?')) run(() => swapsApi.cancel(w.id)) }}
+            <button disabled={busy} onClick={async () => { if (await confirmAction({ title: '¿Cancelar la solicitud?', text: 'Cada uno se queda con su turno.', action: 'Cancelar solicitud' })) run(() => swapsApi.cancel(w.id)) }}
                     className={`${btn} text-slate-500 hover:text-slate-900`}>Cancelar solicitud</button>
           )}
         </div>
