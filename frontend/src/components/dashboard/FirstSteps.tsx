@@ -46,7 +46,7 @@ export default function FirstSteps({ companyId, hasBranch }: { companyId: number
             </div>
             {i === next
               ? <Link to={s.to} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">{s.action}</Link>
-              : s.done && <Link to={s.to} className="text-sm font-medium text-indigo-600 hover:underline">{s.action}</Link>}
+              : s.done && <Link to={s.to} className="text-sm font-medium link">{s.action}</Link>}
           </li>
         ))}
       </ol>

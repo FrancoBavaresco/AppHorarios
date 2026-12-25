@@ -100,7 +100,7 @@ export default function SchedulesPage() {
           </Card>
           <p className="text-sm text-slate-600">
             Los empleados ven los turnos recién cuando publicás el calendario. Los turnos tipo (Mañana, Tarde, Franco…) se editan en{' '}
-            <Link to="/templates" className="font-medium text-indigo-600 hover:underline">Plantillas</Link>.
+            <Link to="/templates" className="font-medium link">Plantillas</Link>.
           </p>
         </>
       )}

@@ -15,7 +15,7 @@ export function Panel({ title, subtitle, link, linkLabel, children, className = 
           {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
         </div>
         {link && linkLabel && (
-          <Link to={link} className="inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-indigo-600 hover:underline">
+          <Link to={link} className="inline-flex shrink-0 items-center gap-0.5 text-sm font-medium link">
             {linkLabel}<Icon name="chevronRight" className="h-4 w-4" />
           </Link>
         )}

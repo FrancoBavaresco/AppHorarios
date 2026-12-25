@@ -6,6 +6,7 @@ import com.shiftmanager.employee.EmployeeProfileRepository;
 import com.shiftmanager.employee.Membership;
 import com.shiftmanager.scheduling.SchedulingDtos.Issue;
 import com.shiftmanager.scheduling.SchedulingDtos.Severity;
+import com.shiftmanager.vacation.VacationRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,18 +51,55 @@ public class ScheduleIssuesService {
     /** Alertas de un calendario ya resuelto de la empresa (página de alertas y panel de soporte). */
     @Transactional(readOnly = true)
     public List<Issue> issues(Schedule s, Long companyId) {
-        YearMonth period = s.period();
-        LocalDate first = period.atDay(1), last = period.atEndOfMonth();
-        LocalDate from = first.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusDays(1);
-        LocalDate to = last.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
-        // Personas: se miran todos sus turnos (cualquier sucursal). Cobertura y vacantes: solo este calendario.
-        List<Shift> own = shifts.findLiveBySchedule(s.getId());
-        Set<Long> planned = own.stream().filter(x -> !x.isVacant()).map(x -> x.getMembership().getId()).collect(Collectors.toSet());
-        List<Shift> all = shifts.findLiveByCompanyAndDates(companyId, from, to).stream()
-                .filter(x -> planned.contains(x.getMembership().getId())).toList();
+        return issues(List.of(s), companyId).get(s.getId());
+    }
+
+    /**
+     * Alertas de varios calendarios de la empresa, por id de calendario. Turnos, fichas y vacaciones se leen una
+     * sola vez para todos (Inicio y «Alertas» piden los de todas las sucursales).
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, List<Issue>> issues(Collection<Schedule> list, Long companyId) {
+        if (list.isEmpty()) return Map.of();
+        Map<Long, List<Shift>> ownBySchedule = shifts.findLiveBySchedules(list.stream().map(Schedule::getId).toList()).stream()
+                .collect(Collectors.groupingBy(Shift::getScheduleId));
+        Set<Long> people = ownBySchedule.values().stream().flatMap(List::stream).filter(x -> !x.isVacant())
+                .map(x -> x.getMembership().getId()).collect(Collectors.toSet());
+        List<Shift> everywhere = List.of();
+        List<VacationRequest> approved = List.of();
+        if (!people.isEmpty()) {
+            LocalDate from = list.stream().map(ScheduleIssuesService::windowStart).min(Comparator.naturalOrder()).orElseThrow();
+            LocalDate to = list.stream().map(ScheduleIssuesService::windowEnd).max(Comparator.naturalOrder()).orElseThrow();
+            everywhere = shifts.findLiveForMembers(companyId, people, from, to);
+            approved = vacations.findApproved(people, from, to);
+        }
         ZoneId zone = support.zone(companyId);
         Map<Long, EmployeeProfile> profileByMember = profiles.findByCompanyId(companyId).stream()
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), Function.identity()));
+        Map<Long, List<Issue>> out = new HashMap<>();
+        for (Schedule s : list) {
+            out.put(s.getId(), check(s, ownBySchedule.getOrDefault(s.getId(), List.of()), everywhere, approved, profileByMember, zone));
+        }
+        return out;
+    }
+
+    /** Se mira también la semana anterior y la posterior al mes. */
+    private static LocalDate windowStart(Schedule s) {
+        return s.period().atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusDays(1);
+    }
+
+    private static LocalDate windowEnd(Schedule s) {
+        return s.period().atEndOfMonth().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+    }
+
+    /** Personas: se miran todos sus turnos (cualquier sucursal). Cobertura y vacantes: solo este calendario ({@code own}). */
+    private static List<Issue> check(Schedule s, List<Shift> own, List<Shift> everywhere, List<VacationRequest> approved,
+                                     Map<Long, EmployeeProfile> profileByMember, ZoneId zone) {
+        LocalDate first = s.period().atDay(1), last = s.period().atEndOfMonth();
+        LocalDate from = windowStart(s), to = windowEnd(s);
+        Set<Long> planned = own.stream().filter(x -> !x.isVacant()).map(x -> x.getMembership().getId()).collect(Collectors.toSet());
+        List<Shift> all = everywhere.stream().filter(x -> planned.contains(x.getMembership().getId())
+                && !x.getWorkDate().isBefore(from) && !x.getWorkDate().isAfter(to)).toList();
 
         List<Issue> out = new ArrayList<>();
         Map<Membership, List<Shift>> byEmployee = all.stream()
@@ -130,7 +168,6 @@ public class ScheduleIssuesService {
 
         // Turnos de personas con vacaciones aprobadas ese día (p. ej. se aprobaron cuando ya tenían turnos)
         if (!planned.isEmpty()) {
-            var approved = vacations.findApproved(planned, first, last);
             own.stream().filter(x -> !x.isVacant()).filter(x -> approved.stream().anyMatch(v ->
                             v.getMembership().getId().equals(x.getMembership().getId())
                             && !x.getWorkDate().isBefore(v.getStartsOn()) && !x.getWorkDate().isAfter(v.getEndsOn())))

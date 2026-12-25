@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { StatusBadge } from '../../components/EmployeeBadges'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { Icon } from '../../components/dashboard/icons'
+import { confirmAction } from '../../components/confirm'
 import { Alert, Button, Card, Field, Modal, Notice, SelectField, STAFF_LABEL, StaffTag } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
@@ -28,6 +31,7 @@ export default function BranchDetailPage() {
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
+  usePageTitle(branch?.name)
   const reload = useCallback(() => branchesApi.get(id).then(setBranch), [id])
   useEffect(() => {
     reload().catch(() => setMessage({ ok: false, text: 'Sucursal no encontrada.' }))
@@ -37,7 +41,7 @@ export default function BranchDetailPage() {
 
   async function toggleActive() {
     if (!branch) return
-    if (branch.active && !confirm(`¿Desactivar ${branch.name}? Se conservan sus calendarios e historial.`)) return
+    if (branch.active && !(await confirmAction({ title: `¿Desactivar ${branch.name}?`, text: 'Se conservan sus calendarios e historial.', action: 'Desactivar' }))) return
     setMessage(null)
     try {
       await branchesApi.setActive(id, !branch.active)
@@ -50,7 +54,7 @@ export default function BranchDetailPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/branches" className="text-sm text-indigo-600 hover:underline">← Sucursales</Link>
+      <Link to="/branches" className="text-sm link">← Sucursales</Link>
       {editing ? (
         <Card>
           <BranchForm initial={branch} submitLabel="Guardar cambios" onCancel={() => setEditing(false)}
@@ -75,7 +79,7 @@ export default function BranchDetailPage() {
                     className="rounded-lg border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium hover:bg-slate-50">Editar</button>
             <button onClick={toggleActive}
                     className={`rounded-lg border bg-surface px-3 py-1.5 text-sm font-medium ${branch.active ? 'border-red-300 text-red-700 hover:bg-red-50' : 'border-green-300 text-green-700 hover:bg-green-50'}`}>
-              {branch.active ? 'Desactivar' : 'Reactivar'}
+              {branch.active ? <span className="flex items-center gap-1.5"><Icon name="trash" className="h-4 w-4" />Desactivar</span> : 'Reactivar'}
             </button>
           </div>
         </div>
@@ -139,8 +143,8 @@ function Staff({ branch }: { branch: Branch }) {
           <h2 className="font-semibold">Personal de la sucursal ({own.length})</h2>
           {branch.active && (
             <div className="flex flex-wrap items-center gap-3 text-sm font-medium">
-              <button onClick={() => setBringing(true)} className="text-indigo-600 hover:underline">Traer de otra sucursal</button>
-              <Link to={`/employees/new?branchId=${branch.id}`} className="text-indigo-600 hover:underline">Agregar empleado nuevo</Link>
+              <button onClick={() => setBringing(true)} className="link">Traer de otra sucursal</button>
+              <Link to={`/employees/new?branchId=${branch.id}`} className="link">Agregar empleado nuevo</Link>
             </div>
           )}
         </div>
@@ -258,7 +262,8 @@ function BringDialog({ branch, options, onDone, onClose }: {
 
 function History({ branchId }: { branchId: number }) {
   const [entries, setEntries] = useState<BranchHistoryEntry[] | null>(null)
-  useEffect(() => { schedulesApi.branchHistory(branchId).then(setEntries).catch(() => setEntries([])) }, [branchId])
+  const [limit, setLimit] = useState(100)
+  useEffect(() => { schedulesApi.branchHistory(branchId, limit).then(setEntries).catch(() => setEntries((prev) => prev ?? [])) }, [branchId, limit])
   if (!entries) return <p className="text-slate-500">Cargando…</p>
   return (
     <Card>
@@ -268,7 +273,7 @@ function History({ branchId }: { branchId: number }) {
             <li key={k} className="text-sm">
               <p>
                 <span className="font-medium">{actionLabels[e.action] ?? e.action}</span>
-                {e.scheduleLabel && <> · <Link to={`/schedules/${e.scheduleId}`} className="text-indigo-600 hover:underline">{e.scheduleLabel}</Link></>}
+                {e.scheduleLabel && <> · <Link to={`/schedules/${e.scheduleId}`} className="link">{e.scheduleLabel}</Link></>}
                 {e.actorName && <span className="text-slate-500"> · por {e.actorName}</span>}
               </p>
               {describeChange(e) && <p className="text-slate-600">{describeChange(e)}</p>}
@@ -276,6 +281,9 @@ function History({ branchId }: { branchId: number }) {
             </li>
           ))}
         </ol>
+      )}
+      {entries.length === limit && (
+        <button type="button" className="link mt-4 text-sm font-medium" onClick={() => setLimit(limit + 200)}>Ver movimientos anteriores</button>
       )}
     </Card>
   )

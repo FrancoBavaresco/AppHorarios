@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../services/api'
 import type { PlanEmployee, Shift, ShiftInput, ShiftType } from '../../types/schedule'
 import { hhmm, shortDate, timeRange, weekdayShort } from '../../utils/dates'
+import { confirmAction } from '../confirm'
 import { Alert, Button, Field, Modal, SelectField, STAFF_LABEL } from '../ui'
 import ShiftChangeLog from './ShiftChangeLog'
 import type { ShiftChange } from './shiftChanges'
@@ -186,7 +187,7 @@ export default function ShiftDialog({ employees, candidates = [], shiftTypes, sh
           <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button>
           {onDelete && (
             <button type="button" disabled={busy}
-                    onClick={() => { if (confirm('¿Quitar este turno?')) run(onDelete) }}
+                    onClick={async () => { if (await confirmAction({ title: '¿Quitar este turno?', text: published ? 'El calendario está publicado: se avisa a la persona.' : undefined, action: 'Quitar turno' })) run(onDelete) }}
                     className="text-sm font-medium text-red-600 hover:underline disabled:opacity-50">
               Quitar turno
             </button>

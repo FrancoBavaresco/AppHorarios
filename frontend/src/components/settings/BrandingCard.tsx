@@ -147,7 +147,7 @@ export default function BrandingCard() {
               <Button type="button" disabled={busy || !dirty} onClick={save}>{busy ? 'Guardando…' : 'Guardar apariencia'}</Button>
               {dirty && <button type="button" onClick={() => setDraft(pick(saved))} className="text-sm font-medium text-slate-600 hover:underline">Descartar cambios</button>}
               {Object.values(draft).some((v) => v != null) && (
-                <button type="button" onClick={() => setDraft(EMPTY)} className="text-sm font-medium text-indigo-600 hover:underline">Volver a los colores de la app</button>
+                <button type="button" onClick={() => setDraft(EMPTY)} className="text-sm font-medium link">Volver a los colores de la app</button>
               )}
             </div>
           )}

@@ -18,14 +18,22 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             """)
     List<Shift> findLiveBySchedule(Long scheduleId);
 
-    /** Turnos asignados (no vacantes) de toda la empresa en el rango: reglas que miran a la persona. */
+    /** Como findLiveBySchedule, para varios calendarios a la vez. */
+    @Query("""
+            select s from Shift s left join fetch s.membership m left join fetch m.user left join fetch s.shiftType
+            where s.scheduleId in :scheduleIds and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
+            order by s.workDate, s.startsAt, s.id
+            """)
+    List<Shift> findLiveBySchedules(Collection<Long> scheduleIds);
+
+    /** Turnos de esas personas en el rango, en cualquier sucursal: reglas que miran a la persona. */
     @Query("""
             select s from Shift s join fetch s.membership m join fetch m.user left join fetch s.shiftType
-            where s.companyId = :companyId and s.workDate between :from and :to
+            where s.companyId = :companyId and m.id in :membershipIds and s.workDate between :from and :to
               and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
-            order by s.workDate, s.startsAt
+            order by s.workDate, s.startsAt, s.id
             """)
-    List<Shift> findLiveByCompanyAndDates(Long companyId, LocalDate from, LocalDate to);
+    List<Shift> findLiveForMembers(Long companyId, Collection<Long> membershipIds, LocalDate from, LocalDate to);
 
     /** Turnos vigentes de una persona en el rango (en cualquier sucursal, borrador o publicado). */
     @Query("""

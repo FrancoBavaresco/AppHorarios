@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from './dashboard/icons'
 import type { StaffType } from '../types/employee'
 import type React from 'react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
@@ -43,7 +44,11 @@ export function Button({ children, className = '', ...props }: ButtonHTMLAttribu
 }
 
 export function Alert({ children }: { children: ReactNode }) {
-  return <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{children}</div>
+  return (
+    <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+      <Icon name="alert" className="mt-0.5 h-4 w-4" /><div className="min-w-0 flex-1">{children}</div>
+    </div>
+  )
 }
 
 /** Cartelito informativo (no es un error): explica por qué algo está vacío y, si sirve, ofrece adónde ir. */

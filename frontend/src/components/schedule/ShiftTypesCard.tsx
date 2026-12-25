@@ -46,10 +46,10 @@ export default function ShiftTypesCard() {
               {templateHours(t) !== null && <span className="text-slate-400">{templateHours(t)} h</span>}
               {t.defaultBreakStart && <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-700 ring-1 ring-teal-200">cortado</span>}
               <span className="ml-auto flex gap-3">
-                <button className="text-indigo-600 hover:underline" onClick={() => setEditing({
+                <button className="link" onClick={() => setEditing({
                   id: t.id, input: inputOf(t),
                 })}>Editar</button>
-                <button className="text-indigo-600 hover:underline" onClick={() => setEditing({ input: { ...inputOf(t), name: `${t.name} (copia)`, active: true } })}>Duplicar</button>
+                <button className="link" onClick={() => setEditing({ input: { ...inputOf(t), name: `${t.name} (copia)`, active: true } })}>Duplicar</button>
                 <button className="text-slate-500 hover:underline" onClick={() => toggle(t)}>{t.active ? 'Desactivar' : 'Activar'}</button>
               </span>
             </li>

@@ -18,7 +18,7 @@ function BranchRow({ p }: { p: BranchPlan }) {
   return (
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <Link to={`/branches/${p.branchId}`} className="font-medium text-slate-900 hover:text-indigo-700 hover:underline">{p.name}</Link>
+        <Link to={`/branches/${p.branchId}`} className="font-medium text-slate-900 hover:link">{p.name}</Link>
         <span className="text-sm tabular-nums text-slate-600">
           {p.staff ? <>{p.withPublished}/{p.staff} <span className="text-slate-400">·</span> {pct(p.withPublished, p.staff)}%</> : 'Sin personal'}
         </span>
@@ -33,7 +33,7 @@ function BranchRow({ p }: { p: BranchPlan }) {
         {p.months.map((m) => <MonthChip key={`${m.year}-${m.month}`} m={m} />)}
         {target && (
           <Link to={target.scheduleId ? `/schedules/${target.scheduleId}` : `/schedules?month=${target.year}-${pad(target.month)}`}
-                className="ml-auto text-sm font-medium text-indigo-600 hover:underline">
+                className="ml-auto text-sm font-medium link">
             {target.scheduleId ? (target.status === 'PUBLISHED' ? 'Modificar' : 'Completar y publicar') : 'Crear calendario'}
           </Link>
         )}
@@ -53,7 +53,7 @@ export default function PlanningStatus({ k, planning, unscheduled }: { k: Dashbo
       {k.staffToPlan === 0 ? (
         k.activeEmployees + k.invited > 0
           ? <p className="text-sm text-slate-500">Nadie con horario fijo para planificar en este período. Quien rota (franqueros, refuerzos, a prueba) se cuenta cuando tiene turnos.</p>
-          : <p className="text-sm text-slate-500">No hay empleados para planificar. <Link to="/employees/new" className="font-medium text-indigo-600 hover:underline">Invitá a tu equipo</Link>.</p>
+          : <p className="text-sm text-slate-500">No hay empleados para planificar. <Link to="/employees/new" className="font-medium link">Invitá a tu equipo</Link>.</p>
       ) : (
         <>
           <div className="flex items-baseline justify-between gap-2">
@@ -75,14 +75,14 @@ export default function PlanningStatus({ k, planning, unscheduled }: { k: Dashbo
           {unscheduled.length > 0 && (
             <div className="mt-3">
               <button type="button" onClick={() => setShowMissing((v) => !v)} aria-expanded={showMissing}
-                      className="text-sm font-medium text-indigo-600 hover:underline">
+                      className="text-sm font-medium link">
                 {showMissing ? 'Ocultar' : 'Ver'} quiénes no tienen horario publicado ({unscheduled.length})
               </button>
               {showMissing && (
                 <ul className="mt-2 max-h-52 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 text-sm">
                   {unscheduled.map((u) => (
                     <li key={u.membershipId} className="flex items-center justify-between gap-3 px-3 py-1.5">
-                      <Link to={`/employees/${u.membershipId}`} className="truncate font-medium text-slate-800 hover:text-indigo-700 hover:underline">{u.name}</Link>
+                      <Link to={`/employees/${u.membershipId}`} className="truncate font-medium text-slate-800 hover:link">{u.name}</Link>
                       <span className="shrink-0 text-xs text-slate-500">{u.branchName ?? 'Sin sucursal'}{u.draftOnly && ' · en borrador'}</span>
                     </li>
                   ))}

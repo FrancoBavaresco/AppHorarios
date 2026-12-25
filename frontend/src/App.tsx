@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import AppLayout from './layouts/AppLayout'
+import { ConfirmHost } from './components/confirm'
 import LoginPage from './pages/auth/LoginPage'
 import AcceptInvitationPage from './pages/auth/AcceptInvitationPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
@@ -79,6 +80,7 @@ export default function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <ConfirmHost />
       </BrowserRouter>
     </AuthProvider>
   )

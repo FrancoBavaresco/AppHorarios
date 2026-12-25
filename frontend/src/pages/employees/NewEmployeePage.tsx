@@ -37,7 +37,7 @@ export default function NewEmployeePage() {
 
   return (
     <div className="max-w-2xl space-y-4">
-      <Link to="/employees" className="text-sm text-indigo-600 hover:underline">← Empleados</Link>
+      <Link to="/employees" className="text-sm link">← Empleados</Link>
       <h1 className="text-2xl font-bold">Nuevo empleado</h1>
       <Card>
         {result ? (
@@ -45,8 +45,8 @@ export default function NewEmployeePage() {
             <p className="font-medium">{fullName(result.employee)} fue agregado a la empresa.</p>
             {result.invitation && <InviteLinkBox link={result.invitation} />}
             <div className="flex flex-wrap gap-3">
-              <Link to={`/employees/${result.employee.id}`} className="text-sm font-medium text-indigo-600 hover:underline">Ver ficha</Link>
-              <button className="text-sm font-medium text-indigo-600 hover:underline"
+              <Link to={`/employees/${result.employee.id}`} className="text-sm font-medium link">Ver ficha</Link>
+              <button className="text-sm font-medium link"
                       onClick={() => { setResult(null); setFormKey((k) => k + 1) }}>
                 Agregar otro
               </button>

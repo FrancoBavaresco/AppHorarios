@@ -107,7 +107,7 @@ export default function MySchedulePage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Mi horario</h1>
-        <Link to="/swaps" className="text-sm font-medium text-indigo-600 hover:underline">Mis intercambios</Link>
+        <Link to="/swaps" className="text-sm font-medium link">Mis intercambios</Link>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -125,7 +125,7 @@ export default function MySchedulePage() {
             {view === 'month' ? monthLabel(ym.year, ym.month) : `${shortDate(week)} – ${shortDate(addDays(week, 6))}`}
           </span>
           <button className="rounded-md border border-slate-300 bg-surface px-2 py-1" aria-label="Siguiente" onClick={() => move(1)}>›</button>
-          <button className="ml-1 text-xs text-indigo-600 hover:underline"
+          <button className="ml-1 text-xs link"
                   onClick={() => { setJumpedFrom(null); setYm({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }); setWeek(mondayOf(today)) }}>
             Hoy
           </button>

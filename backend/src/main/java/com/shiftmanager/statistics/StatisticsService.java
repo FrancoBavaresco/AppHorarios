@@ -23,7 +23,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.*;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -44,10 +44,13 @@ public class StatisticsService {
     private final BranchAssignmentRepository assignments;
     private final BranchService branches;
     private final SchedulingSupport support;
+    private final MonthlyHours monthly;
 
     public StatisticsService(ShiftRepository shifts, ScheduleRepository schedules, WorkRecordRepository records,
                              OvertimeRepository overtime, MembershipRepository memberships, EmployeeProfileRepository profiles,
-                             BranchAssignmentRepository assignments, BranchService branches, SchedulingSupport support) {
+                             BranchAssignmentRepository assignments, BranchService branches, SchedulingSupport support,
+                             MonthlyHours monthly) {
+        this.monthly = monthly;
         this.shifts = shifts;
         this.schedules = schedules;
         this.records = records;
@@ -86,17 +89,18 @@ public class StatisticsService {
 
     /** Datos de un período: turnos publicados (con su sucursal), registros y horas extras aprobadas. */
     private record Data(List<Shift> shifts, Map<Long, Branch> branchOfSchedule, List<WorkRecord> records, List<OvertimeEntry> overtime) {
-        Data filter(Predicate<Long> member, LocalDate from, LocalDate to) {
-            return new Data(
-                    shifts.stream().filter(s -> member.test(s.getMembership().getId()) && in(s.getWorkDate(), from, to)).toList(),
-                    branchOfSchedule,
-                    records.stream().filter(w -> member.test(w.getMembership().getId()) && in(w.getWorkDate(), from, to)).toList(),
-                    overtime.stream().filter(o -> member.test(o.getMembership().getId()) && in(o.getWorkDate(), from, to)).toList());
+        /** Los mismos datos repartidos por persona, en una sola pasada. */
+        Map<Long, Data> byMember() {
+            Map<Long, Data> out = new HashMap<>();
+            Function<Long, Data> of = id -> out.computeIfAbsent(id,
+                    k -> new Data(new ArrayList<>(), branchOfSchedule, new ArrayList<>(), new ArrayList<>()));
+            shifts.forEach(s -> of.apply(s.getMembership().getId()).shifts().add(s));
+            records.forEach(w -> of.apply(w.getMembership().getId()).records().add(w));
+            overtime.forEach(o -> of.apply(o.getMembership().getId()).overtime().add(o));
+            return out;
         }
 
         Branch branchOf(Shift s) { return branchOfSchedule.get(s.getScheduleId()); }
-
-        private static boolean in(LocalDate d, LocalDate from, LocalDate to) { return !d.isBefore(from) && !d.isAfter(to); }
     }
 
     // ------------------------------------------------------------------ individuales
@@ -108,9 +112,7 @@ public class StatisticsService {
         ZoneId zone = support.zone(cu.companyId());
         LocalDate today = LocalDate.now(zone);
         LocalDate from = period.atDay(1), to = period.atEndOfMonth();
-        YearMonth first = period.minusMonths(TREND_MONTHS - 1);
-        Data all = load(cu.companyId(), first.atDay(1), to, null, membershipId);
-        Data month = all.filter(id -> true, from, to);
+        Data month = load(cu.companyId(), from, to, null, membershipId);
 
         List<DayRow> days = new ArrayList<>();
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
@@ -139,7 +141,7 @@ public class StatisticsService {
         String branchName = base == null ? null : base.getName();
         return new IndividualStats(m.getId(), name(m), branchName, profile != null && profile.isFloater(),
                 period.getYear(), period.getMonthValue(), label(period), today, expected(profile, period), round(pending),
-                summarize(month, today), days, trend(all, first, period));
+                summarize(month, today), days, trend(cu.companyId(), period, null, membershipId));
     }
 
     // ------------------------------------------------------------------ generales
@@ -150,9 +152,7 @@ public class StatisticsService {
         ZoneId zone = support.zone(cu.companyId());
         LocalDate today = LocalDate.now(zone);
         LocalDate from = period.atDay(1), to = period.atEndOfMonth();
-        YearMonth first = period.minusMonths(TREND_MONTHS - 1);
-        Data all = load(cu.companyId(), first.atDay(1), to, branchId, null);
-        Data month = all.filter(id -> true, from, to);
+        Data month = load(cu.companyId(), from, to, branchId, null);
 
         // Sucursal de cada persona en el período (al último día ya ocurrido del mes); si no hay, la vigente
         LocalDate ref = today.isBefore(from) ? from : today.isAfter(to) ? to : today;
@@ -161,19 +161,17 @@ public class StatisticsService {
         assignments.findByCompanyOn(cu.companyId(), ref).forEach(a -> current.put(a.getMembership().getId(), a.getBranch()));
         Map<Long, EmployeeProfile> profileOf = profiles.findByCompanyId(cu.companyId()).stream()
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), p -> p, (a, b) -> a));
-        Set<Long> withData = new HashSet<>();
-        month.shifts().forEach(s -> withData.add(s.getMembership().getId()));
-        month.records().forEach(w -> withData.add(w.getMembership().getId()));
-        month.overtime().forEach(o -> withData.add(o.getMembership().getId()));
+        Map<Long, Data> byMember = month.byMember();
+        Data nothing = new Data(List.of(), Map.of(), List.of(), List.of());
 
         List<EmployeeRow> rows = new ArrayList<>();
         for (Membership m : memberships.findByCompany(cu.companyId())) {
             Branch b = current.get(m.getId());
             boolean staff = m.isActive() && m.getRole() == Role.EMPLOYEE && (branchId == null || (b != null && b.getId().equals(branchId)));
-            if (!withData.contains(m.getId()) && !staff) continue;
+            if (!byMember.containsKey(m.getId()) && !staff) continue;
             EmployeeProfile p = profileOf.get(m.getId());
             rows.add(new EmployeeRow(m.getId(), name(m), b == null ? null : b.getName(), p != null && p.isFloater(), m.isActive(),
-                    expected(p, period), summarize(month.filter(id -> id.equals(m.getId()), from, to), today)));
+                    expected(p, period), summarize(byMember.getOrDefault(m.getId(), nothing), today)));
         }
 
         List<TypeRow> types = new ArrayList<>();
@@ -209,7 +207,7 @@ public class StatisticsService {
                 branch == null ? null : branch.getName(), today, summarize(month, today),
                 (int) rows.stream().filter(r -> r.summary().shifts() > 0 || r.summary().workedHours() > 0 || r.summary().overtimeHours() > 0).count(),
                 overtime.countByCompanyIdAndStatus(cu.companyId(), OvertimeEntry.Status.PENDING),
-                rows, types, branchRows, trend(all, first, period));
+                rows, types, branchRows, trend(cu.companyId(), period, branchId, null));
     }
 
     // ------------------------------------------------------------------ cálculo
@@ -240,15 +238,16 @@ public class StatisticsService {
                 (int) pastWork.stream().filter(s -> !recorded.contains(s.getId())).count());
     }
 
-    private static List<MonthPoint> trend(Data d, YearMonth first, YearMonth last) {
+    /** Totales de los últimos meses, sumados en la base. */
+    private List<MonthPoint> trend(Long companyId, YearMonth last, Long branchId, Long membershipId) {
+        YearMonth first = last.minusMonths(TREND_MONTHS - 1);
+        Map<YearMonth, MonthlyHours.Totals> totals = monthly.between(companyId, first.atDay(1), last.atEndOfMonth(), branchId, membershipId);
         List<MonthPoint> out = new ArrayList<>();
         for (YearMonth p = first; !p.isAfter(last); p = p.plusMonths(1)) {
-            Data m = d.filter(id -> true, p.atDay(1), p.atEndOfMonth());
+            MonthlyHours.Totals t = totals.getOrDefault(p, MonthlyHours.Totals.ZERO);
             out.add(new MonthPoint(p.getYear(), p.getMonthValue(),
                     p.getMonth().getDisplayName(TextStyle.SHORT, ES).replace(".", "") + " " + String.valueOf(p.getYear()).substring(2),
-                    round(m.shifts().stream().filter(s -> !s.isDayOff()).mapToDouble(StatisticsService::hours).sum()),
-                    round(m.records().stream().mapToDouble(WorkRecord::hours).sum()),
-                    round(m.overtime().stream().mapToDouble(OvertimeEntry::hours).sum())));
+                    round(t.scheduled()), round(t.worked()), round(t.overtime())));
         }
         return out;
     }

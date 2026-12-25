@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ApiError } from '../../services/api'
+import { confirmAction } from '../confirm'
 import { overtimeApi } from '../../services/hours'
 import type { Overtime, OvertimeStatus } from '../../types/hours'
 import { hhmm, shortDate, weekdayShort } from '../../utils/dates'
@@ -64,7 +65,9 @@ function Item({ o, showName, onChange }: { o: Overtime; showName: boolean; onCha
           </>}
           {o.canCancel && (
             <button disabled={busy} className={`${btn} text-slate-500 hover:text-slate-900`}
-                    onClick={() => { if (confirm(o.status === 'APPROVED' ? '¿Anular estas horas extras aprobadas?' : '¿Cancelar el pedido?')) run(() => overtimeApi.cancel(o.id)) }}>
+                    onClick={async () => { if (await confirmAction(o.status === 'APPROVED'
+                      ? { title: '¿Anular estas horas extras?', text: 'Ya estaban aprobadas: dejan de sumar en las estadísticas.', action: 'Anular horas' }
+                      : { title: '¿Cancelar el pedido?', action: 'Cancelar pedido' })) run(() => overtimeApi.cancel(o.id)) }}>
               {o.status === 'APPROVED' ? 'Anular' : 'Cancelar'}
             </button>
           )}

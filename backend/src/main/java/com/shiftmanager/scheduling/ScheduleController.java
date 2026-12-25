@@ -45,11 +45,11 @@ public class ScheduleController {
         return schedules.list(currentUser.get(), branchId);
     }
 
-    /** Historial de una sucursal: traslados y cambios de todos sus calendarios. */
+    /** Historial de una sucursal: traslados y cambios de todos sus calendarios (los más recientes, hasta `limit`). */
     @GetMapping("/branch-history")
     @PreAuthorize("hasRole('MANAGER')")
-    public List<BranchHistoryEntry> branchHistory(@RequestParam Long branchId) {
-        return schedules.branchHistory(currentUser.get(), branchId);
+    public List<BranchHistoryEntry> branchHistory(@RequestParam Long branchId, @RequestParam(defaultValue = "100") int limit) {
+        return schedules.branchHistory(currentUser.get(), branchId, Math.clamp(limit, 1, 5000));
     }
 
     @GetMapping("/{id}")

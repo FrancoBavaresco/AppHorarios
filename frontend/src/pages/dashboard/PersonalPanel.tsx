@@ -42,7 +42,7 @@ export default function PersonalPanel() {
       <Card className="lg:col-span-3">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-semibold">Tus próximos turnos</h2>
-          <Link to="/my-schedule" className="text-sm font-medium text-indigo-600 hover:underline">Ver mi horario</Link>
+          <Link to="/my-schedule" className="text-sm font-medium link">Ver mi horario</Link>
         </div>
         {!next ? <p className="text-sm text-slate-500">Cargando…</p> : upcoming.length === 0 ? (
           later?.next ? (
@@ -78,7 +78,7 @@ export default function PersonalPanel() {
       <Card className="lg:col-span-3">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">Intercambios</h2>
-          <Link to="/swaps" className="text-sm font-medium text-indigo-600 hover:underline">Ver todos</Link>
+          <Link to="/swaps" className="text-sm font-medium link">Ver todos</Link>
         </div>
         <ul className="space-y-2 text-sm">
           <li className="flex justify-between"><span>Te proponen</span>
@@ -86,7 +86,7 @@ export default function PersonalPanel() {
           <li className="flex justify-between"><span>Enviadas pendientes</span>
             <span className="font-semibold text-slate-600">{waiting.length}</span></li>
         </ul>
-        <p className="mt-3 text-sm text-slate-600">Para proponer uno, entrá en <Link to="/swaps" className="font-medium text-indigo-600 hover:underline">Intercambios</Link> o tocá un turno en «Mi horario» o «Compañeros».</p>
+        <p className="mt-3 text-sm text-slate-600">Para proponer uno, entrá en <Link to="/swaps" className="font-medium link">Intercambios</Link> o tocá un turno en «Mi horario» o «Compañeros».</p>
       </Card>
     </div>
   )

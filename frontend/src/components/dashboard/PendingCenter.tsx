@@ -71,7 +71,7 @@ export default function PendingCenter({ pending, branchId, branchName, onChanged
         <div role="tabpanel" className="min-w-0">
           <div className="mb-3 flex items-center justify-between gap-2">
             <p className="text-sm text-slate-500">{cat.hint}</p>
-            <Link to={cat.to} className="shrink-0 text-sm font-medium text-indigo-600 hover:underline">{cat.toLabel}</Link>
+            <Link to={cat.to} className="shrink-0 text-sm font-medium link">{cat.toLabel}</Link>
           </div>
           {pending[selected] === 0
             ? <p className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-500">Nada pendiente en {cat.label.toLowerCase()}.</p>
@@ -124,7 +124,7 @@ function PendingList({ category, branchId, branchName, count, more, onChanged }:
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
           {invited!.slice(0, 6).map((e) => (
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-2">
-              <Link to={`/employees/${e.id}`} className="font-medium text-indigo-700 hover:underline">{fullName(e)}</Link>
+              <Link to={`/employees/${e.id}`} className="font-medium link">{fullName(e)}</Link>
               <span className="min-w-0 truncate text-slate-500">{e.branchName ?? e.email}</span>
             </li>
           ))}
@@ -141,7 +141,7 @@ function PendingList({ category, branchId, branchName, count, more, onChanged }:
         </ul>
       )}
       {count > (category === 'invitations' || category === 'joinRequests' ? 6 : SHOWN) && (
-        <Link to={more} className="block text-center text-sm font-medium text-indigo-600 hover:underline">Ver las {count}</Link>
+        <Link to={more} className="block text-center text-sm font-medium link">Ver las {count}</Link>
       )}
     </div>
   )

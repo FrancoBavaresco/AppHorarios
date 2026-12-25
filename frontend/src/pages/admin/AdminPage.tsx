@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { confirmAction } from '../../components/confirm'
 import { Alert, Button, Card, Field } from '../../components/ui'
 import ThemeToggle from '../../components/ThemeToggle'
 import { ApiError } from '../../services/api'
@@ -126,7 +127,7 @@ function AdminLogin({ onDone }: { onDone: () => void }) {
                   <p className="select-all break-all rounded-lg bg-slate-100 px-3 py-2 text-center font-mono text-base tracking-widest">
                     {secret.key.match(/.{1,4}/g)?.join(' ')}
                   </p>
-                  <a href={secret.url} className="block text-center text-indigo-600 hover:underline">Abrir en la app autenticadora</a>
+                  <a href={secret.url} className="block text-center link">Abrir en la app autenticadora</a>
                   <p className="text-slate-600">3. Escribí el código de 6 dígitos que te muestra la app.</p>
                 </div>
               )}
@@ -205,7 +206,7 @@ function Companies({ onLogout }: { onLogout: () => void }) {
               {rows.map((c: CompanyRow) => (
                 <tr key={c.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/admin/companies/${c.id}`)}>
                   <td className="px-4 py-3">
-                    <Link to={`/admin/companies/${c.id}`} className="font-medium text-indigo-700 hover:underline">{c.name}</Link>
+                    <Link to={`/admin/companies/${c.id}`} className="font-medium link">{c.name}</Link>
                     {!c.active && <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700 ring-1 ring-red-200">Desactivada</span>}
                     <div className="text-xs text-slate-500">Alta {formatDateTime(c.createdAt)} · {c.timeZone}</div>
                   </td>
@@ -268,7 +269,7 @@ function Company({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div className="space-y-4">
-      <Link to="/admin" className="text-sm text-indigo-600 hover:underline">← Empresas</Link>
+      <Link to="/admin" className="text-sm link">← Empresas</Link>
       <div>
         <h1 className="text-2xl font-bold">{c.name}</h1>
         <p className="text-sm text-slate-500">Alta {formatDateTime(c.createdAt)} · {c.timeZone} · link para sumarse {c.joinEnabled ? 'activo' : 'apagado'}
@@ -340,6 +341,8 @@ function Company({ onLogout }: { onLogout: () => void }) {
   )
 }
 
+const ACTION_LABEL: Record<string, string> = { unlock: 'Desbloquear', resend: 'Reenviar', reset: 'Mandar enlace' }
+
 /**
  * Acciones seguras: desbloquear ingresos, reenviar invitaciones vencidas y mandar un enlace para elegir contraseña.
  * Nada de esto muestra contraseñas ni enlaces: lo que se envía va al correo de la persona.
@@ -351,7 +354,7 @@ function SupportActions({ detail, onDone, onLogout }: { detail: CompanyDetail; o
   const [email, setEmail] = useState('')
 
   async function run(key: string, question: string, action: () => Promise<ActionResult>) {
-    if (!window.confirm(question)) return
+    if (!(await confirmAction({ title: question, action: ACTION_LABEL[key] }))) return
     setBusy(key)
     setResult(null)
     try {
