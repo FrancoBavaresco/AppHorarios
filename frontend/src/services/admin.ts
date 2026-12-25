@@ -27,7 +27,7 @@ async function call<T>(path: string, init: RequestInit = {}, auth = true): Promi
   return res.json()
 }
 
-export type AdminLoginStatus = 'ENROLL' | 'CODE_REQUIRED' | 'OK'
+export type AdminLoginStatus = 'SETUP_REQUIRED' | 'ENROLL' | 'CODE_REQUIRED' | 'OK'
 export interface AdminLoginResponse {
   status: AdminLoginStatus
   secret: string | null
@@ -59,8 +59,8 @@ export interface CompanyDetail {
 export interface ActionResult { count: number; message: string }
 
 export const adminApi = {
-  login: (email: string, password: string, code?: string) =>
-    call<AdminLoginResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, code }) }, false),
+  login: (email: string, password: string, code?: string, setupCode?: string) =>
+    call<AdminLoginResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, code, setupCode }) }, false),
   me: () => call<{ userId: number; email: string }>('/me'),
   overview: () => call<AdminOverview>('/overview'),
   companies: () => call<CompanyRow[]>('/companies'),

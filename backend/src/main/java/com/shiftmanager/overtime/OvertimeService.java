@@ -6,6 +6,7 @@ import com.shiftmanager.auth.UserRepository;
 import com.shiftmanager.branch.Branch;
 import com.shiftmanager.branch.BranchService;
 import com.shiftmanager.common.error.ConflictException;
+import com.shiftmanager.common.error.ForbiddenException;
 import com.shiftmanager.common.error.InvalidRequestException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.CurrentUser;
@@ -93,6 +94,7 @@ public class OvertimeService {
     @Transactional
     public OvertimeResponse record(CurrentUser cu, OvertimeRequest req) {
         if (req.membershipId() == null) throw new InvalidRequestException("Indicá el empleado.");
+        checkNotOwn(cu, req.membershipId());
         Membership m = member(cu, req.membershipId());
         if (!m.isActive()) throw new ConflictException("El empleado está dado de baja.");
         OvertimeEntry o = build(cu, m, req, Source.MANAGER_ENTRY);
@@ -109,6 +111,7 @@ public class OvertimeService {
     @Transactional
     public OvertimeResponse review(CurrentUser cu, Long id, boolean approve, String comment) {
         OvertimeEntry o = find(cu, id);
+        checkNotOwn(cu, o.getMembership().getId());
         if (o.getStatus() != Status.PENDING) throw new ConflictException("La solicitud ya fue resuelta.");
         if (approve) ensureFree(o.getMembership(), o.getStartsAt(), o.getEndsAt(), o.getId());
         o.review(approve ? Status.APPROVED : Status.REJECTED, cu.userId(), blankToNull(comment), Instant.now());
@@ -156,7 +159,19 @@ public class OvertimeService {
         return new OvertimeEntry(m, branch, req.workDate(), r.start(), r.end(), blankToNull(req.reason()), source, cu.userId());
     }
 
+    /** Nadie aprueba sus propias horas; el dueño sí, porque no tiene a nadie por encima. */
+    public static boolean canReview(CurrentUser cu, Long membershipId) {
+        return cu.isOwner() || (cu.isManager() && !membershipId.equals(cu.membershipId()));
+    }
+
+    private static void checkNotOwn(CurrentUser cu, Long membershipId) {
+        if (!canReview(cu, membershipId)) {
+            throw new ForbiddenException("Tus propias horas extras las tiene que aprobar otro encargado o el dueño.");
+        }
+    }
+
     private void ensureFree(Membership m, Instant start, Instant end, Long excludeId) {
+        memberships.lock(m.getId());
         if (shifts.overlaps(m.getId(), start, end, null)) {
             throw new ConflictException("Las horas extras se superponen con un turno de " + name(m) + ".");
         }
@@ -235,6 +250,6 @@ public class OvertimeService {
                 o.getWorkDate(), start.toLocalTime(), end.toLocalTime(), end.toLocalDate().isAfter(o.getWorkDate()),
                 o.hours(), o.getReason(), o.getStatus().name(), o.getSource().name(), names.get(o.getCreatedBy()),
                 o.getCreatedAt(), o.getReviewedBy() == null ? null : names.get(o.getReviewedBy()), o.getReviewedAt(),
-                o.getReviewComment(), canCancel(cu, o), cu.isManager() && o.getStatus() == Status.PENDING);
+                o.getReviewComment(), canCancel(cu, o), canReview(cu, o.getMembership().getId()) && o.getStatus() == Status.PENDING);
     }
 }

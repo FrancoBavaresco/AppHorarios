@@ -91,7 +91,8 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
   const hoursOf = (m: number) => shifts.filter((s) => s.membershipId === m && daySet.has(s.workDate)).reduce((a, s) => a + s.hours, 0)
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-surface">
+    // relative: contiene los textos ocultos (sr-only) de los días; sin eso ensanchan toda la página
+    <div className="relative overflow-x-auto rounded-xl border border-slate-200 bg-surface">
       <table className="w-full border-separate border-spacing-0 text-xs">
         <thead>
           <tr>

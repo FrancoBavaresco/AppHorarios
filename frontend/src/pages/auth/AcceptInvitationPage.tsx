@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import ForgotLink from '../../components/ForgotLink'
 import { Alert, Button, Field } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import AuthLayout from '../../layouts/AuthLayout'
@@ -26,14 +27,14 @@ export default function AcceptInvitationPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    if (password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.')
-    if (password !== confirm) return setError('Las contraseñas no coinciden.')
+    if (!info?.existingAccount && password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.')
+    if (!info?.existingAccount && password !== confirm) return setError('Las contraseñas no coinciden.')
     setBusy(true)
     try {
       adopt(await invitationsApi.accept(token, password))
       navigate('/', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+      setError(err instanceof ApiError ? err.fieldErrors.password ?? err.message : 'No se pudo conectar con el servidor.')
     } finally {
       setBusy(false)
     }
@@ -51,18 +52,30 @@ export default function AcceptInvitationPage() {
   }
   if (!info) return <AuthLayout title="Invitación"><p className="text-slate-500">Cargando…</p></AuthLayout>
 
+  const existing = info.existingAccount
   return (
     <AuthLayout title={`Bienvenido/a a ${info.companyName}`}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <p className="text-sm text-slate-600">
-          Hola {info.firstName}, creá tu contraseña para ingresar con <span className="font-medium">{info.email}</span>.
+          {existing
+            ? <>Hola {info.firstName}, ya hay una cuenta con <span className="font-medium">{info.email}</span>. Escribí su contraseña para sumarte a {info.companyName}.</>
+            : <>Hola {info.firstName}, creá tu contraseña para ingresar con <span className="font-medium">{info.email}</span>.</>}
         </p>
         {error && <Alert>{error}</Alert>}
-        <Field label="Contraseña" name="password" type="password" autoComplete="new-password"
+        {/* Para que el administrador de contraseñas del navegador use este correo */}
+        <input type="email" name="username" autoComplete="username" value={info.email} readOnly hidden />
+        <Field label="Contraseña" name="password" type="password" maxLength={72} autoComplete={existing ? 'current-password' : 'new-password'}
                value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Field label="Repetir contraseña" name="confirm" type="password" autoComplete="new-password"
-               value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-        <Button type="submit" disabled={busy} className="w-full">{busy ? 'Creando cuenta…' : 'Crear cuenta e ingresar'}</Button>
+        {!existing && (
+          <Field label="Repetir contraseña" name="confirm" type="password" autoComplete="new-password" maxLength={72}
+                 value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        )}
+        <Button type="submit" disabled={busy || !password} className="w-full">
+          {busy ? 'Un momento…' : existing ? 'Aceptar e ingresar' : 'Crear cuenta e ingresar'}
+        </Button>
+        {existing && (
+          <ForgotLink fallback="Si no la recordás o no creaste esa cuenta, avisale a tu encargado." />
+        )}
       </form>
     </AuthLayout>
   )

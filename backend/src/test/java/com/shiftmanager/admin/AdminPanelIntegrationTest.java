@@ -30,6 +30,8 @@ class AdminPanelIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
+    @Autowired AdminSetupCodes setupCodes;
+    @Autowired com.shiftmanager.auth.UserRepository users;
 
     private ResultActions call(MockHttpServletRequestBuilder req, String token, String content) throws Exception {
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -51,6 +53,11 @@ class AdminPanelIntegrationTest {
     private ResultActions adminLogin(String email, String password, String code) throws Exception {
         return call(post("/api/admin/auth/login"), null, """
             {"email":"%s","password":"%s"%s}""".formatted(email, password, code == null ? "" : ",\"code\":\"" + code + "\""));
+    }
+
+    private ResultActions setupLogin(String setupCode, String code) throws Exception {
+        return call(post("/api/admin/auth/login"), null, """
+            {"email":"%s","password":"secreta123","setupCode":"%s"%s}""".formatted(ADMIN, setupCode, code == null ? "" : ",\"code\":\"" + code + "\""));
     }
 
     @Test
@@ -76,14 +83,19 @@ class AdminPanelIntegrationTest {
         adminLogin(ADMIN, "mal", null).andExpect(status().isUnauthorized());
         adminLogin(clientEmail, "secreta123", null).andExpect(status().isUnauthorized());
 
-        // Primera vez: devuelve la clave para la app autenticadora y se confirma con un código
-        JsonNode enroll = body(adminLogin(ADMIN, "secreta123", null).andExpect(status().isOk()));
+        // Primera vez: la contraseña no alcanza (el registro no verifica el correo), hace falta el código del log
+        adminLogin(ADMIN, "secreta123", null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SETUP_REQUIRED"))
+                .andExpect(jsonPath("$.secret").doesNotExist());
+        setupLogin("inventado", null).andExpect(status().isUnauthorized());
+        String setup = setupCodes.codeFor(users.findByEmail(ADMIN).orElseThrow().getId());
+        // Después devuelve la clave para la app autenticadora y se confirma con un código
+        JsonNode enroll = body(setupLogin(setup, null).andExpect(status().isOk()));
         assertThat(enroll.get("status").asString()).isEqualTo("ENROLL");
         String secret = enroll.get("secret").asString();
         assertThat(enroll.get("otpauthUrl").asString()).startsWith("otpauth://totp/").contains(secret);
-        adminLogin(ADMIN, "secreta123", "000000").andExpect(status().isUnauthorized());
+        setupLogin(setup, "000000").andExpect(status().isUnauthorized());
         String code = Totp.code(secret, Totp.step(Instant.now()));
-        String token = body(adminLogin(ADMIN, "secreta123", code).andExpect(jsonPath("$.status").value("OK")))
+        String token = body(setupLogin(setup, code).andExpect(jsonPath("$.status").value("OK")))
                 .get("accessToken").asString();
         // El mismo código no sirve dos veces
         adminLogin(ADMIN, "secreta123", code).andExpect(status().isUnauthorized());

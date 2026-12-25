@@ -10,6 +10,7 @@ import com.shiftmanager.common.error.ConflictException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.AppProperties;
 import com.shiftmanager.common.security.CurrentUser;
+import com.shiftmanager.common.validation.MaxBytes;
 import com.shiftmanager.company.Company;
 import com.shiftmanager.company.CompanyRepository;
 import com.shiftmanager.employee.EmployeeDtos.CreateEmployeeRequest;
@@ -41,8 +42,8 @@ public class JoinService {
             @NotBlank @Size(max = 100) String firstName,
             @NotBlank @Size(max = 100) String lastName,
             @NotBlank @Email @Size(max = 254) String email,
-            @NotBlank @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres") String password) {}
-    public record GoogleJoin(@NotBlank @Size(max = 4096) String credential, @Size(max = 72) String password) {}
+            @NotBlank @MaxBytes(72) @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres") String password) {}
+    public record GoogleJoin(@NotBlank @Size(max = 4096) String credential, @MaxBytes(72) @Size(max = 72) String password) {}
     /** status PENDING: espera aprobación; MEMBER: ya pertenecía a la empresa (token para entrar). */
     public record JoinResult(String status, String companyName, String email, TokenResponse token) {}
     public record JoinRequestResponse(Long id, String firstName, String lastName, String email, String via, Instant createdAt) {}
@@ -150,6 +151,10 @@ public class JoinService {
             if (!existing.get().isActive()) {
                 throw new ConflictException("Tu cuenta en " + c.getName() + " está dada de baja. Hablá con tu encargado.");
             }
+            if (!existing.get().isAccepted()) {
+                throw new ConflictException("Ya tenés una invitación pendiente de " + c.getName()
+                        + ": usá el enlace que te mandó tu encargado o «Continuar con Google».");
+            }
             return new JoinResult("MEMBER", c.getName(), user.getEmail(), auth.issueFor(existing.get()));
         }
         if (!requests.existsByCompanyIdAndUserIdAndStatus(c.getId(), user.getId(), JoinRequest.Status.PENDING)) {
@@ -172,13 +177,13 @@ public class JoinService {
                 r.getCreatedAt())).toList();
     }
 
-    /** Aprobar = el mismo alta que la manual (sucursal, rol, auditoría), sin invitación porque ya tiene cuenta. */
+    /** Aprobar = el mismo alta que la manual (sucursal, rol, auditoría), sin invitación porque la persona pidió sumarse desde su cuenta. */
     @Transactional
     public EmployeeResponse approve(CurrentUser cu, Long id, ApproveRequest req) {
         JoinRequest r = pendingRequest(cu, id);
         User u = r.getUser();
         if (!u.isActive()) throw new ConflictException("La cuenta de esa persona está desactivada.");
-        EmployeeResponse created = employees.create(cu, new CreateEmployeeRequest(u.getFirstName(), u.getLastName(),
+        EmployeeResponse created = employees.createAccepted(cu, new CreateEmployeeRequest(u.getFirstName(), u.getLastName(),
                 u.getEmail(), req == null ? null : req.role(), null, req == null ? null : req.branchId())).employee();
         r.review(true, cu.userId(), Instant.now());
         audit.record(cu.companyId(), cu.userId(), "JOIN_APPROVED", ENTITY, r.getId(), Map.of("email", u.getEmail()));

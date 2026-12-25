@@ -42,13 +42,13 @@ Variables de entorno del backend (con valores por defecto para desarrollo):
 |---|---|---|---|
 | GET | `/api/employees?includeInactive=` | MANAGER | Plantel con datos laborales y estado (ACTIVE / INVITED / INACTIVE) |
 | GET | `/api/employees/{id}` | MANAGER | Ficha del empleado |
-| POST | `/api/employees` | MANAGER | Alta; devuelve un enlace de invitación (una sola vez) si la persona no tiene cuenta |
+| POST | `/api/employees` | MANAGER | Alta; devuelve un enlace de invitación (una sola vez), también si la persona ya tiene cuenta |
 | PUT | `/api/employees/{id}` | MANAGER | Edita nombre, rol y datos laborales |
 | POST | `/api/employees/{id}/deactivate`, `/activate` | MANAGER | Baja / reactivación (no hay borrado físico) |
 | POST | `/api/employees/{id}/invitation` | MANAGER | Genera un enlace nuevo e invalida el anterior |
 | GET | `/api/employees/{id}/history` | MANAGER | Historial de cambios (auditoría) |
 | GET | `/api/invitations/{token}` | público | Datos de la invitación |
-| POST | `/api/invitations/{token}/accept` | público | Crea la contraseña y abre sesión |
+| POST | `/api/invitations/{token}/accept` | público | Crea la contraseña (o verifica la de la cuenta que ya existe) y abre sesión |
 
 Las invitaciones todavía no se envían por correo: el encargado copia el enlace y lo comparte. Vencen a los `INVITATION_TTL_DAYS` días (7 por defecto) y el token se guarda solo como hash SHA-256.
 

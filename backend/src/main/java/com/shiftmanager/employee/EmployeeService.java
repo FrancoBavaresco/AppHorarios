@@ -100,6 +100,16 @@ public class EmployeeService {
 
     @Transactional
     public CreateEmployeeResponse create(CurrentUser cu, CreateEmployeeRequest req) {
+        return create(cu, req, false);
+    }
+
+    /** Alta de quien ya pidió sumarse desde su propia cuenta: entra sin invitación. */
+    @Transactional
+    public CreateEmployeeResponse createAccepted(CurrentUser cu, CreateEmployeeRequest req) {
+        return create(cu, req, true);
+    }
+
+    private CreateEmployeeResponse create(CurrentUser cu, CreateEmployeeRequest req, boolean accepted) {
         Company company = companies.findById(cu.companyId()).orElseThrow(() -> new NotFoundException("Empresa no encontrada"));
         Role role = req.role() == null ? Role.EMPLOYEE : req.role();
         checkCanGrant(cu, role);
@@ -116,14 +126,16 @@ public class EmployeeService {
             user = users.save(new User(req.email(), null, req.firstName(), req.lastName()));
         }
         Membership m = memberships.save(new Membership(company, user, role));
+        if (accepted) m.accept(Instant.now());
         EmployeeProfile profile = new EmployeeProfile(m);
         apply(profile, work);
         profiles.save(profile);
-        LocalDate start = work.hireDate() != null && work.hireDate().isBefore(LocalDate.now()) ? work.hireDate() : LocalDate.now();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of(company.getTimeZone()));
+        LocalDate start = work.hireDate() != null && work.hireDate().isBefore(today) ? work.hireDate() : today;
         BranchAssignment assignment = branches.assignInitial(cu.userId(), m, branch, start);
 
-        // Un usuario que ya tiene cuenta (en otra empresa) entra con su contraseña: no necesita invitación.
-        InvitationLink link = user.hasAccount() ? null : issueInvitation(cu, m);
+        // También quien ya tiene cuenta debe aceptar con el enlace: pudo crearla otra persona con ese correo.
+        InvitationLink link = accepted ? null : issueInvitation(cu, m);
 
         Map<String, Object> details = new HashMap<>();
         details.put("email", user.getEmail());
@@ -191,6 +203,7 @@ public class EmployeeService {
         Instant now = Instant.now();
         invitations.findOpenByMembership(id).forEach(i -> i.revoke(now));
         audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_DEACTIVATED", ENTITY, id, null);
+        events.publishEvent(new EmployeeDeactivated(cu, id));
         return get(cu, id);
     }
 
@@ -209,7 +222,7 @@ public class EmployeeService {
         Membership m = find(cu, id);
         if (!m.isActive()) throw new ConflictException("Reactivá al empleado antes de invitarlo.");
         checkCanAdminister(cu, m);
-        if (m.getUser().hasAccount()) throw new ConflictException("Esta persona ya tiene su cuenta activa.");
+        if (m.isAccepted()) throw new ConflictException("Esta persona ya aceptó la invitación.");
         InvitationLink link = issueInvitation(cu, m);
         audit.record(cu.companyId(), cu.userId(), "INVITATION_RESENT", ENTITY, id, null);
         return link;
@@ -239,6 +252,7 @@ public class EmployeeService {
     public EmployeeResponse transfer(CurrentUser cu, Long id, TransferRequest req) {
         Membership m = find(cu, id);
         if (!m.isActive()) throw new ConflictException("Reactivá al empleado antes de trasladarlo.");
+        checkCanAdminister(cu, m);
         branches.transfer(cu, m, req.branchId(), req.startDate());
         return get(cu, id);
     }
@@ -310,7 +324,7 @@ public class EmployeeService {
     private EmployeeResponse toResponse(Membership m, EmployeeProfile p, BranchAssignment a) {
         User u = m.getUser();
         EmployeeStatus status = !m.isActive() ? EmployeeStatus.INACTIVE
-                : !u.hasAccount() ? EmployeeStatus.INVITED : EmployeeStatus.ACTIVE;
+                : !m.isAccepted() ? EmployeeStatus.INVITED : EmployeeStatus.ACTIVE;
         return new EmployeeResponse(m.getId(), u.getId(), u.getEmail(), u.getFirstName(), u.getLastName(),
                 m.getRole(), status,
                 p == null ? null : p.getEmployeeCode(), p == null ? null : p.getPosition(),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../services/api'
+import { authConfig } from '../services/authConfig'
 
 interface GoogleId {
   initialize: (o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: 'popup' }) => void
@@ -9,15 +9,11 @@ declare global {
   interface Window { google?: { accounts: { id: GoogleId } } }
 }
 
-let clientIdPromise: Promise<string | null> | null = null
 let scriptPromise: Promise<void> | null = null
 
 /** ID de cliente de Google que configuró el servidor (null = «Continuar con Google» apagado). */
 function googleClientId() {
-  clientIdPromise ??= api<{ googleClientId: string | null }>('/auth/config')
-    .then((r) => r.googleClientId)
-    .catch(() => { clientIdPromise = null; return null })
-  return clientIdPromise
+  return authConfig().then((r) => r.googleClientId)
 }
 
 function loadScript() {

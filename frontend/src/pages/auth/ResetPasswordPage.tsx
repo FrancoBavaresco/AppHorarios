@@ -4,7 +4,7 @@ import { Alert, Button, Field } from '../../components/ui'
 import AuthLayout from '../../layouts/AuthLayout'
 import { api, ApiError } from '../../services/api'
 
-/** Elegir una contraseña nueva desde el enlace de un solo uso que manda el soporte por correo. */
+/** Elegir una contraseña nueva desde el enlace de un solo uso que llega por correo (lo pide la persona o el soporte). */
 export default function ResetPasswordPage() {
   const token = encodeURIComponent(useParams().token ?? '')
   const [info, setInfo] = useState<{ email: string; firstName: string } | null>(null)
@@ -30,7 +30,7 @@ export default function ResetPasswordPage() {
       await api<void>(`/auth/password-reset/${token}`, { method: 'POST', body: JSON.stringify({ password }) })
       setDone(true)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+      setError(err instanceof ApiError ? err.fieldErrors.password ?? err.message : 'No se pudo conectar con el servidor.')
     } finally {
       setBusy(false)
     }

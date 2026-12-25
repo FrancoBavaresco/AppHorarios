@@ -21,11 +21,11 @@ final class MailTemplates {
                                   String expires) {
         String intro = inviterName + " te invitó a usar Shift Manager en " + companyName
                 + " para consultar tus horarios, pedir intercambios y fichar.";
-        String text = "Hola " + firstName + ",\n\n" + intro + "\n\nCreá tu contraseña desde este enlace (vence el " + expires + "):\n"
+        String text = "Hola " + firstName + ",\n\n" + intro + "\n\nAceptá la invitación desde este enlace (vence el " + expires + "):\n"
                 + url + "\n\nSi no esperabas esta invitación, ignorá este correo.\n";
         String html = layout(firstName, "<p style=\"margin:0\">" + esc(intro) + "</p>"
                         + "<p style=\"margin:8px 0 0;color:#64748b;font-size:13px\">El enlace vence el " + esc(expires) + ".</p>",
-                "Crear mi contraseña", url, "Si no esperabas esta invitación, ignorá este correo.");
+                "Aceptar la invitación", url, "Si no esperabas esta invitación, ignorá este correo.");
         return new Mailer.Mail(to, "Invitación de " + companyName + " a Shift Manager", text, html);
     }
 

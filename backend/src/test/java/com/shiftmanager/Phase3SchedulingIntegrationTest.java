@@ -167,13 +167,16 @@ class Phase3SchedulingIntegrationTest {
         long shiftId = body(addShift(s, byType(empMember, "2026-12-01", morning))).get("id").asLong();
 
         // Borrador: el empleado no lo ve
-        call(get("/api/schedules/" + s), emp, null).andExpect(status().isNotFound());
+        call(get("/api/schedules/" + s), emp, null).andExpect(status().isForbidden());
         call(get("/api/schedules"), emp, null).andExpect(jsonPath("$.length()").value(0));
 
         call(post("/api/schedules/" + s + "/publish"), mgr, "{\"summary\":\"Primera versión\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.versionNumber").value(1));
 
-        call(get("/api/schedules/" + s), emp, null).andExpect(status().isOk())
+        // La planilla completa (notas, horas pactadas, otras sucursales) es solo del encargado, también publicada
+        call(get("/api/schedules/" + s), emp, null).andExpect(status().isForbidden());
+        call(get("/api/schedules/" + s + "/export"), emp, null).andExpect(status().isForbidden());
+        call(get("/api/schedules/" + s), mgr, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.schedule.status").value("PUBLISHED"))
                 .andExpect(jsonPath("$.shifts.length()").value(1));
         call(get("/api/notifications/unread-count"), emp, null).andExpect(jsonPath("$.count").value(1));

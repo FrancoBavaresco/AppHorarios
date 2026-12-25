@@ -12,11 +12,13 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
  * Freno contra quien prueba contraseñas: cuenta los intentos fallidos por correo y por IP (en memoria) y, al
  * pasar el límite, rechaza con 429 hasta que termina la ventana, aunque la contraseña sea la correcta.
+ * Cada intento se cuenta antes de probarlo (y se descuenta si no falló): una ráfaga simultánea no pasa el límite.
  * Un ingreso correcto borra los fallos de ese correo. Se usa en el login y al sumarse con una cuenta existente.
  * El límite por IP viene apagado (0): detrás de un túnel (Tailscale Funnel) todas las visitas pueden llegar con
  * la misma IP y bloquearía a todos.
@@ -48,18 +50,29 @@ public class LoginThrottle {
 
     /** Ejecuta el intento: si está bloqueado lo rechaza sin probar la contraseña; registra el resultado. */
     public <T> T attempt(String email, HttpServletRequest request, Supplier<T> action) {
+        return attempt(email, request, action, r -> true);
+    }
+
+    /**
+     * Ingreso en varios pasos: solo borra los fallos cuando {@code complete} dice que el ingreso terminó. Un paso
+     * intermedio correcto (la contraseña sin el código) no reinicia la cuenta.
+     */
+    public <T> T attempt(String email, HttpServletRequest request, Supplier<T> action, Predicate<T> complete) {
         String emailKey = "email:" + (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
         String ipKey = "ip:" + clientIp(request);
-        check(emailKey, maxPerEmail);
         if (maxPerIp > 0) check(ipKey, maxPerIp);
+        reserve(emailKey, maxPerEmail);
+        boolean failed = false;
         try {
             T result = action.get();
-            failures.remove(emailKey);
+            if (complete.test(result)) failures.remove(emailKey);
             return result;
         } catch (BadCredentialsException ex) {
-            fail(emailKey);
+            failed = true;
             if (maxPerIp > 0) fail(ipKey);
             throw ex;
+        } finally {
+            if (!failed) release(emailKey);
         }
     }
 
@@ -78,15 +91,37 @@ public class LoginThrottle {
 
     private void check(String key, int max) {
         Failures f = current(key);
-        if (f != null && f.count() >= max) {
-            Duration left = Duration.between(clock.instant(), f.since().plus(window));
-            throw new TooManyAttemptsException(Math.max(1, left.toSeconds()));
-        }
+        if (f != null && f.count() >= max) throw locked(f);
+    }
+
+    private TooManyAttemptsException locked(Failures f) {
+        Duration left = Duration.between(clock.instant(), f.since().plus(window));
+        return new TooManyAttemptsException(Math.max(1, left.toSeconds()));
+    }
+
+    /** Verifica el límite y cuenta el intento en un solo paso atómico. */
+    private void reserve(String key, int max) {
+        Instant now = clock.instant();
+        failures.compute(key, (k, f) -> {
+            if (f == null || expired(f, now)) return new Failures(1, now);
+            if (f.count() >= max) throw locked(f);
+            return new Failures(f.count() + 1, f.since());
+        });
+        purge(now);
+    }
+
+    /** El intento no falló: se descuenta (si el ingreso terminó, ya no queda nada que descontar). */
+    private void release(String key) {
+        failures.computeIfPresent(key, (k, f) -> f.count() <= 1 ? null : new Failures(f.count() - 1, f.since()));
     }
 
     private void fail(String key) {
         Instant now = clock.instant();
         failures.compute(key, (k, f) -> f == null || expired(f, now) ? new Failures(1, now) : new Failures(f.count() + 1, f.since()));
+        purge(now);
+    }
+
+    private void purge(Instant now) {
         if (failures.size() > 10_000) failures.values().removeIf(f -> expired(f, now));
     }
 

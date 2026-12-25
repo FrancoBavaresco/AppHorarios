@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import GoogleButton from '../../components/GoogleButton'
 import GooglePasswordStep, { type GooglePending } from '../../components/GooglePasswordStep'
+import ForgotLink from '../../components/ForgotLink'
 import { Alert, Button, Field } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import AuthLayout from '../../layouts/AuthLayout'
@@ -57,6 +58,7 @@ export default function LoginPage() {
         <Button type="submit" disabled={busy || !email || !password} className="w-full">
           {busy ? 'Ingresando…' : 'Ingresar'}
         </Button>
+        <ForgotLink />
         <p className="text-center text-sm text-slate-600">
           ¿Tu empresa aún no usa Shift Manager? <Link to="/register" className="font-medium text-indigo-600">Registrala</Link>
         </p>

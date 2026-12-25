@@ -14,6 +14,7 @@ import com.shiftmanager.company.Company;
 import com.shiftmanager.company.CompanyRepository;
 import com.shiftmanager.employee.EmployeeProfile;
 import com.shiftmanager.employee.EmployeeProfileRepository;
+import com.shiftmanager.employee.InvitationRepository;
 import com.shiftmanager.employee.JoinRequestRepository;
 import com.shiftmanager.employee.Membership;
 import com.shiftmanager.employee.MembershipRepository;
@@ -43,13 +44,15 @@ public class AuthService {
     private final AuditService audit;
     private final GoogleTokenVerifier google;
     private final JoinRequestRepository joinRequests;
+    private final InvitationRepository invitations;
     // Hash ficticio para igualar tiempos de respuesta cuando el usuario no existe
     private final String dummyHash;
 
     public AuthService(UserRepository users, CompanyRepository companies, MembershipRepository memberships,
                        EmployeeProfileRepository profiles, PasswordEncoder encoder, JwtService jwt, AuditService audit,
                        ShiftTypeService shiftTypes, BranchService branches, GoogleTokenVerifier google,
-                       JoinRequestRepository joinRequests) {
+                       JoinRequestRepository joinRequests, InvitationRepository invitations) {
+        this.invitations = invitations;
         this.google = google;
         this.joinRequests = joinRequests;
         this.users = users;
@@ -89,9 +92,11 @@ public class AuthService {
     private TokenResponse createCompany(User user, String companyName, String timeZone) {
         Company company = companies.save(new Company(companyName, timeZone));
         Membership m = memberships.save(new Membership(company, user, Role.OWNER));
+        m.accept(java.time.Instant.now());
         profiles.save(new EmployeeProfile(m));
         shiftTypes.createDefaults(company.getId());
-        branches.assignInitial(user.getId(), m, branches.createDefault(company.getId()), java.time.LocalDate.now());
+        branches.assignInitial(user.getId(), m, branches.createDefault(company.getId()),
+                java.time.LocalDate.now(java.time.ZoneId.of(timeZone)));
 
         audit.record(company.getId(), user.getId(), "COMPANY_REGISTERED", "Company", company.getId(),
                 Map.of("name", company.getName(), "manager", user.getEmail()));
@@ -125,6 +130,7 @@ public class AuthService {
                 .orElseThrow(() -> new NotFoundException("No hay una cuenta con " + id.email()
                         + ". Si tu empresa ya usa Shift Manager, pedile a tu encargado el link para unirte; si no, registrala."));
         if (!user.isActive()) throw new BadCredentialsException("La cuenta está desactivada.");
+        acceptInvitations(user);
         // Primero si puede entrar: a quien espera la aprobación no se le pide la contraseña en vano
         TokenResponse session = enter(user, req.companyId());
         secureGoogle(user, id, req.password());
@@ -141,8 +147,19 @@ public class AuthService {
             return user;
         }
         if (!user.isActive()) throw new BadCredentialsException("La cuenta está desactivada.");
+        acceptInvitations(user);
         secureGoogle(user, id, password);
         return user;
+    }
+
+    /** Google verificó que el correo es suyo: eso alcanza para aceptar las invitaciones pendientes, sin el enlace. */
+    private void acceptInvitations(User user) {
+        java.time.Instant now = java.time.Instant.now();
+        for (Membership m : memberships.findInvitedByUser(user.getId())) {
+            m.accept(now);
+            invitations.findOpenByMembership(m.getId()).forEach(i -> i.accept(now));
+            audit.record(m.getCompany().getId(), user.getId(), "INVITATION_ACCEPTED", "Membership", m.getId(), Map.of("via", "GOOGLE"));
+        }
     }
 
     /** Correo de la cuenta de Google (para el freno de intentos, que cuenta por correo). */
@@ -182,8 +199,8 @@ public class AuthService {
         return encoder.encode(password);
     }
 
-    public AuthConfig config() {
-        return new AuthConfig(google.clientId());
+    public String googleClientId() {
+        return google.clientId();
     }
 
     private TokenResponse enter(User user, Long companyId) {
@@ -193,6 +210,9 @@ public class AuthService {
             if (!pending.isEmpty()) {
                 throw new ForbiddenException("Tu solicitud para unirte a " + pending.getFirst().getCompany().getName()
                         + " está esperando la aprobación del encargado.");
+            }
+            if (!memberships.findInvitedByUser(user.getId()).isEmpty()) {
+                throw new ForbiddenException("Tenés una invitación pendiente: abrí el enlace que te mandó tu encargado.");
             }
             throw new ForbiddenException("La cuenta no pertenece a ninguna empresa activa.");
         }

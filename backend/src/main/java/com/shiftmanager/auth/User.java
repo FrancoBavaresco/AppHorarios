@@ -1,5 +1,7 @@
 package com.shiftmanager.auth;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import com.shiftmanager.common.AuditedEntity;
 import jakarta.persistence.*;
 
@@ -33,6 +35,10 @@ public class User extends AuditedEntity {
     @Column(name = "google_subject")
     private String googleSubject;
 
+    /** Las sesiones emitidas antes de este momento ya no valen (NULL = todas valen). */
+    @Column(name = "sessions_valid_from")
+    private Instant sessionsValidFrom;
+
     protected User() {}
 
     public User(String email, String passwordHash, String firstName, String lastName) {
@@ -50,6 +56,11 @@ public class User extends AuditedEntity {
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    /** Cierra las sesiones abiertas. A segundos, como la fecha de emisión del token. */
+    public void revokeSessions(Instant now) { this.sessionsValidFrom = now.truncatedTo(ChronoUnit.SECONDS); }
+    public boolean acceptsSessionFrom(Instant issuedAt) {
+        return sessionsValidFrom == null || (issuedAt != null && !issuedAt.isBefore(sessionsValidFrom));
+    }
     public boolean hasPassword() { return passwordHash != null; }
     /** Tiene cómo entrar (contraseña o Google): ya no es solo un invitado. */
     public boolean hasAccount() { return passwordHash != null || googleSubject != null; }

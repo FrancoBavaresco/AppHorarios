@@ -18,9 +18,13 @@ public class AdminAuthController {
         this.throttle = throttle;
     }
 
-    /** Mismo freno de intentos que el login normal: contraseñas y códigos erróneos cuentan igual. */
+    /**
+     * Mismo freno de intentos que el login normal: contraseñas y códigos erróneos cuentan igual, y solo el ingreso
+     * completo (no la contraseña sola) borra los fallos.
+     */
     @PostMapping("/login")
     public AdminLoginResponse login(@Valid @RequestBody AdminLoginRequest req, HttpServletRequest http) {
-        return throttle.attempt("admin:" + req.email(), http, () -> service.login(req));
+        return throttle.attempt("admin:" + req.email(), http, () -> service.login(req),
+                r -> r.status() == AdminAuthService.Status.OK);
     }
 }

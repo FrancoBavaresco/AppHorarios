@@ -75,7 +75,7 @@ public class AdminSupportService {
         requireMail();
         String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         User user = users.findByEmail(normalized)
-                .filter(u -> u.isActive() && memberships.findActive(u.getId(), companyId).isPresent())
+                .filter(u -> u.isActive() && memberships.existsByUserIdAndCompanyIdAndActiveTrueAndCompanyActiveTrue(u.getId(), companyId))
                 .orElseThrow(() -> new NotFoundException("Ese correo no corresponde a una persona activa de esta empresa."));
         resets.issue(user, adminUserId);
         audit.record(null, adminUserId, "ADMIN_PASSWORD_RESET_SENT", "User", user.getId(), Map.of("company", name));

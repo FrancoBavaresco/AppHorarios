@@ -8,19 +8,37 @@ import java.util.Optional;
 
 public interface MembershipRepository extends JpaRepository<Membership, Long> {
 
+    /** Membresía con la que se puede entrar: activa y con la invitación aceptada. */
     @Query("""
             select m from Membership m join fetch m.user u join fetch m.company c
             where u.id = :userId and c.id = :companyId
-              and m.active = true and u.active = true and c.active = true
+              and m.acceptedAt is not null and m.active = true and u.active = true and c.active = true
             """)
     Optional<Membership> findActive(Long userId, Long companyId);
 
     @Query("""
             select m from Membership m join fetch m.company c
-            where m.user.id = :userId and m.active = true and c.active = true
+            where m.user.id = :userId and m.acceptedAt is not null and m.active = true and c.active = true
             order by m.createdAt, m.id
             """)
     List<Membership> findActiveByUser(Long userId);
+
+    /** Empresas que invitaron a la persona y todavía no aceptó. */
+    @Query("""
+            select m from Membership m join fetch m.company c
+            where m.user.id = :userId and m.acceptedAt is null and m.active = true and c.active = true
+            """)
+    List<Membership> findInvitedByUser(Long userId);
+
+    /**
+     * Pone en fila los cambios sobre la agenda de una persona (turnos, horas extras, registros, vacaciones) hasta el
+     * fin de la transacción: sin esto, dos envíos simultáneos pasan los dos la validación de superposición.
+     */
+    @Query(value = "select id from memberships where id = :id for no key update", nativeQuery = true)
+    Long lock(Long id);
+
+    /** Incluye invitaciones sin aceptar. */
+    boolean existsByUserIdAndCompanyIdAndActiveTrueAndCompanyActiveTrue(Long userId, Long companyId);
 
     @Query("""
             select m from Membership m join fetch m.user u

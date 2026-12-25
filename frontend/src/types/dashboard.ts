@@ -18,6 +18,7 @@ export interface DashboardKpis {
 export interface DashboardPending {
   swaps: number
   vacations: number
+  overtime: number
   invitations: number
   joinRequests: number
 }
