@@ -23,8 +23,8 @@ interface Props {
   onHelp: () => void
 }
 
-const btn = 'rounded-lg border border-slate-300 bg-surface px-2.5 py-1.5 sm:px-3 text-sm font-medium hover:bg-slate-50 disabled:opacity-40'
-const toggle = (on: boolean) => `rounded-lg border px-2.5 py-1.5 sm:px-3 text-sm font-medium ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-surface hover:bg-slate-50'}`
+const btn = 'shrink-0 max-sm:min-h-11 rounded-lg border border-slate-300 bg-surface px-2.5 py-1.5 sm:px-3 text-sm font-medium hover:bg-slate-50 disabled:opacity-40'
+const toggle = (on: boolean) => `shrink-0 max-sm:min-h-11 rounded-lg border px-2.5 py-1.5 sm:px-3 text-sm font-medium ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-surface hover:bg-slate-50'}`
 
 /**
  * Barra de edición de la grilla (PC y celular): editar, copiar, pegar, borrar y plantillas a un toque.
@@ -32,10 +32,14 @@ const toggle = (on: boolean) => `rounded-lg border px-2.5 py-1.5 sm:px-3 text-sm
  */
 export default function GridToolbar(p: Props) {
   const has = p.selectionLabel !== null
+  // En el celular la barra aparece recién con algo elegido: mientras tanto, la planilla usa ese lugar
+  const idle = !has && !p.clipLabel && !p.multi && !p.note
   return (
-    <div className="sticky bottom-2 z-30 space-y-2 rounded-xl border border-slate-200 bg-surface/95 p-3 shadow-lg backdrop-blur">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="w-full min-w-0 truncate text-slate-600 sm:w-auto sm:flex-1">
+    <>
+    {idle && <p className="text-sm text-slate-600 sm:hidden">Tocá una celda para elegirla y tocala de nuevo para editarla.</p>}
+    <div className={`${idle ? 'max-sm:hidden ' : ''}sticky bottom-2 z-30 space-y-2 rounded-xl border border-slate-200 bg-surface/95 p-2 shadow-lg backdrop-blur sm:p-3`}>
+      <div className="flex items-center gap-2 text-sm max-sm:relative max-sm:overflow-x-auto max-sm:overflow-y-hidden max-sm:pt-6 max-sm:pb-0.5 sm:flex-wrap">
+        <span className="min-w-0 truncate text-slate-600 max-sm:absolute max-sm:left-1 max-sm:top-0 sm:flex-1">
           {has ? <><span className="font-medium text-slate-900">{p.selectionLabel}</span>{p.pasteMode && ' · tocá las celdas para pegar'}</>
             : 'Tocá una celda para seleccionarla; tocala de nuevo (o doble clic) para editarla.'}
         </span>
@@ -46,7 +50,7 @@ export default function GridToolbar(p: Props) {
         <button className={toggle(p.multi)} onClick={p.onToggleMulti} aria-pressed={p.multi} aria-keyshortcuts="Shift+ArrowRight">
           <span className="sm:hidden">Varias</span><span className="hidden sm:inline">Seleccionar varias</span>
         </button>
-        <button className="rounded-lg px-2 py-1.5 text-sm font-medium text-indigo-600 hover:underline" onClick={p.onHelp} aria-keyshortcuts="Shift+?">Atajos</button>
+        <button className="shrink-0 rounded-lg px-2 py-1.5 text-sm font-medium text-indigo-600 hover:underline" onClick={p.onHelp} aria-keyshortcuts="Shift+?"><span className="sm:hidden">Ayuda</span><span className="hidden sm:inline">Atajos</span></button>
       </div>
 
       {p.clipLabel && (
@@ -63,8 +67,8 @@ export default function GridToolbar(p: Props) {
           return (
             <button key={t.id} disabled={!has || p.busy} onClick={() => p.onTemplate(t)}
                     title={`Asignar «${t.name}» a la selección${i < 9 ? ` (tecla ${i + 1})` : ''}`}
-                    className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-300 bg-surface px-2.5 py-1 text-xs font-medium hover:bg-slate-50 disabled:opacity-40">
-              {i < 9 && <kbd className="rounded bg-slate-100 px-1 font-mono text-[10px] text-slate-500">{i + 1}</kbd>}
+                    className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-300 bg-surface px-2.5 py-1 text-xs font-medium hover:bg-slate-50 disabled:opacity-40 max-sm:min-h-11 max-sm:px-3 max-sm:text-sm">
+              {i < 9 && <kbd className="hidden rounded sm:inline bg-slate-100 px-1 font-mono text-[10px] text-slate-500">{i + 1}</kbd>}
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: t.color }} aria-hidden="true" />
               {t.name}{h !== null && <span className="text-slate-400">{h} h</span>}
             </button>
@@ -74,6 +78,7 @@ export default function GridToolbar(p: Props) {
 
       {p.note && <p role="status" className={`text-sm ${p.note.ok ? 'text-green-700' : 'text-red-700'}`}>{p.note.text}</p>}
     </div>
+    </>
   )
 }
 
@@ -103,7 +108,7 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
               ))}
             </tbody>
           </table>
-          <p className="mt-1 text-xs text-slate-500">En Mac, Cmd en lugar de Ctrl. Lo copiado se puede pegar en otro mes o en otra sucursal.</p>
+          <p className="mt-1 text-sm text-slate-600">En Mac, Cmd en lugar de Ctrl. Lo copiado se puede pegar en otro mes o en otra sucursal.</p>
         </div>
         <div>
           <h3 className="mb-2 font-semibold">En el celular</h3>

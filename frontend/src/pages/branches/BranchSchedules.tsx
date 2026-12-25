@@ -73,7 +73,7 @@ export default function BranchSchedules({ branch }: { branch: Branch }) {
           </label>
           <Button type="submit" disabled={busy || !!exists}>{exists ? 'Ya existe' : busy ? 'Creando…' : 'Crear'}</Button>
         </form>
-        <p className="mt-2 text-xs text-slate-500">Al duplicar, cada día toma los turnos del mismo día de la semana del mes anterior. Para traer horarios de otra sucursal usá «Copiar horarios» dentro del calendario.</p>
+        <p className="mt-2 text-sm text-slate-600">Al duplicar, cada día toma los turnos del mismo día de la semana del mes anterior. Para traer horarios de otra sucursal usá «Copiar horarios» dentro del calendario.</p>
       </Card>}
 
       <Card className="p-0">

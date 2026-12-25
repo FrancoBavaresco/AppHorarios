@@ -28,7 +28,7 @@ export default function IndividualStatsView({ stats: s }: { stats: IndividualSta
                   {s.days.map((d) => (
                     <tr key={d.date} className={d.date > s.today ? 'text-slate-400' : ''}>
                       <td className="whitespace-nowrap px-4 py-1.5">{weekdayShort(d.date)} {shortDate(d.date)}</td>
-                      <td className={`px-2 py-1.5 ${d.dayOff ? 'italic text-slate-500' : ''}`}>{d.label}{d.branchName && <span className="block text-xs text-slate-400">{d.branchName}</span>}</td>
+                      <td className={`px-2 py-1.5 ${d.dayOff ? 'italic text-slate-500' : ''}`}>{d.label}{d.branchName && <span className="block text-xs text-slate-500">{d.branchName}</span>}</td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{d.scheduledHours || '—'}</td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{d.workedHours || '—'}</td>
                       <td className="px-4 py-1.5 text-right tabular-nums">{d.overtimeHours || '—'}</td>

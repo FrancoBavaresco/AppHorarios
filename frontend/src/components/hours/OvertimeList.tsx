@@ -45,7 +45,7 @@ function Item({ o, showName, onChange }: { o: Overtime; showName: boolean; onCha
             {o.branchName && <span className="text-slate-500"> · {o.branchName}</span>}
           </p>
           {o.reason && <p className="text-slate-600">«{o.reason}»</p>}
-          <p className="text-xs text-slate-400">
+          <p className="text-sm text-slate-600">
             {o.source === 'MANAGER_ENTRY' ? `Cargada por ${o.createdByName ?? 'el encargado'}` : `Pedida ${formatDateTime(o.createdAt)}`}
             {o.reviewedAt && o.source !== 'MANAGER_ENTRY' && ` · resuelta por ${o.reviewedByName ?? 'el encargado'} ${formatDateTime(o.reviewedAt)}`}
           </p>

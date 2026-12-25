@@ -33,6 +33,8 @@ app:
     # Solo para desarrollo. En producción definir JWT_SECRET (>= 32 bytes).
     secret: ${JWT_SECRET:dev-only-secret-change-me-please-0123456789abcdef}
     ttl-minutes: ${JWT_TTL_MINUTES:480}
+    # «Mantener la sesión iniciada»: días sin usar la app hasta tener que ingresar de nuevo (se renueva con el uso)
+    remember-days: ${JWT_REMEMBER_DAYS:30}
     issuer: shift-manager
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}

@@ -16,7 +16,7 @@ import { branchesApi } from '../../services/branches'
 import { schedulesApi } from '../../services/schedules'
 import type { Branch } from '../../types/branch'
 import type { AuditEntry, BatchItem, Issue, PlanEmployee, ScheduleDetail, Shift, ShiftInput, ShiftType, VersionSummary } from '../../types/schedule'
-import { addDays, daysOfMonth, mondayOf, monthLabel, pad, shortDate, weekdayShort } from '../../utils/dates'
+import { addDays, daysOfMonth, mondayOf, monthLabel, pad, shortDate, todayIso, weekdayShort } from '../../utils/dates'
 import { formatDateTime } from '../../utils/format'
 import { actionLabels, describeChange } from '../../utils/history'
 import { StatusPill } from '../branches/BranchSchedules'
@@ -46,7 +46,8 @@ export default function ScheduleEditorPage() {
   const [issues, setIssues] = useState<Issue[]>([])
   const [changes, setChanges] = useState<AuditEntry[]>([])
   const [versions, setVersions] = useState<VersionSummary[]>([])
-  const [view, setView] = useState<'month' | 'week'>('month')
+  const [view, setView] = useState<'month' | 'week'>(() => (window.matchMedia('(max-width: 639px)').matches ? 'week' : 'month'))
+  const [more, setMore] = useState(false)
   const [weekStart, setWeekStart] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('issues')
   // Filtro de alertas por causa (null = todas)
@@ -90,7 +91,7 @@ export default function ScheduleEditorPage() {
   const changeIndex = useMemo(() => indexChanges(changes), [changes])
 
   const monthDays = useMemo(() => (data ? daysOfMonth(data.schedule.year, data.schedule.month) : []), [data])
-  const week = weekStart ?? (monthDays[0] ? mondayOf(monthDays[0]) : '')
+  const week = weekStart ?? (monthDays[0] ? mondayOf(monthDays.includes(todayIso()) ? todayIso() : monthDays[0]) : '')
   const visibleDays = view === 'month' ? monthDays : Array.from({ length: 7 }, (_, i) => addDays(week, i))
   const gridDays = useMemo(() => visibleDays.filter((d) => d >= monthDays[0] && d <= monthDays[monthDays.length - 1]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -245,15 +246,15 @@ export default function ScheduleEditorPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <Link to={`/schedules?month=${schedule.year}-${pad(schedule.month)}`} className="text-sm text-indigo-600 hover:underline">← Horarios</Link>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">{monthLabel(schedule.year, schedule.month)} <span className="font-normal text-slate-500">· {schedule.branchName}</span></h1>
+    <div className="space-y-3 sm:space-y-4">
+      <Link to={`/schedules?month=${schedule.year}-${pad(schedule.month)}`} className="hidden text-sm text-indigo-600 hover:underline sm:inline">← Horarios</Link>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="text-lg font-bold sm:text-2xl">{monthLabel(schedule.year, schedule.month)} <span className="font-normal text-slate-500">· {schedule.branchName}</span></h1>
         <StatusPill s={schedule} />
-        <span className="text-xs text-slate-500">Zona horaria: {data.timeZone}</span>
+        <span className="hidden text-xs text-slate-600 sm:inline">Zona horaria: {data.timeZone}</span>
         {changes[0] && (
           <button type="button" onClick={() => { setTab('changes'); document.getElementById('schedule-tabs')?.scrollIntoView({ behavior: 'smooth' }) }}
-                  className="text-xs text-slate-500 hover:text-indigo-600 hover:underline" title="Ver el historial completo">
+                  className="hidden text-xs text-slate-600 hover:text-indigo-600 hover:underline sm:inline" title="Ver el historial completo">
             Último cambio: {changes[0].actorName ?? 'sistema'} · {when(changes[0].at)}
           </button>
         )}
@@ -265,21 +266,25 @@ export default function ScheduleEditorPage() {
         <div className="flex rounded-lg border border-slate-300 bg-surface p-0.5 text-sm" role="tablist" aria-label="Vista">
           {(['month', 'week'] as const).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-                    className={`rounded-md px-3 py-1 ${view === v ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
+                    className={`rounded-md px-3 py-2 sm:py-1 ${view === v ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
               {v === 'month' ? 'Mes' : 'Semana'}
             </button>
           ))}
         </div>
         {view === 'week' && (
           <div className="flex items-center gap-1 text-sm">
-            <button className="rounded-md border border-slate-300 bg-surface px-2 py-1 disabled:opacity-40" aria-label="Semana anterior"
+            <button className="rounded-md border border-slate-300 bg-surface px-3 py-2 sm:px-2 sm:py-1 disabled:opacity-40" aria-label="Semana anterior"
                     disabled={week <= first} onClick={() => setWeekStart(addDays(week, -7))}>‹</button>
             <span className="px-1">{shortDate(week)} – {shortDate(addDays(week, 6))}</span>
-            <button className="rounded-md border border-slate-300 bg-surface px-2 py-1 disabled:opacity-40" aria-label="Semana siguiente"
+            <button className="rounded-md border border-slate-300 bg-surface px-3 py-2 sm:px-2 sm:py-1 disabled:opacity-40" aria-label="Semana siguiente"
                     disabled={addDays(week, 7) > last} onClick={() => setWeekStart(addDays(week, 7))}>›</button>
           </div>
         )}
-        <div className="ml-auto flex flex-wrap gap-2">
+        {/* En el celular, copiar y exportar quedan detrás de «Más» para dejarle lugar a la planilla */}
+        <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more}
+                className="ml-auto min-h-11 rounded-lg border border-slate-300 bg-surface px-3 text-sm font-medium sm:hidden">{more ? 'Menos' : 'Más'}</button>
+        <Button className="sm:hidden" onClick={() => setDialog({ kind: 'publish' })}>Publicar</Button>
+        <div className={`${more ? 'flex w-full' : 'hidden'} flex-wrap gap-2 sm:ml-auto sm:flex sm:w-auto`}>
           <button onClick={() => setDialog({ kind: 'copy' })}
                   className="rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium hover:bg-slate-50">
             Copiar horarios
@@ -294,7 +299,7 @@ export default function ScheduleEditorPage() {
           </button>
           <DownloadButton label="Imprimir (PDF)" download={() => schedulesApi.exportPdf(id)}
                           onError={() => setMessage({ ok: false, text: 'No se pudo exportar.' })} />
-          <Button onClick={() => setDialog({ kind: 'publish' })}>{published ? 'Publicar nueva versión' : 'Publicar'}</Button>
+          <Button className="max-sm:hidden" onClick={() => setDialog({ kind: 'publish' })}>{published ? 'Publicar nueva versión' : 'Publicar'}</Button>
         </div>
       </div>
 
@@ -355,21 +360,21 @@ export default function ScheduleEditorPage() {
         <div className="p-4">
           {tab === 'issues' && (issues.length === 0 ? <p className="text-sm text-slate-500">Sin alertas de planificación.</p> : (
             <>
-              <p className="mb-3 text-xs text-slate-500">{counts.ERROR} errores · {counts.WARNING} advertencias · {counts.INFO} avisos</p>
+              <p className="mb-3 text-sm text-slate-600">{counts.ERROR} errores · {counts.WARNING} advertencias · {counts.INFO} avisos</p>
               <div className="mb-3"><IssueFilter issues={issues} value={issueFilter} onChange={setIssueFilter} /></div>
               <IssueList issues={issues.filter((i) => !issueFilter || i.code === issueFilter)} />
             </>
           ))}
           {tab === 'changes' && (changes.length === 0 ? <p className="text-sm text-slate-500">Sin movimientos.</p> : (
             <>
-              {!published && <p className="mb-3 text-xs text-slate-500">Los cambios en borrador son libres; se registran a partir de la primera publicación.</p>}
+              {!published && <p className="mb-3 text-sm text-slate-600">Los cambios en borrador son libres; se registran a partir de la primera publicación.</p>}
               <ol className="space-y-3 border-l border-slate-200 pl-4">
                 {changes.map((c, k) => (
                   <li key={k} className="text-sm">
                     <p><span className="font-medium">{actionLabels[c.action] ?? c.action}</span>
                       {c.actorName && <span className="text-slate-500"> · por {c.actorName}</span>}</p>
                     {describeChange(c) && <p className="text-slate-600">{describeChange(c)}</p>}
-                    <p className="text-xs text-slate-400">{formatDateTime(c.at)}</p>
+                    <p className="text-xs text-slate-500">{formatDateTime(c.at)}</p>
                   </li>
                 ))}
               </ol>

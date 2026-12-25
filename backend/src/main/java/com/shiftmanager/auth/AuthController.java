@@ -54,7 +54,13 @@ public class AuthController {
 
     @PostMapping("/auth/switch-company/{companyId}")
     public TokenResponse switchCompany(@PathVariable Long companyId) {
-        return auth.switchCompany(currentUser.get(), companyId);
+        return auth.switchCompany(currentUser.get(), companyId, currentUser.remembered());
+    }
+
+    /** Renueva una sesión que se mantiene: mientras se use la app, no vence. */
+    @PostMapping("/auth/refresh")
+    public TokenResponse refresh() {
+        return auth.refresh(currentUser.get(), currentUser.remembered());
     }
 
     @GetMapping("/me")

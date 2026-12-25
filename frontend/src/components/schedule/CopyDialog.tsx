@@ -92,7 +92,7 @@ export default function CopyDialog({ defaultDate, year, month, branchId, branche
                      value={target} onChange={(e) => setTarget(e.target.value)} />
             </>
           )}
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-slate-600">
             {mode === 'week' && `Del lunes ${from} al domingo ${to} → semana del ${targetFrom}.`}
             {mode === 'day' && `${from} → ${targetFrom}.`}
             {mode === 'month' && `Del ${from} al ${to} → mismo número de día en este mes.`}

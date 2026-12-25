@@ -76,7 +76,7 @@ export default function EmployeeForm({
                onChange={(e) => setLastName(e.target.value)} error={allErrors.lastName} />
       </div>
       {!namesEditable && (
-        <p className="text-xs text-slate-500">Esta persona también pertenece a otra empresa: su nombre lo administra su propia cuenta.</p>
+        <p className="text-sm text-slate-600">Esta persona también pertenece a otra empresa: su nombre lo administra su propia cuenta.</p>
       )}
       {withEmail && (
         <Field label="Correo electrónico" name="email" type="email" value={email}
@@ -91,7 +91,7 @@ export default function EmployeeForm({
           <option value="EMPLOYEE">Empleado</option>
           <option value="MANAGER" disabled={!isOwner}>Encargado{isOwner ? '' : ' (solo el dueño)'}</option>
         </select>
-        {!isOwner && <p className="text-xs text-slate-500">Solo el dueño de la empresa puede dar el rol de encargado.</p>}
+        {!isOwner && <p className="text-sm text-slate-600">Solo el dueño de la empresa puede dar el rol de encargado.</p>}
       </div>
       {branches && (
         <SelectField label="Sucursal" name="branchId" value={branchId ?? ''} onChange={(e) => setBranchId(Number(e.target.value))}
@@ -107,7 +107,7 @@ export default function EmployeeForm({
           <option value="REINFORCEMENT">Refuerzo</option>
           <option value="TRIAL">Vendedor a prueba</option>
         </SelectField>
-        <p className="text-xs text-slate-500">Franqueros, refuerzos y vendedores a prueba rotan: se pueden agregar a la planilla de cualquier sucursal.</p>
+        <p className="text-sm text-slate-600">Franqueros, refuerzos y vendedores a prueba rotan: se pueden agregar a la planilla de cualquier sucursal.</p>
       </div>
       <fieldset className="space-y-4 border-t border-slate-200 pt-4">
         <legend className="pr-2 text-sm font-semibold text-slate-700">Datos laborales (opcionales)</legend>

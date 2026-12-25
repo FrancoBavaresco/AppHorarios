@@ -67,7 +67,7 @@ export default function BranchesPage() {
           })}
         </div>
       )}
-      <p className="text-xs text-slate-500">
+      <p className="text-sm text-slate-600">
         Los franqueros no pertenecen a una sola sucursal para planificar: aparecen en los calendarios de todas.
         Las rotaciones se registran desde la ficha de cada empleado («Trasladar de sucursal»).
       </p>

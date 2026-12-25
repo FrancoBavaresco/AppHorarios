@@ -4,11 +4,13 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '../components/dashboard/icons'
 import NotificationBell from '../components/NotificationBell'
 import ThemeToggle from '../components/ThemeToggle'
+import { Modal } from '../components/ui'
 import { manages } from '../types/auth'
+import { useInstall } from '../utils/install'
 import { useAuth } from '../hooks/useAuth'
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-2.5 py-2 text-[15px] font-semibold whitespace-nowrap lg:px-1.5 lg:text-sm xl:px-2 xl:text-[15px] ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
+  `rounded-md px-2.5 py-3 text-[15px] lg:py-2 font-semibold whitespace-nowrap lg:px-1.5 lg:text-sm xl:px-2 xl:text-[15px] ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
 
 interface MenuGroup { title: string; items: [string, string][] }
 
@@ -43,6 +45,8 @@ export default function AppLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const { how: installHow, install } = useInstall()
+  const [iosHelp, setIosHelp] = useState(false)
   // Apariencia de la empresa activa (colores y logo); al salir, la de la app
   useEffect(() => {
     if (companyId == null) return
@@ -67,32 +71,33 @@ export default function AppLayout() {
       <header>
         {/* Encabezado (marca o logo de la empresa, empresa, notificaciones) y menú debajo */}
         <div className="bg-header text-header-text">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-1.5 sm:gap-3 sm:py-3">
             {logoUrl
-              ? <img src={logoUrl} alt={me.companyName} className="h-9 max-w-44 object-contain" />
-              : <span className="text-xl font-extrabold tracking-wide">Shift Manager</span>}
+              ? <img src={logoUrl} alt={me.companyName} className="h-9 max-w-28 object-contain sm:max-w-44" />
+              // en el celular va solo el nombre de la empresa: la marca y los botones no entran en un renglón
+              : <span className="hidden text-xl font-extrabold tracking-wide sm:inline">Shift Manager</span>}
             {me.companies.length > 1 ? (
               <select
                 aria-label="Empresa activa"
                 value={me.companyId}
                 onChange={(e) => changeCompany(Number(e.target.value))}
-                className="rounded-md border border-header-text/40 bg-surface px-2 py-1 text-base font-semibold text-slate-900"
+                className="min-w-0 rounded-md border border-header-text/40 max-sm:min-h-11 bg-surface px-2 py-1 text-base font-semibold text-slate-900"
               >
                 {me.companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.name}</option>)}
               </select>
             ) : (
-              <span className="text-lg font-semibold text-header-text/90">{me.companyName}</span>
+              <span className={`min-w-0 truncate text-lg font-semibold text-header-text/90 ${logoUrl ? 'max-sm:hidden' : ''}`}>{me.companyName}</span>
             )}
-            <div className="ml-auto flex items-center gap-3 text-base">
+            <div className="ml-auto flex shrink-0 items-center text-base sm:gap-3">
               <ThemeToggle />
               <NotificationBell onDark />
               <span className="hidden font-semibold text-header-text sm:inline">{me.firstName} {me.lastName}</span>
-              <button onClick={logout} className="rounded-md px-2 py-1 font-semibold text-header-text/90 hover:bg-header-text/15 hover:text-header-text">Salir</button>
+              <button onClick={logout} className="rounded-md px-2 py-1 font-semibold text-header-text/90 max-sm:min-h-11 hover:bg-header-text/15 hover:text-header-text">Salir</button>
             </div>
           </div>
         </div>
         <div className="border-b border-slate-300 bg-surface">
-          <nav aria-label="Principal" className="mx-auto max-w-6xl px-4 py-2">
+          <nav aria-label="Principal" className="mx-auto max-w-6xl px-4 py-1 sm:py-2">
             <div className="hidden flex-wrap items-center gap-y-1 lg:flex">
               {menu.map((g, i) => (
                 <div key={g.title} role="group" aria-label={g.title} className="flex items-center gap-0.5">
@@ -103,14 +108,14 @@ export default function AppLayout() {
             </div>
             <div className="lg:hidden">
               <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-controls="mobile-menu"
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-[15px] font-semibold text-slate-900 hover:bg-slate-100">
+                      className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-[15px] font-semibold text-slate-900 hover:bg-slate-100">
                 <Icon name={menuOpen ? 'close' : 'menu'} className="h-5 w-5 text-slate-600" />
                 <span className="text-slate-500">Menú</span>
                 <span aria-hidden className="text-slate-300">/</span>
                 <span className="truncate text-indigo-700">{currentLabel(menu, pathname)}</span>
               </button>
               {menuOpen && (
-                <div id="mobile-menu" className="grid gap-4 pt-2 pb-3 sm:grid-cols-2 md:grid-cols-3">
+                <div id="mobile-menu" className="grid grid-cols-2 gap-4 pt-2 pb-3 md:grid-cols-3">
                   {menu.map((g) => (
                     <div key={g.title} role="group" aria-label={g.title}>
                       <p className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{g.title}</p>
@@ -119,13 +124,28 @@ export default function AppLayout() {
                       </div>
                     </div>
                   ))}
+                  {installHow && (
+                    <button type="button" onClick={() => { setMenuOpen(false); if (installHow === 'ios') setIosHelp(true); else install() }}
+                            className="flex min-h-11 items-center gap-2 rounded-md border border-slate-300 px-3 text-left text-[15px] font-semibold col-span-full">
+                      <Icon name="plus" className="h-5 w-5 text-indigo-600" />Instalar la app en este dispositivo
+                    </button>
+                  )}
                 </div>
               )}
             </div>
+            {iosHelp && (
+              <Modal title="Instalar en el iPhone" onClose={() => setIosHelp(false)}>
+                <ol className="list-decimal space-y-2 pl-5 text-sm">
+                  <li>Abrí esta página en Safari.</li>
+                  <li>Tocá el botón «Compartir» (el cuadrado con la flecha hacia arriba).</li>
+                  <li>Elegí «Agregar a inicio» y confirmá.</li>
+                </ol>
+              </Modal>
+            )}
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
         {/* Al cambiar de empresa se monta todo de nuevo: ninguna pantalla queda con datos de la anterior */}
         <Fragment key={me.companyId}><Outlet /></Fragment>
       </main>

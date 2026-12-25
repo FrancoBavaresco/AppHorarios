@@ -32,6 +32,7 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
       JWT_SECRET: ${JWT_SECRET:?Definí JWT_SECRET en .env (al menos 32 caracteres)}
       JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-480}
+      JWT_REMEMBER_DAYS: ${JWT_REMEMBER_DAYS:-30}
       CORS_ORIGINS: ${PUBLIC_URL:-https://${DOMAIN:?Definí DOMAIN en .env}}
       FRONTEND_URL: ${PUBLIC_URL:-https://${DOMAIN}}
       INVITATION_TTL_DAYS: ${INVITATION_TTL_DAYS:-7}

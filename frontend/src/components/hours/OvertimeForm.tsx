@@ -80,7 +80,7 @@ export default function OvertimeForm({ mode, employees = [], branches = [], onDo
           <textarea id="ot-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)}
                     className="block w-full rounded-lg border border-slate-300 px-3 py-2" />
         </div>
-        {mode === 'request' && <p className="text-xs text-slate-500">El encargado recibe un aviso y la aprueba o la rechaza. Solo las aprobadas cuentan en tus estadísticas.</p>}
+        {mode === 'request' && <p className="text-sm text-slate-600">El encargado recibe un aviso y la aprueba o la rechaza. Solo las aprobadas cuentan en tus estadísticas.</p>}
         <Button type="submit" disabled={busy || !startTime || !endTime || !workDate}>
           {busy ? 'Guardando…' : mode === 'record' ? 'Cargar (queda aprobada)' : 'Enviar pedido'}
         </Button>
