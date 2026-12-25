@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { clearBranding, loadBranding, useBranding } from '../utils/branding'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '../components/dashboard/icons'
+import ErrorBoundary from '../components/ErrorBoundary'
 import NotificationBell from '../components/NotificationBell'
 import ThemeToggle from '../components/ThemeToggle'
 import { Modal } from '../components/ui'
@@ -150,7 +151,7 @@ export default function AppLayout() {
       </header>
       <main className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
         {/* Al cambiar de empresa se monta todo de nuevo: ninguna pantalla queda con datos de la anterior */}
-        <Fragment key={me.companyId}><Outlet /></Fragment>
+        <Fragment key={me.companyId}><ErrorBoundary key={pathname}><Outlet /></ErrorBoundary></Fragment>
       </main>
     </div>
   )
