@@ -149,7 +149,7 @@ public class DashboardService {
             schedules.findByCompanyAndPeriod(companyId, (short) ym.getYear(), (short) ym.getMonthValue())
                     .forEach(s -> scheduleById.put(s.getId(), s));
         }
-        List<Shift> live = shifts.findForCalendar(companyId, from, to, false, null);
+        List<Shift> live = shifts.findForCalendar(companyId, from, to, false, null, null);
 
         Set<Long> withPublished = new HashSet<>();
         Set<Long> withDraft = new HashSet<>();

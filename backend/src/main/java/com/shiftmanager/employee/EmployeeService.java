@@ -76,9 +76,10 @@ public class EmployeeService {
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), Function.identity()));
         Map<Long, BranchAssignment> current = assignments.findCurrentByCompany(cu.companyId()).stream()
                 .collect(Collectors.toMap(a -> a.getMembership().getId(), Function.identity()));
+        Set<Long> several = memberships.findUsersInSeveralCompanies(cu.companyId());
         return memberships.findByCompany(cu.companyId()).stream()
                 .filter(m -> includeInactive || m.isActive())
-                .map(m -> toResponse(m, byMembership.get(m.getId()), current.get(m.getId())))
+                .map(m -> toResponse(m, byMembership.get(m.getId()), current.get(m.getId()), !several.contains(m.getUser().getId())))
                 .toList();
     }
 
@@ -143,7 +144,7 @@ public class EmployeeService {
         details.put("existingAccount", user.hasAccount());
         details.put("branch", branch.getName());
         audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_CREATED", ENTITY, m.getId(), details);
-        return new CreateEmployeeResponse(toResponse(m, profile, assignment), link);
+        return new CreateEmployeeResponse(toResponse(m, profile, assignment, namesEditable(user)), link);
     }
 
     // ------------------------------------------------------------------ modificación
@@ -318,10 +319,10 @@ public class EmployeeService {
     }
 
     private EmployeeResponse toResponse(Membership m, EmployeeProfile p) {
-        return toResponse(m, p, assignments.findCurrent(m.getId()).orElse(null));
+        return toResponse(m, p, assignments.findCurrent(m.getId()).orElse(null), namesEditable(m.getUser()));
     }
 
-    private EmployeeResponse toResponse(Membership m, EmployeeProfile p, BranchAssignment a) {
+    private EmployeeResponse toResponse(Membership m, EmployeeProfile p, BranchAssignment a, boolean namesEditable) {
         User u = m.getUser();
         EmployeeStatus status = !m.isActive() ? EmployeeStatus.INACTIVE
                 : !m.isAccepted() ? EmployeeStatus.INVITED : EmployeeStatus.ACTIVE;
@@ -330,7 +331,7 @@ public class EmployeeService {
                 p == null ? null : p.getEmployeeCode(), p == null ? null : p.getPosition(),
                 p == null ? null : p.getPhone(), p == null ? null : p.getHireDate(),
                 p == null ? null : p.getWeeklyHours(), p == null ? null : p.getNotes(),
-                m.getCreatedAt(), namesEditable(u),
+                m.getCreatedAt(), namesEditable,
                 a == null ? null : a.getBranch().getId(), a == null ? null : a.getBranch().getName(),
                 p != null && p.isFloater(), p == null ? StaffType.REGULAR : p.getStaffType());
     }

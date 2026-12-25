@@ -11,11 +11,11 @@ export default function IndividualStatsView({ stats: s }: { stats: IndividualSta
       <StatTiles s={s.summary} expectedHours={s.expectedHours}
                  pendingOvertime={s.pendingOvertimeHours ? `Aprobadas · ${s.pendingOvertimeHours} h pendientes` : 'Aprobadas'} />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
+        <Card className="min-w-0">
           <h2 className="mb-2 font-semibold">Últimos 6 meses</h2>
           <TrendChart data={s.trend} />
         </Card>
-        <Card className="p-0">
+        <Card className="min-w-0 p-0">
           <h2 className="px-4 pt-4 font-semibold">Día por día</h2>
           {s.days.length === 0 ? <p className="px-4 py-3 text-sm text-slate-500">Sin turnos ni horas en {s.periodLabel}.</p> : (
             <div className="max-h-80 overflow-y-auto">

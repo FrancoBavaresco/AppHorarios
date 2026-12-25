@@ -92,7 +92,10 @@ public class CalendarService {
         assignments.findCurrentByCompany(cu.companyId()).forEach(a -> current.put(a.getMembership().getId(), a));
         assignments.findByCompanyOn(cu.companyId(), from).forEach(a -> current.put(a.getMembership().getId(), a));
 
-        List<Shift> found = shifts.findForCalendar(cu.companyId(), from, to, !cu.isManager(), null);
+        // «Mi horario» lee solo los turnos propios. Si un empleado mira a otra persona hacen falta también los suyos:
+        // definen qué sucursales puede ver.
+        Long onlyPerson = mine || cu.isManager() ? person : null;
+        List<Shift> found = shifts.findForCalendar(cu.companyId(), from, to, !cu.isManager(), null, onlyPerson);
         java.util.function.Function<Shift, Long> branchOf = x -> scheduleById
                 .computeIfAbsent(x.getScheduleId(), id -> schedules.findById(id).orElseThrow()).getBranch().getId();
 

@@ -97,7 +97,7 @@ public class WorkRecordImportService {
         if (!rows.isEmpty()) {
             LocalDate min = rows.stream().map(Row::date).min(Comparator.naturalOrder()).orElseThrow();
             LocalDate max = rows.stream().map(Row::date).max(Comparator.naturalOrder()).orElseThrow();
-            List<Shift> published = shifts.findForCalendar(cu.companyId(), min, max, true, null).stream().filter(s -> !s.isDayOff()).toList();
+            List<Shift> published = shifts.findForCalendar(cu.companyId(), min, max, true, null, null).stream().filter(s -> !s.isDayOff()).toList();
             published.forEach(s -> shiftsOf.computeIfAbsent(key(s.getMembership().getId(), s.getWorkDate()), k -> new ArrayList<>()).add(s));
             schedules.findAllById(published.stream().map(Shift::getScheduleId).collect(Collectors.toSet()))
                     .forEach(sc -> branchOfSchedule.put(sc.getId(), sc.getBranch()));

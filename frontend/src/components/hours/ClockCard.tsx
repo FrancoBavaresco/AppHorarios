@@ -11,35 +11,14 @@ const elapsed = (fromIso: string, offsetMs: number) => {
 }
 
 /**
- * Fichar entrada y salida queda para una próxima versión: la tarjeta se muestra deshabilitada («Próximamente»).
+ * Fichar entrada y salida queda para una próxima versión: mientras tanto la tarjeta no se muestra.
  * Para activarlo, poner CLOCK_ENABLED en true (el backend ya lo soporta).
  */
 const CLOCK_ENABLED = false
 
 /** Fichaje propio: marcar entrada y salida. Se asocia solo al turno publicado que corresponde en ese momento. */
 export default function ClockCard() {
-  if (!CLOCK_ENABLED) return <ClockSoon />
-  return <ClockLive />
-}
-
-function ClockSoon() {
-  return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 font-semibold">
-            Fichaje
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">Próximamente</span>
-          </h2>
-          <p className="text-sm text-slate-500">Marcar la entrada y la salida desde la app va a estar disponible en una próxima versión.</p>
-        </div>
-        <button type="button" disabled aria-disabled="true" title="Disponible en una próxima versión"
-                className="cursor-not-allowed rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-500">
-          Fichar entrada
-        </button>
-      </div>
-    </Card>
-  )
+  return CLOCK_ENABLED ? <div className="lg:col-span-2"><ClockLive /></div> : null
 }
 
 function ClockLive() {

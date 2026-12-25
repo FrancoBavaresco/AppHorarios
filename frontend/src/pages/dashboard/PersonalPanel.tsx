@@ -74,8 +74,8 @@ export default function PersonalPanel() {
           </ul>
         )}
       </Card>
-      <div className="lg:col-span-2"><ClockCard /></div>
-      <Card>
+      <ClockCard />
+      <Card className="lg:col-span-3">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">Intercambios</h2>
           <Link to="/swaps" className="text-sm font-medium text-indigo-600 hover:underline">Ver todos</Link>

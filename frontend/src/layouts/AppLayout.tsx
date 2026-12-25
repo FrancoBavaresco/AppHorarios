@@ -7,7 +7,7 @@ import ThemeToggle from '../components/ThemeToggle'
 import { manages } from '../types/auth'
 import { useAuth } from '../hooks/useAuth'
 
-const linkCls = ({ isActive }: { isActive: boolean }) =>
+const linkCls = (isActive: boolean) =>
   `rounded-md px-2.5 py-2 text-[15px] font-semibold lg:px-2 ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
 
 interface MenuGroup { title: string; items: [string, string][] }
@@ -27,6 +27,9 @@ const EMPLOYEE_MENU: MenuGroup[] = [
   { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/swaps', 'Intercambios']] },
   { title: 'Control', items: [['/hours', 'Horas'], ['/statistics', 'Estadísticas']] },
 ]
+
+/** Sección del menú a la que pertenece una ruta: los calendarios se abren desde su sucursal. */
+const sectionOf = (path: string) => (path.startsWith('/schedules') ? '/branches' : path)
 
 /** Sección actual para el botón del menú en pantallas chicas (la ruta más larga que coincide). */
 function currentLabel(groups: MenuGroup[], path: string) {
@@ -61,6 +64,8 @@ export default function AppLayout() {
     if (/\/\d+/.test(pathname)) navigate('/')
   }
   const menu = manages(me.role) ? MANAGER_MENU : EMPLOYEE_MENU
+  const section = sectionOf(pathname)
+  const cls = (to: string) => ({ isActive }: { isActive: boolean }) => linkCls(isActive || to === section)
 
   return (
     <div className="min-h-svh">
@@ -97,7 +102,7 @@ export default function AppLayout() {
               {menu.map((g, i) => (
                 <div key={g.title} role="group" aria-label={g.title} className="flex items-center gap-0.5">
                   {i > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-slate-300" />}
-                  {g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={linkCls}>{label}</NavLink>)}
+                  {g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={cls(to)}>{label}</NavLink>)}
                 </div>
               ))}
             </div>
@@ -107,7 +112,7 @@ export default function AppLayout() {
                 <Icon name={menuOpen ? 'close' : 'menu'} className="h-5 w-5 text-slate-600" />
                 <span className="text-slate-500">Menú</span>
                 <span aria-hidden className="text-slate-300">/</span>
-                <span className="truncate text-indigo-700">{currentLabel(menu, pathname)}</span>
+                <span className="truncate text-indigo-700">{currentLabel(menu, section)}</span>
               </button>
               {menuOpen && (
                 <div id="mobile-menu" className="grid gap-4 pt-2 pb-3 sm:grid-cols-2 md:grid-cols-3">
@@ -115,7 +120,7 @@ export default function AppLayout() {
                     <div key={g.title} role="group" aria-label={g.title}>
                       <p className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{g.title}</p>
                       <div className="flex flex-col">
-                        {g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)} className={linkCls}>{label}</NavLink>)}
+                        {g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)} className={cls(to)}>{label}</NavLink>)}
                       </div>
                     </div>
                   ))}

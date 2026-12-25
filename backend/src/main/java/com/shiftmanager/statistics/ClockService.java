@@ -117,7 +117,7 @@ public class ClockService {
     private Optional<Slot> current(CurrentUser cu, Instant now) {
         LocalDate today = LocalDate.ofInstant(now, support.zone(cu.companyId()));
         List<Slot> candidates = new java.util.ArrayList<>();
-        shifts.findForCalendar(cu.companyId(), today.minusDays(1), today.plusDays(1), true, null).stream()
+        shifts.findForCalendar(cu.companyId(), today.minusDays(1), today.plusDays(1), true, null, cu.membershipId()).stream()
                 .filter(s -> !s.isDayOff() && s.getMembership().getId().equals(cu.membershipId()))
                 .forEach(s -> {
                     for (int seg = 1; seg <= s.segments(); seg++) {

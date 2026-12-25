@@ -68,7 +68,7 @@ public class WorkRecordService {
         LocalDate until = to.isAfter(today) ? today : to;
         Instant now = Instant.now();
 
-        List<Shift> past = until.isBefore(from) ? List.of() : shifts.findForCalendar(cu.companyId(), from, until, true, branchId).stream()
+        List<Shift> past = until.isBefore(from) ? List.of() : shifts.findForCalendar(cu.companyId(), from, until, true, branchId, null).stream()
                 .filter(s -> !s.isDayOff() && !s.getStartsAt().isAfter(now) && (membershipId == null || s.getMembership().getId().equals(membershipId))).toList();
         Map<Long, Branch> branchOf = branchesOf(past);
         List<WorkRecord> records = repo.search(cu.companyId(), from, to, branchId, membershipId);

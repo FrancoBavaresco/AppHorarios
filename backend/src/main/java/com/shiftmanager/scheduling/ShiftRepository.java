@@ -55,7 +55,7 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             """)
     List<Shift> findElsewhere(Collection<Long> membershipIds, Long scheduleId, LocalDate from, LocalDate to);
 
-    /** Turnos asignados del rango en calendarios de la empresa (publicados, si se pide), opcionalmente de una sucursal. */
+    /** Turnos asignados del rango en calendarios de la empresa (publicados, si se pide), opcionalmente de una sucursal o de una persona. */
     @Query("""
             select s from Shift s join fetch s.membership m join fetch m.user left join fetch s.shiftType
             where s.companyId = :companyId and s.workDate between :from and :to
@@ -63,9 +63,10 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
               and s.scheduleId in (select sc.id from Schedule sc where sc.companyId = :companyId
                   and (:publishedOnly = false or sc.status = com.shiftmanager.scheduling.Schedule.Status.PUBLISHED)
                   and (:branchId is null or sc.branch.id = :branchId))
+              and (:membershipId is null or m.id = :membershipId)
             order by s.workDate, s.startsAt
             """)
-    List<Shift> findForCalendar(Long companyId, LocalDate from, LocalDate to, boolean publishedOnly, Long branchId);
+    List<Shift> findForCalendar(Long companyId, LocalDate from, LocalDate to, boolean publishedOnly, Long branchId, Long membershipId);
 
     /** Primer día con turno de trabajo propio publicado desde esa fecha (para avisar «tu próximo turno es…»). */
     @Query("""
