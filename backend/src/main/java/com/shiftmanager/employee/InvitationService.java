@@ -50,7 +50,6 @@ public class InvitationService {
      * Cuenta nueva: se elige la contraseña. Con cuenta previa hacen falta el enlace y su contraseña: el enlace solo
      * no alcanza (lo ve quien invita) y la cuenta sola tampoco (pudo crearla otro con ese correo).
      */
-
     @Transactional
     public TokenResponse accept(String token, String password) {
         Invitation inv = usable(token);

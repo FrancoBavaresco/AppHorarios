@@ -292,7 +292,7 @@ class Phase5StatisticsIntegrationTest {
 
         String grid = pdfText(call(get("/api/schedules/" + schedule + "/export?format=pdf"), mgr, null));
         assertThat(grid).contains("Sucursal principal", "Test, Ana", "Test, Beto", "06:00", "Personas trabajando", "versión 1");
-        pdfText(call(get("/api/schedules/" + schedule + "/export?format=pdf"), ana, null)); // publicado: el personal también lo baja
+        call(get("/api/schedules/" + schedule + "/export?format=pdf"), ana, null).andExpect(status().isForbidden());
         call(get("/api/schedules/" + schedule + "/export"), mgr, null).andExpect(status().isOk())
                 .andExpect(content().contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
 

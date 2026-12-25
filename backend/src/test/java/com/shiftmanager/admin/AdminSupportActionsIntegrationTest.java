@@ -38,6 +38,8 @@ class AdminSupportActionsIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate db;
+    @Autowired AdminSetupCodes setupCodes;
+    @Autowired com.shiftmanager.auth.UserRepository users;
     @MockitoBean Mailer mailer;
 
     private ResultActions call(MockHttpServletRequestBuilder req, String token, String content) throws Exception {
@@ -66,10 +68,11 @@ class AdminSupportActionsIntegrationTest {
         String suffix = UUID.randomUUID().toString().substring(0, 6);
         register("Soporte " + suffix, ADMIN);
         String req = """
-            {"email":"%s","password":"secreta123"%s}""";
-        String secret = body(call(post("/api/admin/auth/login"), null, req.formatted(ADMIN, ""))).get("secret").asString();
+            {"email":"%s","password":"secreta123","setupCode":"%s"%s}""";
+        String setup = setupCodes.codeFor(users.findByEmail(ADMIN).orElseThrow().getId());
+        String secret = body(call(post("/api/admin/auth/login"), null, req.formatted(ADMIN, setup, ""))).get("secret").asString();
         String code = Totp.code(secret, Totp.step(Instant.now()));
-        return body(call(post("/api/admin/auth/login"), null, req.formatted(ADMIN, ",\"code\":\"" + code + "\"")))
+        return body(call(post("/api/admin/auth/login"), null, req.formatted(ADMIN, setup, ",\"code\":\"" + code + "\"")))
                 .get("accessToken").asString();
     }
 
@@ -128,6 +131,10 @@ class AdminSupportActionsIntegrationTest {
         call(post("/api/auth/password-reset/" + token), null, "{\"password\":\"otra-clave-2\"}").andExpect(status().isNotFound());
         login(ownerEmail, "secreta123").andExpect(status().isUnauthorized());
         login(ownerEmail, "nueva-clave-1").andExpect(status().isOk());
+        // Las sesiones abiertas antes del cambio dejan de valer
+        db.update("update users set sessions_valid_from = now() + interval '1 minute' where email = ?", ownerEmail);
+        call(get("/api/me"), owner, null).andExpect(status().isUnauthorized());
+        db.update("update users set sessions_valid_from = null where email = ?", ownerEmail);
 
         // Todo queda auditado sin empresa (no aparece en el historial de la empresa)
         assertThat(db.queryForObject("""

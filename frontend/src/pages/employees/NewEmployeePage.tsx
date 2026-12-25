@@ -43,9 +43,7 @@ export default function NewEmployeePage() {
         {result ? (
           <div className="space-y-4">
             <p className="font-medium">{fullName(result.employee)} fue agregado a la empresa.</p>
-            {result.invitation
-              ? <InviteLinkBox link={result.invitation} />
-              : <p className="text-sm text-slate-600">Ya tenía una cuenta en Shift Manager: puede ingresar con su contraseña actual.</p>}
+            {result.invitation && <InviteLinkBox link={result.invitation} />}
             <div className="flex flex-wrap gap-3">
               <Link to={`/employees/${result.employee.id}`} className="text-sm font-medium text-indigo-600 hover:underline">Ver ficha</Link>
               <button className="text-sm font-medium text-indigo-600 hover:underline"

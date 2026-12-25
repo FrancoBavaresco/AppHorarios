@@ -203,15 +203,23 @@ class Phase2EmployeesIntegrationTest {
     }
 
     @Test
-    void existingUserJoinsSecondCompanyWithoutInvitation() throws Exception {
+    void existingUserJoinsSecondCompanyOnlyAfterAcceptingWithTheirPassword() throws Exception {
         JsonNode regA = registerCompany("Primera");
         String mgrA = regA.get("accessToken").asString();
         String mgrAEmail = regA.get("me").get("email").asString();
         String mgrB = registerCompany("Segunda").get("accessToken").asString();
 
         JsonNode created = createEmployee(mgrB, mgrAEmail, "");
-        assertThat(created.get("invitation").isNull()).isTrue();
-        assertThat(created.get("employee").get("status").asString()).isEqualTo("ACTIVE");
+        // Aunque ya tenga cuenta, hasta que acepte figura invitado y no entra a la empresa nueva
+        assertThat(created.get("employee").get("status").asString()).isEqualTo("INVITED");
+        assertThat(body(call(get("/api/me"), mgrA, null)).get("companies").size()).isEqualTo(1);
+        String url = created.get("invitation").get("inviteUrl").asString();
+        String invite = "/api/invitations/" + url.substring(url.lastIndexOf('/') + 1);
+        call(get(invite), null, null).andExpect(jsonPath("$.existingAccount").value(true));
+        // El enlace solo no alcanza: hace falta la contraseña de esa cuenta (y no se la puede cambiar)
+        call(post(invite + "/accept"), null, "{\"password\":\"otra-clave-9\"}").andExpect(status().isUnauthorized());
+        call(post(invite + "/accept"), null, "{\"password\":\"secreta123\"}").andExpect(status().isOk());
+        call(post(invite + "/accept"), null, "{\"password\":\"secreta123\"}").andExpect(status().isNotFound());
         assertThat(created.get("employee").get("namesEditable").asBoolean()).isFalse();
         // El encargado de B no puede renombrar a alguien que también pertenece a A
         call(put("/api/employees/" + created.get("employee").get("id").asLong()), mgrB,
