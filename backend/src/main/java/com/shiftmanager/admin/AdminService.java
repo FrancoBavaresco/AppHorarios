@@ -100,10 +100,10 @@ public class AdminService {
         People people = db.queryForObject("""
                 select count(*) filter (where m.active and m.role = 'OWNER'),
                        count(*) filter (where m.active and m.role = 'MANAGER'),
-                       count(*) filter (where m.active and m.role = 'EMPLOYEE' and (u.password_hash is not null or u.google_subject is not null)),
-                       count(*) filter (where m.active and u.password_hash is null and u.google_subject is null),
+                       count(*) filter (where m.active and m.role = 'EMPLOYEE' and m.accepted_at is not null),
+                       count(*) filter (where m.active and m.accepted_at is null),
                        count(*) filter (where not m.active)
-                from memberships m join users u on u.id = m.user_id where m.company_id = ?
+                from memberships m where m.company_id = ?
                 """, (rs, i) -> new People(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5)), id);
 
         LocalDate today = LocalDate.now(zone(c.timeZone()));
@@ -120,9 +120,9 @@ public class AdminService {
                 select count(*) from invitations where company_id = ? and accepted_at is null and revoked_at is null and expires_at > now()
                 """, id);
         long expiredInv = count("""
-                select count(*) from invitations i join memberships m on m.id = i.membership_id join users u on u.id = m.user_id
+                select count(*) from invitations i join memberships m on m.id = i.membership_id
                 where i.company_id = ? and i.accepted_at is null and i.revoked_at is null and i.expires_at <= now()
-                  and m.active and u.password_hash is null and u.google_subject is null
+                  and m.active and m.accepted_at is null
                   and not exists (select 1 from invitations j where j.membership_id = i.membership_id
                                   and j.accepted_at is null and j.revoked_at is null and j.expires_at > now())
                 """, id);

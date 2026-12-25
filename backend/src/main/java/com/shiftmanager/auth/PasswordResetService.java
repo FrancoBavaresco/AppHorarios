@@ -65,6 +65,7 @@ public class PasswordResetService {
         User u = r.getUser();
         u.setPasswordHash(encoder.encode(password));
         r.use(Instant.now());
+        u.revokeSessions(Instant.now()); // quien conocía la contraseña anterior queda afuera
         throttle.unlock(u.getEmail());
         audit.record(null, u.getId(), "PASSWORD_RESET", "User", u.getId(), null);
     }

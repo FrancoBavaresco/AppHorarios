@@ -16,8 +16,8 @@ export default function InviteLinkBox({ link }: { link: InvitationLink }) {
     <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
       <p className="text-sm text-indigo-900">
         {link.emailed
-          ? <>Le enviamos la invitación por correo. Si no le llega, compartí este enlace para que cree su contraseña. </>
-          : <>Compartí este enlace con la persona para que cree su contraseña. </>}
+          ? <>Le enviamos la invitación por correo. Si no le llega, compartí este enlace para que la acepte. </>
+          : <>Compartí este enlace con la persona para que acepte la invitación. </>}
         Vence el {formatDateTime(link.expiresAt)}. Guardalo ahora: no se vuelve a mostrar (podés generar uno nuevo).
       </p>
       <div className="flex gap-2">

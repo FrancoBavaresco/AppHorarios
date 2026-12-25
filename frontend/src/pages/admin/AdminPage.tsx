@@ -70,7 +70,8 @@ function AdminLogin({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const [step, setStep] = useState<'password' | 'code' | 'enroll'>('password')
+  const [step, setStep] = useState<'password' | 'setup' | 'code' | 'enroll'>('password')
+  const [setupCode, setSetupCode] = useState('')
   const [secret, setSecret] = useState<{ key: string; url: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -80,10 +81,10 @@ function AdminLogin({ onDone }: { onDone: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      const r = await adminApi.login(email, password, step === 'password' ? undefined : code)
+      const r = await adminApi.login(email, password, step === 'code' || step === 'enroll' ? code : undefined, setupCode.trim() || undefined)
       if (r.status === 'OK' && r.accessToken) { adminToken.set(r.accessToken); onDone(); return }
       if (r.status === 'ENROLL') { setSecret({ key: r.secret ?? '', url: r.otpauthUrl ?? '' }); setStep('enroll') }
-      else setStep('code')
+      else setStep(r.status === 'SETUP_REQUIRED' ? 'setup' : 'code')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
       setCode('')
@@ -103,6 +104,15 @@ function AdminLogin({ onDone }: { onDone: () => void }) {
             <>
               <Field label="Correo" name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
               <Field label="Contraseña" name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            </>
+          ) : step === 'setup' ? (
+            <>
+              <p className="text-sm text-slate-600">
+                Primer ingreso: para comprobar que administrás el servidor, pegá el código de activación que quedó escrito
+                en el registro (log) del backend, en la línea «Panel de soporte: código de activación».
+              </p>
+              <Field label="Código de activación" name="setupCode" autoComplete="off" autoFocus
+                     value={setupCode} onChange={(e) => setSetupCode(e.target.value)} required />
             </>
           ) : (
             <>
@@ -125,9 +135,9 @@ function AdminLogin({ onDone }: { onDone: () => void }) {
                      value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required />
             </>
           )}
-          <Button type="submit" disabled={busy} className="w-full">{busy ? 'Verificando…' : step === 'password' ? 'Continuar' : 'Ingresar'}</Button>
+          <Button type="submit" disabled={busy} className="w-full">{busy ? 'Verificando…' : step === 'password' || step === 'setup' ? 'Continuar' : 'Ingresar'}</Button>
           {step !== 'password' && (
-            <button type="button" className="w-full text-sm text-slate-500 hover:underline" onClick={() => { setStep('password'); setCode(''); setError(null) }}>Volver</button>
+            <button type="button" className="w-full text-sm text-slate-500 hover:underline" onClick={() => { setStep('password'); setCode(''); setSetupCode(''); setError(null) }}>Volver</button>
           )}
         </form>
       </div>

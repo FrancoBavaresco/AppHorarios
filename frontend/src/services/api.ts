@@ -27,10 +27,13 @@ export class ApiError extends Error {
 let onUnauthorized: (() => void) | null = null
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn }
 
+/** Rutas que no usan la sesión: un 401 ahí es una contraseña errónea, no una sesión vencida. */
+const PUBLIC_PATH = /^\/(auth\/(?!switch-company)|invitations\/|join\/)/
+
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  const token = tokenStore.get()
+  const token = PUBLIC_PATH.test(path) ? null : tokenStore.get()
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
   const res = await fetch(`/api${path}`, { ...init, headers })

@@ -58,6 +58,44 @@ class LoginThrottleTest {
     }
 
     @Test
+    void anIntermediateStepDoesNotClearTheFailures() {
+        LoginThrottle t = new LoginThrottle(3, 0, Duration.ofMinutes(15), new MovableClock());
+        failOnce(t, "ana@x.com", "1.1.1.1");
+        failOnce(t, "ana@x.com", "1.1.1.1");
+        // La contraseña correcta sin el código no cuenta como fallo, pero tampoco reinicia la cuenta
+        for (int i = 0; i < 3; i++) t.attempt("ana@x.com", from("1.1.1.1"), () -> "falta el código", r -> false);
+        failOnce(t, "ana@x.com", "1.1.1.1");
+        assertThatThrownBy(() -> t.attempt("ana@x.com", from("1.1.1.1"), () -> "ok"))
+                .isInstanceOf(TooManyAttemptsException.class);
+    }
+
+    @Test
+    void aSimultaneousBurstDoesNotPassTheLimit() throws Exception {
+        LoginThrottle t = new LoginThrottle(3, 0, Duration.ofMinutes(15), new MovableClock());
+        var tried = new java.util.concurrent.atomic.AtomicInteger();
+        var release = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(20)) {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+            for (int i = 0; i < 20; i++) results.add(pool.submit(() -> {
+                try {
+                    t.attempt("ana@x.com", from("1.1.1.1"), () -> {
+                        tried.incrementAndGet();
+                        try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                        throw new BadCredentialsException("x");
+                    });
+                } catch (BadCredentialsException | TooManyAttemptsException expected) { /* rechazado */ }
+            }));
+            long rejected = 0;
+            for (long end = System.nanoTime() + 10_000_000_000L; rejected < 17 && System.nanoTime() < end; Thread.sleep(5)) {
+                rejected = results.stream().filter(java.util.concurrent.Future::isDone).count();
+            }
+            release.countDown();
+            for (var r : results) r.get();
+        }
+        assertThat(tried.get()).isEqualTo(3);
+    }
+
+    @Test
     void ipLimitOnlyWhenEnabled() {
         LoginThrottle off = new LoginThrottle(100, 0, Duration.ofMinutes(15), new MovableClock());
         for (int i = 0; i < 5; i++) failOnce(off, "u" + i + "@x.com", "1.1.1.1");

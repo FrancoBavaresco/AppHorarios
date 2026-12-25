@@ -51,7 +51,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
           <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
-          <Route path="/invite/:token" element={<GuestOnly><AcceptInvitationPage /></GuestOnly>} />
+          <Route path="/invite/:token" element={<AcceptInvitationPage />} />
           <Route path="/reset/:token" element={<ResetPasswordPage />} />
           <Route path="/join/:code" element={<JoinPage />} />
           <Route path="/admin/*" element={<Suspense fallback={<p className="p-6 text-slate-500">Cargando…</p>}><AdminPage /></Suspense>} />

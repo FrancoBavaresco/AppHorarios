@@ -319,8 +319,8 @@ class BranchesIntegrationTest {
             }
             assertThat(found).isTrue();
         }
-        // Un empleado no ve borradores
-        call(get("/api/schedules/" + s + "/export"), anaToken, null).andExpect(status().isNotFound());
+        // La planilla completa es solo del encargado
+        call(get("/api/schedules/" + s + "/export"), anaToken, null).andExpect(status().isForbidden());
     }
 
     @Test

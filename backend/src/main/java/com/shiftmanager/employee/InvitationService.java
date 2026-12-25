@@ -5,6 +5,7 @@ import com.shiftmanager.auth.AuthDtos.TokenResponse;
 import com.shiftmanager.auth.AuthService;
 import com.shiftmanager.common.error.ConflictException;
 import com.shiftmanager.common.error.NotFoundException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,26 +28,42 @@ public class InvitationService {
         this.audit = audit;
     }
 
-    public record InvitationInfo(String companyName, String email, String firstName, String lastName) {}
+    public record InvitationInfo(String companyName, String email, String firstName, String lastName,
+                                 boolean existingAccount) {}
 
     @Transactional(readOnly = true)
     public InvitationInfo info(String token) {
         Invitation inv = usable(token);
         var m = inv.getMembership();
         return new InvitationInfo(m.getCompany().getName(), m.getUser().getEmail(),
-                m.getUser().getFirstName(), m.getUser().getLastName());
+                m.getUser().getFirstName(), m.getUser().getLastName(),
+                m.getUser().hasAccount());
     }
 
+    /** Correo invitado (para el freno de intentos, que cuenta por correo). */
+    @Transactional(readOnly = true)
+    public String email(String token) {
+        return usable(token).getMembership().getUser().getEmail();
+    }
+
+    /**
+     * Cuenta nueva: se elige la contraseña. Con cuenta previa hacen falta el enlace y su contraseña: el enlace solo
+     * no alcanza (lo ve quien invita) y la cuenta sola tampoco (pudo crearla otro con ese correo).
+     */
     @Transactional
     public TokenResponse accept(String token, String password) {
         Invitation inv = usable(token);
         Membership m = inv.getMembership();
         var user = m.getUser();
-        if (user.hasAccount()) {
-            throw new ConflictException("Ya tenés una cuenta. Iniciá sesión con tu contraseña o con Google.");
+        if (!user.hasAccount()) {
+            user.setPasswordHash(encoder.encode(password));
+        } else if (!user.hasPassword()) {
+            throw new ConflictException("Tu cuenta entra con Google: iniciá sesión con Google para aceptar la invitación.");
+        } else if (!encoder.matches(password, user.getPasswordHash())) {
+            throw new BadCredentialsException("Ya existe una cuenta con ese correo y la contraseña no es la correcta.");
         }
-        user.setPasswordHash(encoder.encode(password));
         Instant now = Instant.now();
+        m.accept(now);
         inv.accept(now);
         audit.record(inv.getCompanyId(), user.getId(), "INVITATION_ACCEPTED", EmployeeService.ENTITY, m.getId(), null);
         return auth.issueFor(m);

@@ -55,4 +55,6 @@ export interface InvitationInfo {
   email: string
   firstName: string
   lastName: string
+  /** Ya hay una cuenta con ese correo: acepta con su contraseña actual, no elige una nueva. */
+  existingAccount: boolean
 }

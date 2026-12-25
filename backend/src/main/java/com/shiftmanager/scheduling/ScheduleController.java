@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * Calendarios mensuales y sus turnos. Consulta: cualquier miembro (los empleados solo ven calendarios publicados).
- * Planificación, publicación e historial: solo encargados.
+ * Calendarios mensuales y sus turnos: solo encargados. La planilla completa y sus exportaciones llevan notas, horas
+ * pactadas y turnos de otras sucursales; el personal consulta la suya con {@link CalendarService} (/api/calendar).
  */
 @RestController
 @RequestMapping("/api/schedules")
@@ -53,6 +53,7 @@ public class ScheduleController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('MANAGER')")
     public ScheduleDetail detail(@PathVariable Long id) {
         return schedules.detail(currentUser.get(), id);
     }
@@ -117,6 +118,7 @@ public class ScheduleController {
 
     /** Excel con la grilla del mes y el detalle de turnos; con format=pdf, la grilla imprimible en PDF. */
     @GetMapping("/{id}/export")
+    @PreAuthorize("hasRole('MANAGER')")
     public ResponseEntity<byte[]> export(@PathVariable Long id, @RequestParam(defaultValue = "xlsx") String format) {
         if ("pdf".equalsIgnoreCase(format)) {
             var file = pdf.export(currentUser.get(), id);
