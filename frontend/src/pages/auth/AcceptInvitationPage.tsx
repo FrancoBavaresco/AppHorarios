@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import ForgotLink from '../../components/ForgotLink'
 import { Alert, Button, Field } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import AuthLayout from '../../layouts/AuthLayout'
@@ -33,7 +34,7 @@ export default function AcceptInvitationPage() {
       adopt(await invitationsApi.accept(token, password))
       navigate('/', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
+      setError(err instanceof ApiError ? err.fieldErrors.password ?? err.message : 'No se pudo conectar con el servidor.')
     } finally {
       setBusy(false)
     }
@@ -73,9 +74,7 @@ export default function AcceptInvitationPage() {
           {busy ? 'Un momento…' : existing ? 'Aceptar e ingresar' : 'Crear cuenta e ingresar'}
         </Button>
         {existing && (
-          <p className="text-xs text-slate-500">
-            Si no la recordás o no creaste esa cuenta, avisale a tu encargado: soporte puede mandar a tu correo un enlace para restablecerla.
-          </p>
+          <ForgotLink fallback="Si no la recordás o no creaste esa cuenta, avisale a tu encargado." />
         )}
       </form>
     </AuthLayout>

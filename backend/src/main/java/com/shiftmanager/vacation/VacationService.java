@@ -182,6 +182,7 @@ public class VacationService {
         if (p.getMaxDays() != null && days > p.getMaxDays()) {
             throw new InvalidRequestException("En este período se pueden pedir hasta " + p.getMaxDays() + " días.");
         }
+        memberships.lock(m.getId());
         if (!requests.findOpenForMember(m.getId(), from, to).isEmpty()) {
             throw new ConflictException("Ya tenés un pedido de vacaciones que se superpone con esas fechas.");
         }
@@ -230,6 +231,26 @@ public class VacationService {
                     "Se anularon tus vacaciones", summary(r), ENTITY, r.getId());
         }
         return toResponse(cu, r, Map.of());
+    }
+
+    /** Baja de una persona: sus pedidos dejan de ocupar lugar; si ya estaba de vacaciones, terminan el día anterior. */
+    @org.springframework.context.event.EventListener
+    public void onEmployeeDeactivated(com.shiftmanager.employee.EmployeeDeactivated e) {
+        CurrentUser cu = e.by();
+        LocalDate today = today(cu);
+        for (VacationRequest r : requests.findOpenForMember(e.membershipId(), today, today.plusYears(10))) {
+            Map<String, Object> d = details(r);
+            d.put("reason", "Baja de la persona");
+            if (r.getStatus() == Status.APPROVED && r.getStartsOn().isBefore(today)) {
+                r.endOn(today.minusDays(1));
+                d.put("to", r.getEndsOn().toString());
+                d.put("days", r.days());
+                audit.record(cu.companyId(), cu.userId(), "VACATION_SHORTENED", ENTITY, r.getId(), d);
+            } else {
+                r.cancel(cu.userId());
+                audit.record(cu.companyId(), cu.userId(), "VACATION_CANCELLED", ENTITY, r.getId(), d);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ reglas

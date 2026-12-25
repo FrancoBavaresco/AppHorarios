@@ -195,6 +195,8 @@ public class ShiftSwapService {
     /** Después del cambio ninguno de los dos puede quedar con turnos superpuestos ni con franco y turno el mismo día. */
     private void ensureFeasible(Shift mine, Shift theirs) {
         List<Long> both = List.of(mine.getId(), theirs.getId());
+        // Siempre en el mismo orden, para que dos aprobaciones cruzadas no se traben entre sí
+        java.util.stream.Stream.of(mine.getMembership().getId(), theirs.getMembership().getId()).sorted().forEach(memberships::lock);
         fits(mine.getMembership(), theirs, both);
         fits(theirs.getMembership(), mine, both);
     }

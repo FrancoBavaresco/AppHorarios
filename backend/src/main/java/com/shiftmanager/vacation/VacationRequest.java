@@ -82,6 +82,9 @@ public class VacationRequest extends AuditedEntity {
         reviewedAt = Instant.now();
     }
 
+    /** La persona se fue a mitad de sus vacaciones: queda registrado lo que ya se tomó. */
+    public void endOn(LocalDate lastDay) { endsOn = lastDay; }
+
     public void cancel(Long by) {
         status = Status.CANCELLED;
         reviewedBy = by;

@@ -130,7 +130,8 @@ public class EmployeeService {
         EmployeeProfile profile = new EmployeeProfile(m);
         apply(profile, work);
         profiles.save(profile);
-        LocalDate start = work.hireDate() != null && work.hireDate().isBefore(LocalDate.now()) ? work.hireDate() : LocalDate.now();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of(company.getTimeZone()));
+        LocalDate start = work.hireDate() != null && work.hireDate().isBefore(today) ? work.hireDate() : today;
         BranchAssignment assignment = branches.assignInitial(cu.userId(), m, branch, start);
 
         // También quien ya tiene cuenta debe aceptar con el enlace: pudo crearla otra persona con ese correo.
@@ -202,6 +203,7 @@ public class EmployeeService {
         Instant now = Instant.now();
         invitations.findOpenByMembership(id).forEach(i -> i.revoke(now));
         audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_DEACTIVATED", ENTITY, id, null);
+        events.publishEvent(new EmployeeDeactivated(cu, id));
         return get(cu, id);
     }
 
@@ -250,6 +252,7 @@ public class EmployeeService {
     public EmployeeResponse transfer(CurrentUser cu, Long id, TransferRequest req) {
         Membership m = find(cu, id);
         if (!m.isActive()) throw new ConflictException("Reactivá al empleado antes de trasladarlo.");
+        checkCanAdminister(cu, m);
         branches.transfer(cu, m, req.branchId(), req.startDate());
         return get(cu, id);
     }

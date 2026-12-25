@@ -10,6 +10,7 @@ import com.shiftmanager.common.error.ConflictException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.AppProperties;
 import com.shiftmanager.common.security.CurrentUser;
+import com.shiftmanager.common.validation.MaxBytes;
 import com.shiftmanager.company.Company;
 import com.shiftmanager.company.CompanyRepository;
 import com.shiftmanager.employee.EmployeeDtos.CreateEmployeeRequest;
@@ -41,8 +42,8 @@ public class JoinService {
             @NotBlank @Size(max = 100) String firstName,
             @NotBlank @Size(max = 100) String lastName,
             @NotBlank @Email @Size(max = 254) String email,
-            @NotBlank @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres") String password) {}
-    public record GoogleJoin(@NotBlank @Size(max = 4096) String credential, @Size(max = 72) String password) {}
+            @NotBlank @MaxBytes(72) @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres") String password) {}
+    public record GoogleJoin(@NotBlank @Size(max = 4096) String credential, @MaxBytes(72) @Size(max = 72) String password) {}
     /** status PENDING: espera aprobación; MEMBER: ya pertenecía a la empresa (token para entrar). */
     public record JoinResult(String status, String companyName, String email, TokenResponse token) {}
     public record JoinRequestResponse(Long id, String firstName, String lastName, String email, String via, Instant createdAt) {}

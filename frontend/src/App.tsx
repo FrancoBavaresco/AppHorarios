@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './hooks/useAuth'
 import AppLayout from './layouts/AppLayout'
 import LoginPage from './pages/auth/LoginPage'
 import AcceptInvitationPage from './pages/auth/AcceptInvitationPage'
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import JoinPage from './pages/auth/JoinPage'
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
           <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
           <Route path="/invite/:token" element={<AcceptInvitationPage />} />
+          <Route path="/forgot" element={<ForgotPasswordPage />} />
           <Route path="/reset/:token" element={<ResetPasswordPage />} />
           <Route path="/join/:code" element={<JoinPage />} />
           <Route path="/admin/*" element={<Suspense fallback={<p className="p-6 text-slate-500">Cargando…</p>}><AdminPage /></Suspense>} />

@@ -118,6 +118,8 @@ public class Shift extends AuditedEntity {
         other.membership = mine;
         this.status = Status.SWAPPED;
         other.status = Status.SWAPPED;
+        // La observación la escribió el encargado para quien tenía el turno: no viaja a la otra persona (queda en el historial)
+        this.notes = other.notes = null;
         this.updatedBy = actor;
         other.updatedBy = actor;
         this.reminderSentAt = null;

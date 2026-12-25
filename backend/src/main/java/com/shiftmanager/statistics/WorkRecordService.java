@@ -66,9 +66,10 @@ public class WorkRecordService {
         ZoneId zone = support.zone(cu.companyId());
         LocalDate today = LocalDate.now(zone);
         LocalDate until = to.isAfter(today) ? today : to;
+        Instant now = Instant.now();
 
         List<Shift> past = until.isBefore(from) ? List.of() : shifts.findForCalendar(cu.companyId(), from, until, true, branchId).stream()
-                .filter(s -> !s.isDayOff() && (membershipId == null || s.getMembership().getId().equals(membershipId))).toList();
+                .filter(s -> !s.isDayOff() && !s.getStartsAt().isAfter(now) && (membershipId == null || s.getMembership().getId().equals(membershipId))).toList();
         Map<Long, Branch> branchOf = branchesOf(past);
         List<WorkRecord> records = repo.search(cu.companyId(), from, to, branchId, membershipId);
         Map<Long, String> names = names(records);
@@ -76,8 +77,6 @@ public class WorkRecordService {
         Map<Long, WorkRecord[]> byShift = new HashMap<>();
         records.stream().filter(w -> w.getShift() != null)
                 .forEach(w -> byShift.computeIfAbsent(w.getShift().getId(), k -> new WorkRecord[2])[w.getSegment() == 2 ? 1 : 0] = w);
-        Instant nowInstant = Instant.now();
-
         List<SheetRow> rows = new ArrayList<>();
         for (Shift s : past) {
             Branch b = branchOf.get(s.getScheduleId());
@@ -87,7 +86,7 @@ public class WorkRecordService {
             rows.add(new SheetRow(s.getId(), s.getMembership().getId(), name(s.getMembership()), b.getId(), b.getName(),
                     s.getWorkDate(), st.toLocalTime(), en.toLocalTime(), en.toLocalDate().isAfter(s.getWorkDate()),
                     Math.round(s.duration().toMinutes() / 6.0) / 10.0, first == null ? null : toResponse(first, zone, names),
-                    attendance(s, ws[0], ws[1], nowInstant),
+                    attendance(s, ws[0], ws[1], now),
                     SplitTimes.local(s.getBreakStartsAt(), zone), SplitTimes.local(s.getBreakEndsAt(), zone),
                     second == null ? null : toResponse(second, zone, names)));
         }
@@ -212,8 +211,9 @@ public class WorkRecordService {
         if (s.isVacant() || s.isDayOff() || s.getStatus() == Shift.Status.CANCELLED || !sc.isPublished()) {
             throw new ConflictException("Solo se registran turnos de trabajo publicados y asignados.");
         }
-        if (s.getWorkDate().isAfter(LocalDate.now(zone))) throw new InvalidRequestException("El turno todavía no ocurrió.");
+        if (s.getStartsAt().isAfter(Instant.now())) throw new InvalidRequestException("El turno todavía no empezó.");
         Membership m = s.getMembership();
+        memberships.lock(m.getId());
         List<WorkRecord> out = new ArrayList<>();
         if (req.startTime() == null && req.endTime() == null) {
             if (repo.existsByShiftId(s.getId())) throw new ConflictException("Ese turno ya tiene horas registradas.");
@@ -252,6 +252,8 @@ public class WorkRecordService {
                 .orElseThrow(() -> new NotFoundException("Empleado no encontrado"));
         if (req.workDate().isAfter(LocalDate.now(zone))) throw new InvalidRequestException("No se registran horas de días futuros.");
         LocalRange r = LocalRange.of(req.workDate(), req.startTime(), req.endTime(), zone);
+        if (r.start().isAfter(Instant.now())) throw new InvalidRequestException("No se registran horas que todavía no pasaron.");
+        memberships.lock(m.getId());
         if (repo.overlaps(m.getId(), r.start(), r.end(), null)) throw new ConflictException(name(m) + " ya tiene horas registradas en esa franja.");
         Branch b = req.branchId() != null ? branches.find(cu.companyId(), req.branchId()) : branches.branchOn(m.getId(), req.workDate());
         return new WorkRecord(m, b, null, req.workDate(), r.start(), r.end(), blankToNull(req.notes()), cu.userId());

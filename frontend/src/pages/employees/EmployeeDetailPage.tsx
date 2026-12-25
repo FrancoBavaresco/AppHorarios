@@ -5,6 +5,7 @@ import EmployeeForm from '../../components/EmployeeForm'
 import InviteLinkBox from '../../components/InviteLinkBox'
 import { Alert, Button, Card, Field, Modal, SelectField, STAFF_LABEL } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
+import { todayIso } from '../../utils/dates'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { employeesApi, type EmployeeInput } from '../../services/employees'
@@ -72,7 +73,7 @@ export default function EmployeeDetailPage() {
   const isSelf = employee.userId === me?.userId
   // El dueño no lo modifica nadie más; a los encargados solo los administra el dueño
   const canAdmin = isSelf || (employee.role === 'EMPLOYEE') || (employee.role === 'MANAGER' && me?.role === 'OWNER')
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayIso()
 
   async function run(action: () => Promise<unknown>, okText: string) {
     setBusy(true)
@@ -106,7 +107,7 @@ export default function EmployeeDetailPage() {
   function toggleActive() {
     if (!employee) return
     if (employee.status !== 'INACTIVE') {
-      if (!confirm(`¿Dar de baja a ${fullName(employee)}? Perderá el acceso, pero se conserva todo su historial.`)) return
+      if (!confirm(`¿Dar de baja a ${fullName(employee)}? Perderá el acceso, sus turnos futuros quedarán vacantes y se cancelarán sus vacaciones pendientes o futuras. Se conserva todo su historial.`)) return
       run(() => employeesApi.deactivate(id), 'Empleado dado de baja.')
     } else {
       run(() => employeesApi.activate(id), 'Empleado reactivado.')
@@ -141,7 +142,7 @@ export default function EmployeeDetailPage() {
             Generar nueva invitación
           </button>
         )}
-        {employee.status !== 'INACTIVE' && branches.filter((b) => b.active).length > 1 && (
+        {canAdmin && employee.status !== 'INACTIVE' && branches.filter((b) => b.active).length > 1 && (
           <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => setTransferring(true)}>Trasladar de sucursal</button>
         )}
         {!isSelf && canAdmin && (
@@ -238,7 +239,7 @@ function TransferDialog({ current, branches, onTransfer, onClose }: {
 }) {
   const options = branches.filter((b) => b.id !== current)
   const [branchId, setBranchId] = useState(options[0]?.id ?? 0)
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10))
+  const [startDate, setStartDate] = useState(todayIso())
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 

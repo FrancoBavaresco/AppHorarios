@@ -14,6 +14,7 @@ import java.util.Map;
 /** Respuestas de error uniformes en formato RFC 9457 (ProblemDetail). */
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail notFound(NotFoundException ex) {
@@ -34,6 +35,14 @@ public class ApiExceptionHandler {
     @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
     ProblemDetail staleData(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Otra persona modificó estos datos. Recargá e intentá de nuevo.");
+    }
+
+    /** Dos envíos a la vez: el segundo choca con una restricción única o con un bloqueo de la base. */
+    @ExceptionHandler({org.springframework.dao.DataIntegrityViolationException.class, org.springframework.dao.PessimisticLockingFailureException.class})
+    ProblemDetail simultaneous(RuntimeException ex) {
+        log.warn("Conflicto en la base de datos: {}", ex.getMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Estos datos chocan con otros que se guardaron recién. Recargá e intentá de nuevo.");
     }
 
     @ExceptionHandler(ConflictException.class)

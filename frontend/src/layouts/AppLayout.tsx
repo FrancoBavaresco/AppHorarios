@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { clearBranding, loadBranding, useBranding } from '../utils/branding'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '../components/dashboard/icons'
 import NotificationBell from '../components/NotificationBell'
 import ThemeToggle from '../components/ThemeToggle'
@@ -41,6 +41,7 @@ export default function AppLayout() {
   const { logoUrl } = useBranding()
   const companyId = me?.companyId
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   // Apariencia de la empresa activa (colores y logo); al salir, la de la app
   useEffect(() => {
@@ -49,6 +50,16 @@ export default function AppLayout() {
     return () => clearBranding()
   }, [companyId])
   if (!me) return null
+
+  async function changeCompany(id: number) {
+    try {
+      await switchCompany(id)
+    } catch {
+      return // sigue en la empresa actual
+    }
+    // Una ficha o un calendario (/employees/5) son de la otra empresa
+    if (/\/\d+/.test(pathname)) navigate('/')
+  }
   const menu = manages(me.role) ? MANAGER_MENU : EMPLOYEE_MENU
 
   return (
@@ -64,7 +75,7 @@ export default function AppLayout() {
               <select
                 aria-label="Empresa activa"
                 value={me.companyId}
-                onChange={(e) => switchCompany(Number(e.target.value))}
+                onChange={(e) => changeCompany(Number(e.target.value))}
                 className="rounded-md border border-header-text/40 bg-surface px-2 py-1 text-base font-semibold text-slate-900"
               >
                 {me.companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.name}</option>)}
@@ -115,7 +126,8 @@ export default function AppLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">
-        <Outlet />
+        {/* Al cambiar de empresa se monta todo de nuevo: ninguna pantalla queda con datos de la anterior */}
+        <Fragment key={me.companyId}><Outlet /></Fragment>
       </main>
     </div>
   )

@@ -12,4 +12,6 @@ public interface PasswordResetRepository extends JpaRepository<PasswordReset, Lo
 
     @Query("select r from PasswordReset r where r.user.id = :userId and r.usedAt is null and r.revokedAt is null")
     List<PasswordReset> findOpenByUser(Long userId);
+
+    boolean existsByUser_IdAndCreatedAtAfter(Long userId, java.time.Instant after);
 }
