@@ -94,7 +94,7 @@ export default function TeamPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Compañeros</h1>
+        <h1 className="text-2xl font-bold">{manages(me?.role) ? 'Planilla del personal' : 'Compañeros'}</h1>
         <p className="text-sm text-slate-500">
           Planilla de {branchName ?? 'tu sucursal'}: cada fila es una persona con turnos publicados en el período.
         </p>

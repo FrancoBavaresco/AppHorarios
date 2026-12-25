@@ -3,7 +3,12 @@ import { Link } from 'react-router-dom'
 import { Alert, Button, Card, Field } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
+import { currentMonth } from '../../components/MonthNav'
+import { schedulesApi } from '../../services/schedules'
 import type { Branch } from '../../types/branch'
+import type { ScheduleSummary } from '../../types/schedule'
+import { monthName, pad } from '../../utils/dates'
+import { StatusPill } from './BranchSchedules'
 
 /** Sucursales de la empresa: elegir una para ver sus horarios, personal, estadísticas e historial. */
 export default function BranchesPage() {
@@ -13,6 +18,11 @@ export default function BranchesPage() {
 
   const load = () => branchesApi.list().then(setBranches).catch(() => setError('No se pudieron cargar las sucursales.'))
   useEffect(() => { load() }, [])
+
+  // Estado del horario de este mes en cada tarjeta (null = todavía no se sabe)
+  const { year, month } = currentMonth()
+  const [schedules, setSchedules] = useState<ScheduleSummary[] | null>(null)
+  useEffect(() => { schedulesApi.list().then(setSchedules).catch(() => {}) }, [])
 
   return (
     <div className="space-y-6">
@@ -31,17 +41,30 @@ export default function BranchesPage() {
 
       {!branches ? <p className="text-slate-500">Cargando…</p> : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {branches.map((b) => (
-            <Link key={b.id} to={`/branches/${b.id}`}
-                  className={`rounded-xl border bg-surface p-5 shadow-sm transition hover:border-indigo-300 hover:shadow ${b.active ? 'border-slate-200' : 'border-dashed border-slate-300 opacity-70'}`}>
+          {branches.map((b) => {
+            const s = schedules?.find((x) => x.branchId === b.id && x.year === year && x.month === month)
+            return (
+            <div key={b.id}
+                  className={`relative flex flex-col rounded-xl border bg-surface p-5 shadow-sm transition hover:border-indigo-300 hover:shadow ${b.active ? 'border-slate-200' : 'border-dashed border-slate-300 opacity-70'}`}>
               <div className="flex items-start justify-between gap-2">
-                <h2 className="text-lg font-semibold">{b.name}</h2>
+                {/* el enlace cubre toda la tarjeta; el acceso al mes queda por encima */}
+                <h2 className="text-lg font-semibold"><Link to={`/branches/${b.id}`} className="after:absolute after:inset-0 after:rounded-xl">{b.name}</Link></h2>
                 {!b.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Inactiva</span>}
               </div>
               <p className="mt-1 text-sm text-slate-500">{b.address ?? 'Sin dirección'}</p>
               <p className="mt-4 text-sm"><span className="text-2xl font-bold text-indigo-600">{b.employees}</span> empleados</p>
-            </Link>
-          ))}
+              {schedules && (b.active || s) && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-sm">
+                  <span className="flex items-center gap-2 text-slate-600"><span className="capitalize">{monthName(month)}</span>
+                    {s ? <StatusPill s={s} /> : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200">Sin crear</span>}</span>
+                  <Link to={s ? `/schedules/${s.id}` : `/schedules?month=${year}-${pad(month)}`} className="relative font-medium text-indigo-600 hover:underline">
+                    {s ? 'Abrir' : 'Crear'} {monthName(month)}
+                  </Link>
+                </div>
+              )}
+            </div>
+            )
+          })}
         </div>
       )}
       <p className="text-xs text-slate-500">

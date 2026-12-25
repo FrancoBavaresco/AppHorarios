@@ -1,4 +1,5 @@
 import type { StatsSummary } from '../../types/hours'
+import { differenceTone, notRecorded } from '../../utils/stats'
 
 function Tile({ label, value, unit, hint, tone }: { label: string; value: number; unit?: string; hint?: string; tone?: string }) {
   return (
@@ -23,10 +24,12 @@ export default function StatTiles({ s, expectedHours, pendingOvertime }: { s: St
               hint={s.unrecordedShifts ? `${s.unrecordedShifts} turno(s) sin registrar` : 'Todo lo ocurrido está registrado'} />
         <div className="rounded-xl border border-slate-200 bg-surface p-4">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Diferencia</p>
-          <p className={`mt-1 text-2xl font-bold tabular-nums ${s.differenceHours < 0 ? 'text-amber-700' : s.differenceHours > 0 ? 'text-sky-700' : ''}`}>
-            {signed(s.differenceHours)}<span className="ml-0.5 text-base font-semibold text-slate-500">h</span>
+          <p className={`mt-1 text-2xl font-bold tabular-nums ${differenceTone(s)}`}>
+            {notRecorded(s) ? '—' : <>{signed(s.differenceHours)}<span className="ml-0.5 text-base font-semibold text-slate-500">h</span></>}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">Registradas − programadas hasta hoy</p>
+          <p className="mt-0.5 text-xs text-slate-500">{s.unrecordedShifts
+            ? `${s.unrecordedShifts === 1 ? 'Falta registrar 1 turno' : `Faltan registrar ${s.unrecordedShifts} turnos`}${notRecorded(s) ? '' : ': todavía es parcial'}`
+            : 'Registradas − programadas hasta hoy'}</p>
         </div>
         <Tile label="Horas extras" value={s.overtimeHours} unit="h" hint={pendingOvertime ?? 'Aprobadas'} />
       </div>

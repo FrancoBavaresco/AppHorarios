@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import DashboardHeader, { rangeLabel } from '../../components/dashboard/DashboardHeader'
+import FirstSteps from '../../components/dashboard/FirstSteps'
 import EventsTimeline from '../../components/dashboard/EventsTimeline'
 import KpiCards from '../../components/dashboard/KpiCards'
 import { Skeleton } from '../../components/dashboard/Panel'
@@ -69,6 +70,9 @@ export default function ManagerPanel() {
 
       {!data ? (!error && <Loading />) : (
         <div className={`space-y-6 transition-opacity ${current ? '' : 'opacity-60'}`} aria-busy={!current}>
+          {(data.kpis.activeEmployees + data.kpis.invited === 0 || !data.planning.some((p) => p.months.some((m) => m.status === 'PUBLISHED'))) && (
+            <FirstSteps companyId={me.companyId} hasBranch={data.branches.length > 0} />
+          )}
           <KpiCards k={data.kpis} period={data.range.period} />
           {/* En pantallas chicas va todo en una columna, en orden de prioridad: solicitudes, planificación, eventos */}
           <div className="flex flex-col gap-6 lg:grid lg:grid-cols-5 lg:items-start">
