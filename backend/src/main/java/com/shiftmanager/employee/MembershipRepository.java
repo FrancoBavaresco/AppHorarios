@@ -30,6 +30,13 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
             """)
     List<Membership> findInvitedByUser(Long userId);
 
+    /**
+     * Pone en fila los cambios sobre la agenda de una persona (turnos, horas extras, registros, vacaciones) hasta el
+     * fin de la transacción: sin esto, dos envíos simultáneos pasan los dos la validación de superposición.
+     */
+    @Query(value = "select id from memberships where id = :id for no key update", nativeQuery = true)
+    Long lock(Long id);
+
     /** Incluye invitaciones sin aceptar. */
     boolean existsByUserIdAndCompanyIdAndActiveTrueAndCompanyActiveTrue(Long userId, Long companyId);
 

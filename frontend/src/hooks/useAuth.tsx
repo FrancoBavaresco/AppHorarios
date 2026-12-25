@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, setUnauthorizedHandler, tokenStore } from '../services/api'
+import { Alert, Button } from '../components/ui'
+import { api, ApiError, setUnauthorizedHandler, tokenStore } from '../services/api'
 import type { Me, TokenResponse } from '../types/auth'
 
 interface RegisterInput {
@@ -30,6 +31,8 @@ const AuthContext = createContext<AuthState | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
+  /** Hay sesión guardada pero el servidor no contestó: no se cierra, se ofrece reintentar. */
+  const [offline, setOffline] = useState(false)
 
   const logout = useCallback(() => {
     tokenStore.clear()
@@ -41,14 +44,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(r.me)
   }, [])
 
-  useEffect(() => {
-    setUnauthorizedHandler(logout)
+  const restore = useCallback(() => {
     if (!tokenStore.get()) {
       setLoading(false)
       return
     }
-    api<Me>('/me').then(setMe).catch(logout).finally(() => setLoading(false))
+    setLoading(true)
+    api<Me>('/me').then((m) => { setMe(m); setOffline(false) })
+      .catch((err) => {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) { logout(); setOffline(false) }
+        else setOffline(true)
+      })
+      .finally(() => setLoading(false))
   }, [logout])
+
+  useEffect(() => {
+    setUnauthorizedHandler(logout)
+    restore()
+  }, [logout, restore])
+
+  // Al volver la conexión se reintenta solo
+  useEffect(() => {
+    if (!offline) return
+    window.addEventListener('online', restore)
+    return () => window.removeEventListener('online', restore)
+  }, [offline, restore])
 
   const value = useMemo<AuthState>(() => ({
     me,
@@ -67,6 +87,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       accept(await api<TokenResponse>(`/auth/switch-company/${companyId}`, { method: 'POST' })),
   }), [me, loading, logout, accept])
 
+  if (offline) {
+    return (
+      <main className="mx-auto max-w-md space-y-4 px-4 py-16">
+        <Alert>No se pudo conectar con el servidor. Tu sesión sigue abierta.</Alert>
+        <Button onClick={restore} disabled={loading} className="w-full">{loading ? 'Conectando…' : 'Reintentar'}</Button>
+      </main>
+    )
+  }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

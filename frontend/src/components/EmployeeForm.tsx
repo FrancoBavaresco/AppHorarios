@@ -4,6 +4,7 @@ import type { Role } from '../types/auth'
 import type { Branch } from '../types/branch'
 import type { StaffType, WorkData } from '../types/employee'
 import { useAuth } from '../hooks/useAuth'
+import { todayIso } from '../utils/dates'
 import { Alert, Button, Field, SelectField } from './ui'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -48,7 +49,7 @@ export default function EmployeeForm({
     if (!lastName.trim()) v.lastName = 'Obligatorio'
     if (withEmail && !EMAIL_RE.test(email)) v.email = 'Correo inválido'
     if (work.weeklyHours != null && (work.weeklyHours < 0 || work.weeklyHours > 168)) v['work.weeklyHours'] = 'Entre 0 y 168'
-    if (work.hireDate && work.hireDate > new Date().toISOString().slice(0, 10)) v['work.hireDate'] = 'No puede ser futura'
+    if (work.hireDate && work.hireDate > todayIso()) v['work.hireDate'] = 'No puede ser futura'
     return v
   }
 

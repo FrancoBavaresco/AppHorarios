@@ -45,7 +45,7 @@ export default function KpiCards({ k, period }: { k: DashboardKpis; period: Dash
            hint={`Turnos publicados ${inPeriod}`}
            status={k.draftHours > 0 ? { tone: 'neutral', text: `+${hours(k.draftHours)} h en borrador` } : undefined} />
       <Kpi icon="inbox" label="Solicitudes pendientes" value={k.pendingTotal}
-           hint="Vacaciones, intercambios e invitaciones"
+           hint="Vacaciones, intercambios, horas extras e invitaciones"
            status={k.pendingTotal > 0 ? { tone: 'warn', text: 'Para revisar' } : { tone: 'good', text: 'Al día' }} />
     </div>
   )

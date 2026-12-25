@@ -12,6 +12,9 @@ import com.shiftmanager.employee.JoinRequestRepository;
 import com.shiftmanager.employee.Membership;
 import com.shiftmanager.employee.MembershipRepository;
 import com.shiftmanager.employee.StaffType;
+import com.shiftmanager.overtime.OvertimeEntry;
+import com.shiftmanager.overtime.OvertimeRepository;
+import com.shiftmanager.overtime.OvertimeService;
 import com.shiftmanager.scheduling.Schedule;
 import com.shiftmanager.scheduling.ScheduleIssuesService;
 import com.shiftmanager.scheduling.ScheduleRepository;
@@ -55,7 +58,7 @@ public class DashboardService {
     public record Kpis(int activeEmployees, int managers, int invited, int staffToPlan, int staffWithPublished,
                        int staffWithDraftOnly, double scheduledHours, double draftHours, int pendingTotal) {}
 
-    public record Pending(int swaps, int vacations, int invitations, int joinRequests) {}
+    public record Pending(int swaps, int vacations, int overtime, int invitations, int joinRequests) {}
 
     /** Estado del calendario de una sucursal en un mes del período ({@code status} nulo = no se creó). */
     public record MonthStatus(int year, int month, Long scheduleId, String status) {}
@@ -88,11 +91,13 @@ public class DashboardService {
     private final ShiftSwapRepository swaps;
     private final VacationRequestRepository vacations;
     private final SchedulingSupport support;
+    private final OvertimeRepository overtime;
 
     public DashboardService(BranchRepository branches, BranchAssignmentRepository assignments, MembershipRepository memberships,
                             EmployeeProfileRepository profiles, JoinRequestRepository joinRequests, ScheduleRepository schedules,
                             ShiftRepository shifts, ScheduleIssuesService issues, ShiftSwapRepository swaps,
-                            VacationRequestRepository vacations, SchedulingSupport support) {
+                            VacationRequestRepository vacations, SchedulingSupport support, OvertimeRepository overtime) {
+        this.overtime = overtime;
         this.branches = branches;
         this.assignments = assignments;
         this.memberships = memberships;
@@ -187,16 +192,19 @@ public class DashboardService {
                         || branchId.equals(branchOfSchedule.get(w.getTargetShift().getScheduleId())))
                 .count();
         int pendingVacations = vacations.search(companyId, VacationRequest.Status.PENDING, branchId).size();
+        // Solo las que puede resolver quien mira (un encargado no aprueba las propias)
+        int pendingOvertime = (int) overtime.search(companyId, OvertimeEntry.Status.PENDING, null, branchId, null, null).stream()
+                .filter(o -> OvertimeService.canReview(cu, o.getMembership().getId())).count();
         List<Membership> invitedAll = people.values().stream().filter(m -> !m.isAccepted()).toList();
         int invitations = (int) invitedAll.stream().filter(m -> inShown(baseOf.get(m.getId()), shownIds, branchId)).count();
         // Los pedidos para sumarse con el link no tienen sucursal: cuentan siempre
         int joins = joinRequests.findPending(companyId).size();
-        Pending pending = new Pending(pendingSwaps, pendingVacations, invitations, joins);
+        Pending pending = new Pending(pendingSwaps, pendingVacations, pendingOvertime, invitations, joins);
 
         int activeCount = (int) employees.stream().filter(Membership::isAccepted).count();
         int managers = (int) people.values().stream().filter(m -> m.getRole().manages()).count();
         Kpis kpis = new Kpis(activeCount, managers, invitations, toPlan.size(), planned, draftOnly,
-                round(scheduledHours), round(draftHours), pendingSwaps + pendingVacations + invitations + joins);
+                round(scheduledHours), round(draftHours), pendingSwaps + pendingVacations + pendingOvertime + invitations + joins);
 
         // Planificación por sucursal
         List<BranchPlan> planning = new ArrayList<>();

@@ -95,7 +95,8 @@ public class AuthService {
         m.accept(java.time.Instant.now());
         profiles.save(new EmployeeProfile(m));
         shiftTypes.createDefaults(company.getId());
-        branches.assignInitial(user.getId(), m, branches.createDefault(company.getId()), java.time.LocalDate.now());
+        branches.assignInitial(user.getId(), m, branches.createDefault(company.getId()),
+                java.time.LocalDate.now(java.time.ZoneId.of(timeZone)));
 
         audit.record(company.getId(), user.getId(), "COMPANY_REGISTERED", "Company", company.getId(),
                 Map.of("name", company.getName(), "manager", user.getEmail()));
@@ -198,8 +199,8 @@ public class AuthService {
         return encoder.encode(password);
     }
 
-    public AuthConfig config() {
-        return new AuthConfig(google.clientId());
+    public String googleClientId() {
+        return google.clientId();
     }
 
     private TokenResponse enter(User user, Long companyId) {

@@ -14,8 +14,10 @@ public class AuthController {
     private final AuthService auth;
     private final CurrentUserProvider currentUser;
     private final LoginThrottle throttle;
+    private final PasswordResetService resets;
 
-    public AuthController(AuthService auth, CurrentUserProvider currentUser, LoginThrottle throttle) {
+    public AuthController(AuthService auth, CurrentUserProvider currentUser, LoginThrottle throttle, PasswordResetService resets) {
+        this.resets = resets;
         this.auth = auth;
         this.currentUser = currentUser;
         this.throttle = throttle;
@@ -34,7 +36,7 @@ public class AuthController {
 
     @GetMapping("/auth/config")
     public AuthConfig config() {
-        return auth.config();
+        return new AuthConfig(auth.googleClientId(), resets.available());
     }
 
     @PostMapping("/auth/google")

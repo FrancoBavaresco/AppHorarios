@@ -2,6 +2,7 @@ package com.shiftmanager.employee;
 
 import com.shiftmanager.auth.AuthDtos.TokenResponse;
 import com.shiftmanager.common.security.LoginThrottle;
+import com.shiftmanager.common.validation.MaxBytes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -21,7 +22,7 @@ public class InvitationController {
     }
 
     public record AcceptRequest(
-            @NotBlank @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres")
+            @NotBlank @MaxBytes(72) @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres")
             String password) {}
 
     @GetMapping("/{token}")

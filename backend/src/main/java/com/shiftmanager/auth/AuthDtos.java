@@ -1,5 +1,6 @@
 package com.shiftmanager.auth;
 
+import com.shiftmanager.common.validation.MaxBytes;
 import com.shiftmanager.common.validation.ValidTimeZone;
 import com.shiftmanager.employee.Role;
 import jakarta.validation.constraints.Email;
@@ -18,7 +19,7 @@ public final class AuthDtos {
             @NotBlank @Size(max = 100) String firstName,
             @NotBlank @Size(max = 100) String lastName,
             @NotBlank @Email @Size(max = 254) String email,
-            @NotBlank @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres")
+            @NotBlank @MaxBytes(72) @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres")
             String password) {}
 
     /** companyId es opcional: elige con cuál de sus empresas iniciar sesión (se valida la membresía). */
@@ -28,17 +29,19 @@ public final class AuthDtos {
 
     /** credential: ID token que entrega el botón de Google. password: solo la primera vez (crearla o vincular Google). */
     public record GoogleLoginRequest(@NotBlank @Size(max = 4096) String credential, Long companyId,
-                                     @Size(max = 72) String password) {}
+                                     @MaxBytes(72) @Size(max = 72) String password) {}
 
     /** Alta de empresa con la cuenta de Google del encargado (nombre y correo salen de Google). */
     public record GoogleRegisterRequest(
             @NotBlank @Size(max = 4096) String credential,
             @NotBlank @Size(max = 150) String companyName,
             @NotBlank @ValidTimeZone String timeZone,
-            @Size(max = 72) String password) {}
+            @MaxBytes(72) @Size(max = 72) String password) {}
 
-    /** Configuración pública del inicio de sesión: googleClientId null = Google desactivado. */
-    public record AuthConfig(String googleClientId) {}
+    /** Configuración pública del inicio de sesión: googleClientId null = Google desactivado; passwordReset = hay correo para mandar el enlace. */
+    public record AuthConfig(String googleClientId, boolean passwordReset) {}
+
+    public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 254) String email) {}
 
     public record CompanyOption(Long companyId, String name, Role role) {}
 

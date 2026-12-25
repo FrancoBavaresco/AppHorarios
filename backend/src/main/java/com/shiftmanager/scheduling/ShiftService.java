@@ -189,6 +189,37 @@ public class ShiftService {
         return new Change(shift, Collections.singletonList(shift.getMembership()), "Se quitó un turno de tu horario", desc);
     }
 
+    /**
+     * Baja de una persona: sus turnos que todavía no empezaron quedan vacantes (para cubrirlos) y sus francos se
+     * quitan. En lo publicado queda auditado, como cualquier cambio.
+     */
+    @org.springframework.context.event.EventListener
+    public void onEmployeeDeactivated(com.shiftmanager.employee.EmployeeDeactivated e) {
+        CurrentUser cu = e.by();
+        ZoneId zone = support.zone(cu.companyId());
+        Instant now = Instant.now();
+        LocalDate today = LocalDate.now(zone);
+        for (Shift shift : shifts.findLiveForMember(e.membershipId(), today, today.plusYears(10))) {
+            Schedule s = support.schedule(cu, shift.getScheduleId());
+            if (shift.isDayOff()) {
+                removeShift(cu, s, zone, shift.getId());
+                continue;
+            }
+            if (!shift.getStartsAt().isAfter(now)) continue;
+            String before = describe(shift, zone);
+            shift.assign(null, shift.getShiftType(), shift.getWorkDate(), shift.getStartsAt(), shift.getEndsAt(),
+                    shift.getBreakStartsAt(), shift.getBreakEndsAt(), false, shift.getNotes(), cu.userId());
+            if (!s.isPublished()) continue;
+            shift.markModified();
+            events.publishEvent(new ShiftChangedEvent(cu.companyId(), shift.getId(), "uno de los empleados fue dado de baja"));
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("shiftId", shift.getId());
+            details.put("before", before);
+            details.put("after", describe(shift, zone));
+            audit.record(cu.companyId(), cu.userId(), "SHIFT_UPDATED", SchedulingSupport.AUDIT_ENTITY, s.getId(), details);
+        }
+    }
+
     // ------------------------------------------------------------------ copias
 
     /** Copia días o semanas (de este mes o de otro) conservando el desplazamiento entre fechas. */
@@ -278,6 +309,7 @@ public class ShiftService {
         LocalDate date = req.workDate();
         if (!s.contains(date)) throw new InvalidRequestException("La fecha no pertenece al mes del calendario.");
         Membership m = req.membershipId() == null ? null : member(cu, req.membershipId());
+        if (m != null) memberships.lock(m.getId());
         if (m != null && !m.isActive() && !m.equals(shift.getMembership())) {
             throw new ConflictException("El empleado está dado de baja.");
         }
