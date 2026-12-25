@@ -184,7 +184,7 @@ public class ScheduleService {
         String content = json.writeValueAsString(snapshot);
         if (!firstTime) {
             // Volver a publicar lo mismo crearía una versión idéntica y avisaría a todos otra vez.
-            versions.findByScheduleIdOrderByVersionNumberDesc(s.getId()).stream().findFirst()
+            versions.findFirstByScheduleIdOrderByVersionNumberDesc(s.getId())
                     .filter(last -> json.readTree(content).equals(json.readTree(last.getSnapshot()))) // JSONB reordena las claves
                     .ifPresent(last -> {
                         throw new ConflictException("No hay cambios desde la versión " + last.getVersionNumber()
@@ -218,9 +218,9 @@ public class ScheduleService {
     @Transactional(readOnly = true)
     public List<VersionSummary> versions(CurrentUser cu, Long id) {
         Schedule s = support.schedule(cu, id);
-        List<ScheduleVersion> list = versions.findByScheduleIdOrderByVersionNumberDesc(s.getId());
-        Map<Long, String> names = names(list.stream().map(ScheduleVersion::getPublishedBy).toList());
-        return list.stream().map(v -> toSummary(v, names)).toList();
+        var list = versions.findHeads(s.getId());
+        Map<Long, String> names = names(list.stream().map(ScheduleVersionRepository.Head::publishedBy).toList());
+        return list.stream().map(v -> new VersionSummary(v.versionNumber(), v.publishedAt(), names.get(v.publishedBy()), v.changeSummary())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -241,18 +241,13 @@ public class ScheduleService {
 
     /** Historial de una sucursal: sus altas, traslados y los cambios de todos sus calendarios. */
     @Transactional(readOnly = true)
-    public List<BranchHistoryEntry> branchHistory(CurrentUser cu, Long branchId) {
+    public List<BranchHistoryEntry> branchHistory(CurrentUser cu, Long branchId, int limit) {
         Branch b = branches.find(cu.companyId(), branchId);
-        List<BranchHistoryEntry> out = new ArrayList<>();
-        audit.history(cu.companyId(), BranchService.ENTITY, b.getId())
-                .forEach(e -> out.add(new BranchHistoryEntry(e.at(), e.action(), e.actorName(), e.details(), null, null)));
-        for (Schedule s : schedules.findByBranch(cu.companyId(), b.getId())) {
-            String label = SchedulingSupport.monthLabel(s.period());
-            audit.history(cu.companyId(), SchedulingSupport.AUDIT_ENTITY, s.getId())
-                    .forEach(e -> out.add(new BranchHistoryEntry(e.at(), e.action(), e.actorName(), e.details(), s.getId(), label)));
-        }
-        out.sort(Comparator.comparing(BranchHistoryEntry::at).reversed());
-        return out;
+        Map<Long, String> labels = schedules.findByBranch(cu.companyId(), b.getId()).stream()
+                .collect(Collectors.toMap(Schedule::getId, s -> SchedulingSupport.monthLabel(s.period())));
+        return audit.history(cu.companyId(), BranchService.ENTITY, b.getId(), SchedulingSupport.AUDIT_ENTITY, labels.keySet(), limit).stream()
+                .map(e -> new BranchHistoryEntry(e.entry().at(), e.entry().action(), e.entry().actorName(), e.entry().details(),
+                        e.childId(), e.childId() == null ? null : labels.get(e.childId()))).toList();
     }
 
     private Schedule visible(CurrentUser cu, Long id) {

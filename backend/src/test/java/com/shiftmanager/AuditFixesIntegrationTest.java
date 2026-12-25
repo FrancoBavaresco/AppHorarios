@@ -305,4 +305,50 @@ class AuditFixesIntegrationTest {
         call(post("/api/employees/" + ana.id() + "/deactivate"), owner, null).andExpect(status().is2xxSuccessful());
         call(post("/api/auth/refresh"), token, null).andExpect(status().isUnauthorized());
     }
+
+    /** La tendencia se suma en la base: tiene que dar lo mismo que el detalle (redondeo por turno, pausa, abiertos). */
+    @Test
+    void theTrendAddsUpToTheSameHoursAsTheDetail() throws Exception {
+        Person ana = hire("Ana", "EMPLOYEE"), leo = hire("Leo", "EMPLOYEE");
+        LocalDate month = today.minusMonths(1).withDayOfMonth(1);
+        long sched = schedule(month);
+        shift(sched, ana.id(), month, "09:00", "13:20").andExpect(status().isCreated());
+        long second = body(shift(sched, ana.id(), month.plusDays(1), "22:10", "06:03").andExpect(status().isCreated())).get("id").asLong();
+        call(post("/api/schedules/" + sched + "/shifts"), owner, """
+            {"membershipId":%d,"workDate":"%s","startTime":"09:00","breakStart":"12:50","breakEnd":"16:15","endTime":"20:00"}"""
+                .formatted(leo.id(), month.plusDays(2))).andExpect(status().isCreated());
+        shift(sched, leo.id(), month.plusDays(3), "10:00", "18:00").andExpect(status().isCreated());
+        String stats = "?year=" + month.getYear() + "&month=" + month.getMonthValue();
+        // En borrador no cuenta
+        assertThat(body(call(get("/api/statistics/company" + stats), owner, null)).get("trend").get(5).get("scheduledHours").asDouble()).isZero();
+        publish(sched);
+        call(post("/api/work-records/confirm"), owner, "{\"shiftIds\":[%d]}".formatted(second)).andExpect(jsonPath("$.created").value(1));
+
+        JsonNode all = body(call(get("/api/statistics/company" + stats), owner, null));
+        // 4,3 + 7,9 + 7,6 (3 h 50 + 3 h 45) + 8
+        assertThat(all.get("totals").get("scheduledHours").asDouble()).isEqualTo(27.8);
+        for (JsonNode stat : List.of(all, body(call(get("/api/statistics/company" + stats + "&branchId=" + branch), owner, null)),
+                body(call(get("/api/statistics/me" + stats), ana.token(), null)))) {
+            JsonNode sum = stat.has("totals") ? stat.get("totals") : stat.get("summary"), last = stat.get("trend").get(5);
+            assertThat(stat.get("trend").size()).isEqualTo(6);
+            assertThat(last.get("scheduledHours").asDouble()).isEqualTo(sum.get("scheduledHours").asDouble()).isPositive();
+            assertThat(last.get("workedHours").asDouble()).isEqualTo(sum.get("workedHours").asDouble()).isEqualTo(7.9);
+        }
+    }
+
+    @Test
+    void theTeamCalendarOpensOnTheOwnBranch() throws Exception {
+        Person luz = hire("Luz", "EMPLOYEE"); // con una sola sucursal, queda en ella
+        long centro = body(call(post("/api/branches"), owner, "{\"name\":\"Centro\"}")).get("id").asLong();
+        JsonNode mine = body(call(get("/api/employees/" + luz.id()), owner, null));
+        String range = "/api/calendar?ownBranch=true&from=" + today + "&to=" + today.plusDays(6);
+        call(get(range), luz.token(), null).andExpect(status().isOk()).andExpect(jsonPath("$.branches.length()").value(1))
+                .andExpect(jsonPath("$.branchId").value(mine.get("branchId").asLong()));
+        // El dueño abre en la suya y puede pedir otra. El empleado, no.
+        call(get(range), owner, null).andExpect(jsonPath("$.branches.length()").value(2)).andExpect(jsonPath("$.branchId").value(branch));
+        call(get(range + "&branchId=" + centro), owner, null).andExpect(jsonPath("$.branchId").value(centro));
+        call(get(range + "&branchId=" + centro), luz.token(), null).andExpect(status().isForbidden());
+        // Historial de la sucursal, de a tandas y lo último primero
+        call(get("/api/schedules/branch-history?branchId=" + centro + "&limit=1"), owner, null).andExpect(jsonPath("$.length()").value(1));
+    }
 }

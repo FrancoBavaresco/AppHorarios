@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type React from 'react'
 import type { VacationRange } from '../../types/vacation'
 import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
 import { StaffTag } from '../ui'
-import { cellKey, inSelection, type Row, type Selection } from './gridEditing'
+import { bounds, cellKey, shiftsByCell, type Row, type Selection } from './gridEditing'
 import { changeTooltip, removedKey, type ChangeIndex } from './shiftChanges'
 import { issueKind } from './issueKinds'
 import { useHolidays } from '../../hooks/useHolidays'
@@ -38,58 +38,90 @@ export interface GridEditing {
 }
 
 const FALLBACK = '#64748b'
+const NONE: never[] = [] // siempre la misma lista vacía: una nueva en cada dibujo anularía la memorización
+
+/** Acciones de la grilla con identidad estable. */
+interface Actions {
+  pointer: GridEditing['onPointer']
+  open: GridEditing['onOpen']
+  cellClick: (membershipId: number | null, date: string) => void
+  shiftClick: (shift: Shift) => void
+}
+
+function groupBy<T>(list: T[], key: (x: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>()
+  for (const x of list) {
+    const k = key(x)
+    const prev = m.get(k)
+    if (prev) prev.push(x)
+    else m.set(k, [x])
+  }
+  return m
+}
+
+/** Qué columnas de una fila están seleccionadas y dónde está el cursor (-1 = en ninguna). */
+function rowSelection(sel: Selection | null, r: number) {
+  const b = sel && bounds(sel)
+  const inside = !!b && r >= b.r0 && r <= b.r1
+  return { selFrom: inside ? b.c0 : -1, selTo: inside ? b.c1 : -1, cursor: sel?.focus.r === r ? sel.focus.c : -1 }
+}
+
+const dayBg = (holidays: Map<string, string>, d: string) => (holidays.has(d) ? 'bg-emerald-50' : isWeekend(d) ? 'bg-slate-50' : '')
+
+/** Clases y eventos de una celda en modo edición (selección, cursor y celdas copiadas). act null = solo lectura. */
+function cellProps(act: Actions | null, row: Row, d: string, base: string, selected: boolean, cursor: boolean, copied?: Set<string>) {
+  if (!act) return { className: base }
+  const isCopied = !!copied?.has(cellKey(row, d))
+  return {
+    className: `${selected ? base.replace(/ bg-\S+/g, '') + ' bg-indigo-50' : base} cursor-pointer select-none scroll-ml-24 sm:scroll-ml-36 scroll-mt-14 scroll-mb-44 sm:scroll-mb-32 ${cursor ? 'outline outline-2 -outline-offset-2 outline-indigo-600' : isCopied ? 'outline-dashed outline-2 -outline-offset-2 outline-indigo-400' : ''}`,
+    'aria-selected': selected,
+    'data-cell': cellKey(row, d),
+    onClick: (ev: React.MouseEvent) => act.pointer(row, d, { extend: ev.shiftKey }),
+    onDoubleClick: () => act.open(row, d),
+  }
+}
+
+function chipEvents(editing: boolean, act: Actions, row: Row, d: string, s: Shift) {
+  return editing ? {
+    onClick: (ev: React.MouseEvent) => { ev.stopPropagation(); act.pointer(row, d, { extend: ev.shiftKey, shift: s }) },
+    onDoubleClick: (ev: React.MouseEvent) => { ev.stopPropagation(); act.open(row, d, s) },
+  } : { onClick: () => act.shiftClick(s) }
+}
 
 /** Grilla empleados × días con cobertura diaria y total de horas del período visible. */
-export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = [], onCellClick, onShiftClick, editing, changes, vacations = [] }: Props) {
-  const onVacation = (membershipId: number, d: string) => vacations.some((v) => v.membershipId === membershipId && d >= v.startsOn && d <= v.endsOn)
-  const types = new Map(shiftTypes.map((t) => [t.id, t]))
-  const cell = new Map<string, Shift[]>()
-  for (const s of shifts) {
-    const k = `${s.membershipId}|${s.workDate}`
-    cell.set(k, [...(cell.get(k) ?? []), s])
-  }
-  const external = new Map<string, ExternalShift[]>()
-  for (const x of elsewhere) {
-    const k = `${x.membershipId}|${x.workDate}`
-    external.set(k, [...(external.get(k) ?? []), x])
-  }
-  const vacantsByDay = new Map<string, Shift[]>()
-  for (const s of shifts) if (s.membershipId == null) vacantsByDay.set(s.workDate, [...(vacantsByDay.get(s.workDate) ?? []), s])
-  const showVacants = editable || vacantsByDay.size > 0
-  const issueAt = new Map<string, Issue[]>()
-  for (const i of issues) {
-    if (i.membershipId == null || !i.date) continue
-    const k = `${i.membershipId}|${i.date}`
-    issueAt.set(k, [...(issueAt.get(k) ?? []), i])
-  }
-  const rowIndex = new Map<Row, number>(employees.map((e, i) => [e.membershipId, i]))
-  if (showVacants) rowIndex.set(null, employees.length)
-  const sel = editing?.selection ?? null
-  /** Clases y eventos de una celda en modo edición (selección, cursor y celdas copiadas). */
-  const cellProps = (row: Row, d: string, c: number, base: string) => {
-    if (!editing) return { className: base }
-    const r = rowIndex.get(row) ?? -1
-    const selected = inSelection(sel, r, c)
-    const cursor = sel?.focus.r === r && sel?.focus.c === c
-    const copied = editing.copied.has(cellKey(row, d))
-    return {
-      className: `${selected ? base.replace(/ bg-\S+/g, '') + ' bg-indigo-50' : base} cursor-pointer select-none scroll-ml-24 sm:scroll-ml-36 scroll-mt-14 scroll-mb-44 sm:scroll-mb-32 ${cursor ? 'outline outline-2 -outline-offset-2 outline-indigo-600' : copied ? 'outline-dashed outline-2 -outline-offset-2 outline-indigo-400' : ''}`,
-      'aria-selected': selected,
-      'data-cell': cellKey(row, d),
-      onClick: (ev: React.MouseEvent) => editing.onPointer(row, d, { extend: ev.shiftKey }),
-      onDoubleClick: () => editing.onOpen(row, d),
+export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = NONE, onCellClick, onShiftClick, editing, changes, vacations = NONE }: Props) {
+  const types = useMemo(() => new Map(shiftTypes.map((t) => [t.id, t])), [shiftTypes])
+  const cells = useMemo(() => shiftsByCell(shifts), [shifts])
+  const external = useMemo(() => groupBy(elsewhere, (x) => `${x.membershipId}|${x.workDate}`), [elsewhere])
+  const issueAt = useMemo(() => groupBy(issues.filter((i) => i.membershipId != null && i.date), (i) => `${i.membershipId}|${i.date}`), [issues])
+  // Cobertura por día y horas por persona, en una sola pasada
+  const { coverage, hours, anyVacant } = useMemo(() => {
+    const present = new Map<string, Set<number>>(days.map((d) => [d, new Set()]))
+    const byPerson = new Map<number, number>()
+    let vacant = false
+    for (const s of shifts) {
+      if (s.membershipId == null) { vacant = true; continue }
+      const day = present.get(s.workDate)
+      if (!day) continue
+      if (!s.dayOff) day.add(s.membershipId)
+      byPerson.set(s.membershipId, (byPerson.get(s.membershipId) ?? 0) + s.hours)
     }
-  }
-  const chipEvents = (row: Row, d: string, s: Shift) => editing ? {
-    onClick: (ev: React.MouseEvent) => { ev.stopPropagation(); editing.onPointer(row, d, { extend: ev.shiftKey, shift: s }) },
-    onDoubleClick: (ev: React.MouseEvent) => { ev.stopPropagation(); editing.onOpen(row, d, s) },
-  } : { onClick: () => onShiftClick?.(s) }
-  const isCursor = (row: Row, c: number) => sel?.focus.r === rowIndex.get(row) && sel?.focus.c === c
-  const daySet = new Set(days)
+    return { coverage: days.map((d) => present.get(d)!.size), hours: byPerson, anyVacant: vacant }
+  }, [shifts, days])
+  const showVacants = editable || anyVacant
+  const sel = editing?.selection ?? null
+  const vacantRow = rowSelection(sel, employees.length)
+  // Las filas reciben siempre las mismas funciones (que llaman a la última versión): así, al mover la selección
+  // solo se redibujan las filas que cambian y no toda la planilla
+  const latest = useRef({ editing, onCellClick, onShiftClick })
+  useLayoutEffect(() => { latest.current = { editing, onCellClick, onShiftClick } })
+  const act = useMemo<Actions>(() => ({
+    pointer: (row, date, opts) => latest.current.editing?.onPointer(row, date, opts),
+    open: (row, date, shift, addNew) => latest.current.editing?.onOpen(row, date, shift, addNew),
+    cellClick: (row, date) => latest.current.onCellClick?.(row, date),
+    shiftClick: (shift) => latest.current.onShiftClick?.(shift),
+  }), [])
   const holidays = useHolidays(days[0], days[days.length - 1])
-  const dayBg = (d: string) => (holidays.has(d) ? 'bg-emerald-50' : isWeekend(d) ? 'bg-slate-50' : '')
-  const coverage = days.map((d) => new Set(shifts.filter((s) => s.workDate === d && !s.dayOff && s.membershipId != null).map((s) => s.membershipId)).size)
-  const hoursOf = (m: number) => shifts.filter((s) => s.membershipId === m && daySet.has(s.workDate)).reduce((a, s) => a + s.hours, 0)
 
   // Arranca desplazada hasta hoy (la columna de nombres queda fija a la izquierda); recargar datos no la mueve
   const box = useRef<HTMLDivElement>(null)
@@ -128,89 +160,10 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
           </tr>
         </thead>
         <tbody>
-          {employees.map((e) => (
-            <tr key={e.membershipId}>
-              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-surface px-2 py-1 text-left font-medium sm:px-3">
-                <div className="max-sm:line-clamp-2 sm:truncate">{e.firstName} {e.lastName}</div>
-                <div className="flex items-center gap-1 truncate font-normal text-slate-400">
-                  <StaffTag type={e.staffType ?? (e.floater ? 'FLOATER' : null)} small />
-                  {e.otherBranch && <span className="rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-700 ring-1 ring-sky-200" title={`Sucursal base: ${e.otherBranch}`}>{e.otherBranch}</span>}
-                  {!e.active && <span className="truncate">De baja</span>}
-                </div>
-              </th>
-              {days.map((d, ci) => {
-                const list = cell.get(`${e.membershipId}|${d}`) ?? []
-                const warn = issueAt.get(`${e.membershipId}|${d}`)
-                const away = external.get(`${e.membershipId}|${d}`) ?? []
-                const vacation = onVacation(e.membershipId, d)
-                return (
-                  <td key={d} {...cellProps(e.membershipId, d, ci, `relative h-12 border-b border-slate-100 p-0.5 align-top ${vacation ? 'bg-vacation' : dayBg(d)}`)}
-                      title={vacation ? `${e.firstName} está de vacaciones` : undefined}>
-                    {warn && (
-                      // Un puntito por causa (con el color de la causa), hasta tres
-                      <span title={warn.map((w) => `${issueKind(w.code).label}: ${w.message}`).join('\n')}
-                            aria-label={`Alertas: ${[...new Set(warn.map((w) => issueKind(w.code).label))].join(', ')}`}
-                            className="absolute right-0.5 top-0.5 z-[5] flex gap-0.5">
-                        {[...new Set(warn.map((w) => w.code))].slice(0, 3).map((c) => (
-                          <span key={c} className={`h-2 w-2 rounded-full ring-1 ring-surface ${issueKind(c).dot}`} />
-                        ))}
-                      </span>
-                    )}
-                    <div className="@container flex h-full min-h-11 flex-col justify-center gap-0.5">
-                      {list.map((s) => {
-                        const t = s.shiftTypeId ? types.get(s.shiftTypeId) : undefined
-                        const color = t?.color ?? FALLBACK
-                        const marks = changes?.byShift.get(s.id)
-                        return (
-                          <button key={s.id} type="button" disabled={!editable && !onShiftClick}
-                                  {...chipEvents(e.membershipId, d, s)}
-                                  title={`${s.employeeName}: ${s.dayOff ? 'Franco' : timeRange(s, '')}${s.breakStart ? ' · cortado' : ''}${t ? ` · ${t.name}` : ''}${s.notes ? ` · ${s.notes}` : ''}${s.status === 'MODIFIED' ? ' · modificado' : ''}${marks ? `\n${changeTooltip(marks)}` : ''}`}
-                                  style={{ backgroundColor: `${color}22`, borderColor: color }}
-                                  className="relative flex w-full flex-1 flex-col items-center justify-center rounded border-l-4 px-1 py-0.5 text-center text-[length:clamp(10px,21cqw,15px)] leading-tight hover:brightness-95">
-                            {marks && <span aria-hidden className="absolute bottom-0 right-0 h-0 w-0 border-b-[8px] border-l-[8px] border-b-sky-500 border-l-transparent" />}
-                            {s.dayOff ? <span className="font-semibold text-slate-500">F</span> : s.breakStart ? (
-                              <>
-                                <span className="block whitespace-nowrap text-[length:clamp(9px,13cqw,13px)] font-semibold">{hhmm(s.startTime)}–{hhmm(s.breakStart)}</span>
-                                <span className="block whitespace-nowrap text-[length:clamp(9px,13cqw,13px)] font-semibold">{hhmm(s.breakEnd)}–{hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
-                              </>
-                            ) : (
-                              <>
-                                <span className="block font-semibold">{hhmm(s.startTime)}</span>
-                                <span className="block text-slate-600">{hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
-                              </>
-                            )}
-                          </button>
-                        )
-                      })}
-                      {list.length === 0 && <Removed list={changes?.removed.get(removedKey(e.membershipId, d))} />}
-                      {away.map((x, i) => (
-                        <div key={`x${i}`} title={`En ${x.branchName}: ${x.dayOff ? 'franco' : timeRange(x, '')}`}
-                             className="w-full truncate rounded border border-dashed border-slate-300 bg-slate-50 px-1 py-0.5 text-center leading-tight text-slate-400">
-                          <span className="block truncate text-[10px]">{x.branchName}</span>
-                          <span className="block">{x.dayOff ? 'F' : hhmm(x.startTime)}</span>
-                        </div>
-                      ))}
-                      {vacation && list.length === 0 ? (
-                        <span className="flex min-h-10 flex-1 items-center justify-center rounded border-l-4 border-vacation-bar text-[length:clamp(9px,18cqw,13px)] font-semibold text-vacation-text">Vacaciones</span>
-                      ) : editing ? (e.active && (list.length === 0
-                        ? <span aria-hidden="true" className="flex min-h-10 flex-1 items-center justify-center text-base text-slate-300">+</span>
-                        : isCursor(e.membershipId, ci) && (
-                          <button type="button" onClick={(ev) => { ev.stopPropagation(); editing.onOpen(e.membershipId, d, undefined, true) }}
-                                  aria-label={`Agregar otro turno a ${e.firstName} el ${d}`}
-                                  className="min-h-3 w-full rounded text-[10px] text-slate-400 hover:bg-indigo-100 hover:text-indigo-700">+</button>
-                        ))) : editable && e.active && (
-                        <button type="button" onClick={() => onCellClick?.(e.membershipId, d)}
-                                aria-label={`Agregar turno a ${e.firstName} el ${d}`}
-                                className={`w-full flex-1 rounded text-slate-300 hover:bg-indigo-50 hover:text-indigo-600 ${list.length ? 'min-h-3 text-[10px]' : 'min-h-10 text-base'}`}>
-                          +
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                )
-              })}
-              <td className="border-b border-l border-slate-200 px-2 text-right tabular-nums">{hoursOf(e.membershipId)}</td>
-            </tr>
+          {employees.map((e, r) => (
+            <EmployeeRow key={e.membershipId} e={e} days={days} types={types} cells={cells} external={external} issueAt={issueAt} holidays={holidays}
+                         vacations={vacations} changes={changes} editable={editable} canOpen={!!onShiftClick} editing={!!editing} act={act}
+                         copied={editing?.copied} {...rowSelection(sel, r)} hours={hours.get(e.membershipId) ?? 0} />
           ))}
           {showVacants && (
             <tr>
@@ -219,13 +172,14 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                 <div className="font-normal text-red-400">Sin asignar</div>
               </th>
               {days.map((d, ci) => {
-                const list = vacantsByDay.get(d) ?? []
+                const list = cells.get(cellKey(null, d)) ?? []
                 return (
-                  <td key={d} {...cellProps(null, d, ci, 'h-12 border-b border-slate-100 bg-red-50/30 p-0.5 align-top')}>
+                  <td key={d} {...cellProps(editing ? act : null, null, d, 'h-12 border-b border-slate-100 bg-red-50/30 p-0.5 align-top',
+                                                    ci >= vacantRow.selFrom && ci <= vacantRow.selTo, ci === vacantRow.cursor, editing?.copied)}>
                     <div className="@container flex h-full min-h-11 flex-col justify-center gap-0.5">
                       {list.length === 0 && <Removed list={changes?.removed.get(removedKey(null, d))} />}
                       {list.map((s) => { const marks = changes?.byShift.get(s.id); return (
-                        <button key={s.id} type="button" disabled={!editable && !onShiftClick} {...chipEvents(null, d, s)}
+                        <button key={s.id} type="button" disabled={!editable && !onShiftClick} {...chipEvents(!!editing, act, null, d, s)}
                                 title={`Vacante: ${timeRange(s, '')}${s.notes ? ` · ${s.notes}` : ''}${marks ? `\n${changeTooltip(marks)}` : ''}`}
                                 className="relative flex w-full flex-1 flex-col items-center justify-center rounded border border-dashed border-red-400 bg-surface px-1 py-0.5 text-center text-[length:clamp(10px,21cqw,15px)] leading-tight text-red-700 hover:bg-red-50">
                           <span className="block font-semibold">{s.breakStart ? `${hhmm(s.startTime)}–${hhmm(s.breakStart)}` : hhmm(s.startTime)}</span>
@@ -235,7 +189,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                       ) })}
                       {editing ? (list.length === 0
                         ? <span aria-hidden="true" className="flex min-h-10 flex-1 items-center justify-center text-base text-red-200">+</span>
-                        : isCursor(null, ci) && (
+                        : ci === vacantRow.cursor && (
                           <button type="button" onClick={(ev) => { ev.stopPropagation(); editing.onOpen(null, d, undefined, true) }} aria-label={`Agregar otra vacante el ${d}`}
                                   className="min-h-3 w-full rounded text-[10px] text-red-300 hover:bg-red-50 hover:text-red-600">+</button>
                         )) : editable && (
@@ -263,6 +217,117 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
     </div>
   )
 }
+
+interface RowProps {
+  e: PlanEmployee
+  days: string[]
+  types: Map<number, ShiftType>
+  cells: Map<string, Shift[]>
+  external: Map<string, ExternalShift[]>
+  issueAt: Map<string, Issue[]>
+  holidays: Map<string, string>
+  vacations: VacationRange[]
+  changes?: ChangeIndex
+  editable: boolean
+  canOpen: boolean
+  editing: boolean
+  act: Actions
+  copied?: Set<string>
+  selFrom: number
+  selTo: number
+  cursor: number
+  hours: number
+}
+
+/** Fila de una persona. Memorizada: todo lo que recibe conserva su identidad si no cambió. */
+const EmployeeRow = memo(function EmployeeRow({ e, days, types, cells, external, issueAt, holidays, vacations, changes, editable, canOpen, editing, act, copied,
+  selFrom, selTo, cursor, hours }: RowProps) {
+  return (
+    <tr>
+      <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-surface px-2 py-1 text-left font-medium sm:px-3">
+        <div className="max-sm:line-clamp-2 sm:truncate">{e.firstName} {e.lastName}</div>
+        <div className="flex items-center gap-1 truncate font-normal text-slate-400">
+          <StaffTag type={e.staffType ?? (e.floater ? 'FLOATER' : null)} small />
+          {e.otherBranch && <span className="rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-700 ring-1 ring-sky-200" title={`Sucursal base: ${e.otherBranch}`}>{e.otherBranch}</span>}
+          {!e.active && <span className="truncate">De baja</span>}
+        </div>
+      </th>
+      {days.map((d, ci) => {
+        const list = cells.get(cellKey(e.membershipId, d)) ?? []
+        const warn = issueAt.get(`${e.membershipId}|${d}`)
+        const away = external.get(`${e.membershipId}|${d}`) ?? []
+        const vacation = vacations.some((v) => v.membershipId === e.membershipId && d >= v.startsOn && d <= v.endsOn)
+        return (
+          <td key={d} {...cellProps(editing ? act : null, e.membershipId, d, `relative h-12 border-b border-slate-100 p-0.5 align-top ${vacation ? 'bg-vacation' : dayBg(holidays, d)}`,
+                                                      ci >= selFrom && ci <= selTo, ci === cursor, copied)}
+              title={vacation ? `${e.firstName} está de vacaciones` : undefined}>
+            {warn && (
+              // Un puntito por causa (con el color de la causa), hasta tres
+              <span title={warn.map((w) => `${issueKind(w.code).label}: ${w.message}`).join('\n')}
+                    aria-label={`Alertas: ${[...new Set(warn.map((w) => issueKind(w.code).label))].join(', ')}`}
+                    className="absolute right-0.5 top-0.5 z-[5] flex gap-0.5">
+                {[...new Set(warn.map((w) => w.code))].slice(0, 3).map((c) => (
+                  <span key={c} className={`h-2 w-2 rounded-full ring-1 ring-surface ${issueKind(c).dot}`} />
+                ))}
+              </span>
+            )}
+            <div className="@container flex h-full min-h-11 flex-col justify-center gap-0.5">
+              {list.map((s) => {
+                const t = s.shiftTypeId ? types.get(s.shiftTypeId) : undefined
+                const color = t?.color ?? FALLBACK
+                const marks = changes?.byShift.get(s.id)
+                return (
+                  <button key={s.id} type="button" disabled={!editable && !canOpen}
+                          {...chipEvents(editing, act, e.membershipId, d, s)}
+                          title={`${s.employeeName}: ${s.dayOff ? 'Franco' : timeRange(s, '')}${s.breakStart ? ' · cortado' : ''}${t ? ` · ${t.name}` : ''}${s.notes ? ` · ${s.notes}` : ''}${s.status === 'MODIFIED' ? ' · modificado' : ''}${marks ? `\n${changeTooltip(marks)}` : ''}`}
+                          style={{ backgroundColor: `${color}22`, borderColor: color }}
+                          className="relative flex w-full flex-1 flex-col items-center justify-center rounded border-l-4 px-1 py-0.5 text-center text-[length:clamp(10px,21cqw,15px)] leading-tight hover:brightness-95">
+                    {marks && <span aria-hidden className="absolute bottom-0 right-0 h-0 w-0 border-b-[8px] border-l-[8px] border-b-sky-500 border-l-transparent" />}
+                    {s.dayOff ? <span className="font-semibold text-slate-500">F</span> : s.breakStart ? (
+                      <>
+                        <span className="block whitespace-nowrap text-[length:clamp(9px,13cqw,13px)] font-semibold">{hhmm(s.startTime)}–{hhmm(s.breakStart)}</span>
+                        <span className="block whitespace-nowrap text-[length:clamp(9px,13cqw,13px)] font-semibold">{hhmm(s.breakEnd)}–{hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="block font-semibold">{hhmm(s.startTime)}</span>
+                        <span className="block text-slate-600">{hhmm(s.endTime)}{s.overnight ? '⁺' : ''}</span>
+                      </>
+                    )}
+                  </button>
+                )
+              })}
+              {list.length === 0 && <Removed list={changes?.removed.get(removedKey(e.membershipId, d))} />}
+              {away.map((x, i) => (
+                <div key={`x${i}`} title={`En ${x.branchName}: ${x.dayOff ? 'franco' : timeRange(x, '')}`}
+                     className="w-full truncate rounded border border-dashed border-slate-300 bg-slate-50 px-1 py-0.5 text-center leading-tight text-slate-400">
+                  <span className="block truncate text-[10px]">{x.branchName}</span>
+                  <span className="block">{x.dayOff ? 'F' : hhmm(x.startTime)}</span>
+                </div>
+              ))}
+              {vacation && list.length === 0 ? (
+                <span className="flex min-h-10 flex-1 items-center justify-center rounded border-l-4 border-vacation-bar text-[length:clamp(9px,18cqw,13px)] font-semibold text-vacation-text">Vacaciones</span>
+              ) : editing ? (e.active && (list.length === 0
+                ? <span aria-hidden="true" className="flex min-h-10 flex-1 items-center justify-center text-base text-slate-300">+</span>
+                : ci === cursor && (
+                  <button type="button" onClick={(ev) => { ev.stopPropagation(); act.open(e.membershipId, d, undefined, true) }}
+                          aria-label={`Agregar otro turno a ${e.firstName} el ${d}`}
+                          className="min-h-3 w-full rounded text-[10px] text-slate-400 hover:bg-indigo-100 hover:text-indigo-700">+</button>
+                ))) : editable && e.active && (
+                <button type="button" onClick={() => act.cellClick(e.membershipId, d)}
+                        aria-label={`Agregar turno a ${e.firstName} el ${d}`}
+                        className={`w-full flex-1 rounded text-slate-300 hover:bg-indigo-50 hover:text-indigo-600 ${list.length ? 'min-h-3 text-[10px]' : 'min-h-10 text-base'}`}>
+                  +
+                </button>
+              )}
+            </div>
+          </td>
+        )
+      })}
+      <td className="border-b border-l border-slate-200 px-2 text-right tabular-nums">{hours}</td>
+    </tr>
+  )
+})
 
 /** Rastro tenue de un turno quitado después de publicar (quién y cuándo, en el globito). */
 function Removed({ list }: { list?: import('./shiftChanges').ShiftChange[] }) {

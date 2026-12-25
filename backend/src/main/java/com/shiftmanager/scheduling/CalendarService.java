@@ -1,5 +1,6 @@
 package com.shiftmanager.scheduling;
 
+import com.shiftmanager.branch.Branch;
 import com.shiftmanager.branch.BranchAssignmentRepository;
 import com.shiftmanager.branch.BranchRepository;
 import com.shiftmanager.common.error.ForbiddenException;
@@ -61,7 +62,8 @@ public class CalendarService {
     public record BranchOption(Long id, String name) {}
 
     public record CalendarView(LocalDate from, LocalDate to, String timeZone, List<CalendarPerson> people,
-                               List<CalendarShift> shifts, List<ShiftTypeResponse> shiftTypes, List<BranchOption> branches) {}
+                               List<CalendarShift> shifts, List<ShiftTypeResponse> shiftTypes, List<BranchOption> branches,
+                               Long branchId) {}
 
     /** Días con turno propio publicado más cercanos a una fecha: el próximo (desde ella) y el anterior. */
     public record MyShiftDates(LocalDate next, LocalDate previous) {}
@@ -73,7 +75,8 @@ public class CalendarService {
     }
 
     @Transactional(readOnly = true)
-    public CalendarView view(CurrentUser cu, LocalDate from, LocalDate to, Long branchId, Long membershipId, boolean mine) {
+    public CalendarView view(CurrentUser cu, LocalDate from, LocalDate to, Long branchId, Long membershipId, boolean mine,
+                             boolean ownBranch) {
         if (to.isBefore(from)) throw new InvalidRequestException("El rango de fechas es inválido.");
         if (ChronoUnit.DAYS.between(from, to) >= MAX_DAYS) {
             throw new InvalidRequestException("Se pueden consultar como máximo " + MAX_DAYS + " días por vez.");
@@ -92,10 +95,7 @@ public class CalendarService {
         assignments.findCurrentByCompany(cu.companyId()).forEach(a -> current.put(a.getMembership().getId(), a));
         assignments.findByCompanyOn(cu.companyId(), from).forEach(a -> current.put(a.getMembership().getId(), a));
 
-        // «Mi horario» lee solo los turnos propios. Si un empleado mira a otra persona hacen falta también los suyos:
-        // definen qué sucursales puede ver.
-        Long onlyPerson = mine || cu.isManager() ? person : null;
-        List<Shift> found = shifts.findForCalendar(cu.companyId(), from, to, !cu.isManager(), null, onlyPerson);
+        List<Branch> active = branches.findByCompanyIdAndActiveTrueOrderByNameAsc(cu.companyId());
         java.util.function.Function<Shift, Long> branchOf = x -> scheduleById
                 .computeIfAbsent(x.getScheduleId(), id -> schedules.findById(id).orElseThrow()).getBranch().getId();
 
@@ -105,19 +105,27 @@ public class CalendarService {
             allowed = new HashSet<>();
             var own = current.get(cu.membershipId());
             if (own != null) allowed.add(own.getBranch().getId());
-            for (Shift x : found) {
-                if (!x.isVacant() && x.getMembership().getId().equals(cu.membershipId())) allowed.add(branchOf.apply(x));
-            }
+            for (Shift x : shifts.findForCalendar(cu.companyId(), from, to, true, null, cu.membershipId())) allowed.add(branchOf.apply(x));
             if (branch != null && !allowed.contains(branch) && !mine) {
                 throw new ForbiddenException("Solo podés ver la planilla de tu sucursal o de una sucursal donde tengas turnos.");
             }
         }
         final Set<Long> visibleBranches = allowed;
+        // «Compañeros» al abrir: la sucursal propia o, si no tiene, la primera que puede ver
+        if (ownBranch && branch == null) {
+            var own = current.get(cu.membershipId());
+            List<Long> options = active.stream().map(Branch::getId).filter(id -> visibleBranches == null || visibleBranches.contains(id)).toList();
+            branch = own != null && options.contains(own.getBranch().getId()) ? own.getBranch().getId() : options.isEmpty() ? null : options.getFirst();
+        }
+        final Long shown = branch;
+        List<Shift> found = mine || shown != null || visibleBranches == null
+                ? shifts.findForCalendar(cu.companyId(), from, to, !cu.isManager(), shown, person)
+                : visibleBranches.stream().flatMap(b -> shifts.findForCalendar(cu.companyId(), from, to, true, b, person).stream())
+                        .sorted(Comparator.comparing(Shift::getWorkDate).thenComparing(Shift::getStartsAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                        .toList();
 
         List<CalendarShift> list = found.stream()
                 .filter(x -> !x.isVacant())
-                .filter(x -> person == null || x.getMembership().getId().equals(person))
-                .filter(x -> branch == null || branchOf.apply(x).equals(branch))
                 .filter(x -> mine || visibleBranches == null || visibleBranches.contains(branchOf.apply(x)))
                 .map(x -> { branchOf.apply(x); return toCalendar(x, scheduleById.get(x.getScheduleId()), cu, zone, now, today); })
                 .toList();
@@ -128,7 +136,7 @@ public class CalendarService {
         List<CalendarPerson> people = new ArrayList<>();
         for (Membership m : memberships.findByCompany(cu.companyId())) {
             var a = current.get(m.getId());
-            boolean inBranch = branch == null || (a != null && a.getBranch().getId().equals(branch));
+            boolean inBranch = shown == null || (a != null && a.getBranch().getId().equals(shown));
             boolean self = m.getId().equals(cu.membershipId());
             // El encargado ve también al personal de la sucursal sin turnos; el empleado, solo a quien tiene turnos (y a sí mismo)
             boolean listed = cu.isManager()
@@ -147,9 +155,9 @@ public class CalendarService {
 
         return new CalendarView(from, to, zone.getId(), people, list,
                 shiftTypes.list(cu.companyId()).stream().map(ShiftTypeResponse::from).toList(),
-                branches.findByCompanyIdAndActiveTrueOrderByNameAsc(cu.companyId()).stream()
+                active.stream()
                         .filter(b -> visibleBranches == null || visibleBranches.contains(b.getId()))
-                        .map(b -> new BranchOption(b.getId(), b.getName())).toList());
+                        .map(b -> new BranchOption(b.getId(), b.getName())).toList(), shown);
     }
 
     private static CalendarShift toCalendar(Shift s, Schedule sc, CurrentUser cu, ZoneId zone, Instant now, LocalDate today) {

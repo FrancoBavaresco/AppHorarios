@@ -17,7 +17,7 @@ export default function ShiftChangeLog({ list }: { list: ShiftChange[] }) {
       {more > 0 && (
         <>
           <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-                  className="mt-1 text-xs font-medium text-indigo-600 hover:underline">
+                  className="mt-1 text-xs font-medium link">
             {open ? 'Ocultar' : `Ver ${more} ${more === 1 ? 'cambio' : 'cambios'} más`}
           </button>
           {open && (
@@ -47,7 +47,7 @@ function Group({ g }: { g: ChangeGroup }) {
   return (
     <div>
       <p><span className="font-medium">{who} hizo {g.items.length} cambios</span> <span className="text-slate-500">· {groupSpan(g)}</span>
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="ml-2 text-xs text-indigo-600 hover:underline">{open ? 'ocultar' : 'detalle'}</button></p>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="ml-2 text-xs link">{open ? 'ocultar' : 'detalle'}</button></p>
       {open && (
         <ul className="mt-1 space-y-0.5 text-xs text-slate-600">
           {g.items.map((c, i) => (

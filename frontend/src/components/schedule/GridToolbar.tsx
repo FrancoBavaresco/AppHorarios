@@ -1,3 +1,4 @@
+import { Icon } from '../dashboard/icons'
 import type { ShiftType } from '../../types/schedule'
 import { templateHours } from './gridEditing'
 import { Modal } from '../ui'
@@ -46,11 +47,11 @@ export default function GridToolbar(p: Props) {
         <button className={btn} disabled={!has || !p.single || p.busy} onClick={p.onEdit}>Editar</button>
         <button className={btn} disabled={!has || p.busy} onClick={p.onCopy} aria-keyshortcuts="Control+C">Copiar</button>
         <button className={btn} disabled={!has || !p.clipLabel || p.busy} onClick={p.onPaste} aria-keyshortcuts="Control+V">Pegar</button>
-        <button className={`${btn} hover:text-red-700`} disabled={!has || p.busy} onClick={p.onDelete} aria-keyshortcuts="Delete">Borrar</button>
+        <button className={`${btn} hover:text-red-700`} disabled={!has || p.busy} onClick={p.onDelete} aria-keyshortcuts="Delete"><span className="flex items-center gap-1.5"><Icon name="trash" className="h-4 w-4" />Borrar</span></button>
         <button className={toggle(p.multi)} onClick={p.onToggleMulti} aria-pressed={p.multi} aria-keyshortcuts="Shift+ArrowRight">
           <span className="sm:hidden">Varias</span><span className="hidden sm:inline">Seleccionar varias</span>
         </button>
-        <button className="shrink-0 rounded-lg px-2 py-1.5 text-sm font-medium text-indigo-600 hover:underline" onClick={p.onHelp} aria-keyshortcuts="Shift+?"><span className="sm:hidden">Ayuda</span><span className="hidden sm:inline">Atajos</span></button>
+        <button className="shrink-0 rounded-lg px-2 py-1.5 text-sm font-medium link" onClick={p.onHelp} aria-keyshortcuts="Shift+?"><span className="sm:hidden">Ayuda</span><span className="hidden sm:inline">Atajos</span></button>
       </div>
 
       {p.clipLabel && (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { confirmAction } from './confirm'
 import { joinAdminApi, type JoinLink, type JoinRequestItem } from '../services/join'
 import { ApiError } from '../services/api'
 import type { Role } from '../types/auth'
@@ -74,9 +75,9 @@ export default function JoinPanel({ branches, companyName, onApproved }: {
                      onChange={(e) => run(async () => setLink(await joinAdminApi.setEnabled(e.target.checked)))} />
               Link activo
             </label>
-            <button type="button" className="text-indigo-600 hover:underline"
-                    onClick={() => {
-                      if (confirm('El link actual va a dejar de funcionar. ¿Generar uno nuevo?')) run(async () => setLink(await joinAdminApi.regenerate()))
+            <button type="button" className="link"
+                    onClick={async () => {
+                      if (await confirmAction({ title: '¿Generar un link nuevo?', text: 'El link actual va a dejar de funcionar.', action: 'Generar link nuevo' })) run(async () => setLink(await joinAdminApi.regenerate()))
                     }}>
               Generar uno nuevo
             </button>
@@ -143,7 +144,7 @@ function RequestRow({ request: r, branches, onDone, onError }: {
           Aprobar
         </button>
         <button type="button" disabled={busy}
-                onClick={() => { if (confirm(`¿Rechazar el pedido de ${fullName(r)}?`)) act(() => joinAdminApi.reject(r.id)) }}
+                onClick={async () => { if (await confirmAction({ title: `¿Rechazar el pedido de ${fullName(r)}?`, action: 'Rechazar pedido' })) act(() => joinAdminApi.reject(r.id)) }}
                 className="rounded-md border border-slate-300 bg-surface px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
           Rechazar
         </button>

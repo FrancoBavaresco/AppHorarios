@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../services/api'
+import { confirmAction } from '../confirm'
 import { workRecordsApi } from '../../services/hours'
 import type { Attendance, SheetRow, WorkRecord, WorkSheet } from '../../types/hours'
 import { hhmm, shortDate, timeRange, todayIso, weekdayShort } from '../../utils/dates'
@@ -15,6 +16,7 @@ interface Props {
 
 const diffCls = (d: number) => (d === 0 ? 'text-slate-500' : d > 0 ? 'text-sky-700' : 'text-amber-700')
 const signed = (d: number) => `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}`
+const PAGE = 100
 const SOURCE: Record<string, string> = { CLOCK: 'fichaje', IMPORT: 'importado' }
 
 /** Franja registrada; un fichaje abierto se muestra «en curso». */
@@ -48,6 +50,8 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [adding, setAdding] = useState(false)
+  // Con cientos de turnos se muestran de a tandas: dibujarlos todos traba la pantalla
+  const [visible, setVisible] = useState(PAGE)
 
   const pending = sheet.rows.filter((r) => !r.record)
 
@@ -93,7 +97,7 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
     </span>
   )
 
-  const actions = 'text-xs font-medium text-indigo-600 hover:underline disabled:opacity-50'
+  const actions = 'text-xs font-medium link disabled:opacity-50'
 
   return (
     <div className="space-y-3">
@@ -133,7 +137,7 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
             {sheet.rows.length === 0 && (
               <tr><td colSpan={7} className="px-3 py-4 text-slate-500">No hay turnos publicados ya ocurridos en este período.</td></tr>
             )}
-            {sheet.rows.map((r) => {
+            {sheet.rows.slice(0, visible).map((r) => {
               const key = `s${r.shiftId}`
               const closed = r.record != null && !r.record.open
               const diff = closed ? r.record!.hours - r.scheduledHours : 0
@@ -158,7 +162,7 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                       <span className="mt-1 block">
                         {r.secondRecord ? <RecordTimes w={r.secondRecord} /> : <span className="text-amber-700">2.º tramo sin registrar</span>}
                         {editable && (
-                          <button className="ml-2 text-xs font-medium text-indigo-600 hover:underline"
+                          <button className="ml-2 text-xs font-medium link"
                                   onClick={() => setEditing({ key: `${key}:2`, start: hhmm(r.secondRecord?.startTime ?? r.breakEnd), end: hhmm(r.secondRecord?.endTime ?? r.endTime) })}>
                             {r.secondRecord ? 'Corregir' : 'Registrar'}
                           </button>
@@ -174,7 +178,7 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                         <span className="flex justify-end gap-3">
                           <button className={actions} onClick={() => setEditing({ key, start: hhmm(r.record!.startTime), end: hhmm(r.record!.endTime) })}>{r.record.open ? 'Cerrar' : 'Corregir'}</button>
                           <button className="text-xs text-slate-500 hover:text-red-700" disabled={busy}
-                                  onClick={() => { if (confirm('¿Quitar el registro de este turno?')) run(() => workRecordsApi.remove(r.record!.id)) }}>Quitar</button>
+                                  onClick={async () => { if (await confirmAction({ title: '¿Quitar el registro de este turno?', text: 'El turno vuelve a quedar sin registrar.', action: 'Quitar registro' })) run(() => workRecordsApi.remove(r.record!.id)) }}>Quitar</button>
                         </span>
                       ) : (
                         <span className="flex justify-end gap-3">
@@ -187,6 +191,13 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                 </tr>
               )
             })}
+            {sheet.rows.length > visible && (
+              <tr><td colSpan={7} className="px-3 py-3 text-center">
+                <button className="link font-medium" onClick={() => setVisible(visible + PAGE)}>
+                  Mostrar más ({sheet.rows.length - visible} turnos restantes)
+                </button>
+              </td></tr>
+            )}
           </tbody>
           <tfoot className="bg-slate-50 text-sm font-semibold">
             <tr>
@@ -230,7 +241,7 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                     <span className="flex gap-3">
                       <button className={actions} onClick={() => setEditing({ key, start: hhmm(w.startTime), end: hhmm(w.endTime) })}>{w.open ? 'Cerrar' : 'Corregir'}</button>
                       <button className="text-xs text-slate-500 hover:text-red-700" disabled={busy}
-                              onClick={() => { if (confirm('¿Quitar este registro?')) run(() => workRecordsApi.remove(w.id)) }}>Quitar</button>
+                              onClick={async () => { if (await confirmAction({ title: '¿Quitar este registro?', text: 'Esas horas dejan de contar como trabajadas.', action: 'Quitar registro' })) run(() => workRecordsApi.remove(w.id)) }}>Quitar</button>
                     </span>
                   )}
                 </li>

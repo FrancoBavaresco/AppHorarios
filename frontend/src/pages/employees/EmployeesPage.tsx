@@ -103,7 +103,7 @@ export default function EmployeesPage() {
                   {visible.map((e) => (
                     <tr key={e.id} className="hover:bg-slate-50">
                       <td className="px-4 py-3">
-                        <Link to={`/employees/${e.id}`} className="font-medium text-indigo-700 hover:underline">{fullName(e)}</Link>
+                        <Link to={`/employees/${e.id}`} className="font-medium link">{fullName(e)}</Link>
                         <div className="text-xs text-slate-500">{e.email}</div>
                       </td>
                       <td className="px-4 py-3">{e.branchName ?? '—'}</td>

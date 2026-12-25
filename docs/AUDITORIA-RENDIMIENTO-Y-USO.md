@@ -3,6 +3,11 @@
 **Hecho el 25/12/2026 (grupo 1):** R1 (2,1 s → 0,1 s; 12 a la vez, 14 s → 0,1 s), R2 (162 → 38 ms; 12 a la vez,
 ~0,8 → ~0,1 s), R5 (115 → 26 ms), V1, V2, V8, V9, U6, U8 y U11. **Grupo 2, el mismo día:** U1, U2, U4, U5, U7 y U9.
 **Grupo 3, el mismo día:** V3, V4, V5, U3 y U13.
+**Grupo 4, el mismo día:** R3, R4, R6, R7, R8, R10, R11, U10, U12, V6 y V7. Medido de nuevo con la misma empresa:
+estadísticas de la empresa 2,1 s → 0,46 s, Alertas 0,68 → 0,23 s, Inicio del dueño 0,63–0,71 → 0,21–0,33 s,
+clic en la planilla 40–55 → 12 ms.
+**Quedan sin hacer:** R9 (pegar 60 turnos ≈ 1,2 s; validar en bloque obliga a duplicar las reglas de `ShiftService.apply`)
+y R12 (el primer uso después de prender el servidor).
 Lo demás sigue pendiente.
 
 Los tiempos de las tablas son los de antes de esos arreglos. Medido en la PC de desarrollo con una empresa de prueba de

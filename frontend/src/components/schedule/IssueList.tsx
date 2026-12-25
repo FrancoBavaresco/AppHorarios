@@ -52,7 +52,7 @@ export function IssueList({ issues, showDate = false, limit }: { issues: Issue[]
         {visible.map((i, k) => <IssueItem key={k} issue={i} showDate={showDate} />)}
       </ul>
       {limit != null && issues.length > limit && (
-        <button type="button" onClick={() => setAll(!all)} className="mt-2 text-sm font-medium text-indigo-600 hover:underline">
+        <button type="button" onClick={() => setAll(!all)} className="mt-2 text-sm font-medium link">
           {all ? 'Ver menos' : `Ver ${issues.length - limit} más`}
         </button>
       )}

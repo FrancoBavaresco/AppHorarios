@@ -57,7 +57,7 @@ export default function BranchesPage() {
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-sm">
                   <span className="flex items-center gap-2 text-slate-600"><span className="capitalize">{monthName(month)}</span>
                     {s ? <StatusPill s={s} /> : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200">Sin crear</span>}</span>
-                  <Link to={s ? `/schedules/${s.id}` : `/schedules?month=${year}-${pad(month)}`} className="relative font-medium text-indigo-600 hover:underline">
+                  <Link to={s ? `/schedules/${s.id}` : `/schedules?month=${year}-${pad(month)}`} className="relative font-medium link">
                     {s ? 'Abrir' : 'Crear'} {monthName(month)}
                   </Link>
                 </div>

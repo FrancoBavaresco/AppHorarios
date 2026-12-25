@@ -3,6 +3,9 @@ import { Link, useParams } from 'react-router-dom'
 import { roleLabel, StatusBadge } from '../../components/EmployeeBadges'
 import EmployeeForm from '../../components/EmployeeForm'
 import InviteLinkBox from '../../components/InviteLinkBox'
+import { Icon } from '../../components/dashboard/icons'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { confirmAction } from '../../components/confirm'
 import { Alert, Button, Card, Field, Modal, SelectField, STAFF_LABEL } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { todayIso } from '../../utils/dates'
@@ -47,6 +50,7 @@ export default function EmployeeDetailPage() {
   const id = Number(useParams().id)
   const { me } = useAuth()
   const [employee, setEmployee] = useState<Employee | null>(null)
+  usePageTitle(employee && fullName(employee))
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [editing, setEditing] = useState(false)
   const [invite, setInvite] = useState<InvitationLink | null>(null)
@@ -104,10 +108,14 @@ export default function EmployeeDetailPage() {
     }
   }
 
-  function toggleActive() {
+  async function toggleActive() {
     if (!employee) return
     if (employee.status !== 'INACTIVE') {
-      if (!confirm(`¿Dar de baja a ${fullName(employee)}? Perderá el acceso, sus turnos futuros quedarán vacantes y se cancelarán sus vacaciones pendientes o futuras. Se conserva todo su historial.`)) return
+      if (!(await confirmAction({
+        title: `¿Dar de baja a ${fullName(employee)}?`,
+        text: 'Perderá el acceso, sus turnos futuros quedarán vacantes y se cancelarán sus vacaciones pendientes o futuras. Se conserva todo su historial.',
+        action: 'Dar de baja',
+      }))) return
       run(() => employeesApi.deactivate(id), 'Empleado dado de baja.')
     } else {
       run(() => employeesApi.activate(id), 'Empleado reactivado.')
@@ -118,7 +126,7 @@ export default function EmployeeDetailPage() {
 
   return (
     <div className="max-w-3xl space-y-4">
-      <Link to="/employees" className="text-sm text-indigo-600 hover:underline">← Empleados</Link>
+      <Link to="/employees" className="text-sm link">← Empleados</Link>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{fullName(employee)}</h1>
         <StatusBadge status={employee.status} />
@@ -148,7 +156,7 @@ export default function EmployeeDetailPage() {
         {!isSelf && canAdmin && (
           <button disabled={busy} onClick={toggleActive}
                   className={`${btn} ${employee.status === 'INACTIVE' ? 'border-green-300 text-green-700 hover:bg-green-50' : 'border-red-300 text-red-700 hover:bg-red-50'} bg-surface`}>
-            {employee.status === 'INACTIVE' ? 'Reactivar' : 'Dar de baja'}
+            {employee.status === 'INACTIVE' ? 'Reactivar' : <span className="flex items-center gap-1.5"><Icon name="trash" className="h-4 w-4" />Dar de baja</span>}
           </button>
         )}
       </div>
@@ -194,7 +202,7 @@ export default function EmployeeDetailPage() {
           <ul className="divide-y divide-slate-100 text-sm">
             {assignments.map((a, i) => (
               <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <Link to={`/branches/${a.branchId}`} className="font-medium text-indigo-700 hover:underline">{a.branchName}</Link>
+                <Link to={`/branches/${a.branchId}`} className="font-medium link">{a.branchName}</Link>
                 <span className="text-slate-500">
                   {a.startDate > today ? <span className="font-medium text-sky-700">programado desde el {formatDate(a.startDate)}</span> : <>{formatDate(a.startDate)} – {a.endDate ? formatDate(a.endDate) : <span className="font-medium text-green-700">actual</span>}</>}
                 </span>

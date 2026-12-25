@@ -8,6 +8,7 @@ import { Modal } from '../components/ui'
 import { manages } from '../types/auth'
 import { useInstall } from '../utils/install'
 import { useAuth } from '../hooks/useAuth'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-2.5 py-3 text-[15px] lg:py-2 font-semibold whitespace-nowrap lg:px-1.5 lg:text-sm xl:px-2 xl:text-[15px] ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
@@ -53,6 +54,8 @@ export default function AppLayout() {
     loadBranding()
     return () => clearBranding()
   }, [companyId])
+  // Un calendario, una ficha o una sucursal ponen después su propio nombre
+  usePageTitle(me && currentLabel(manages(me.role) ? MANAGER_MENU : EMPLOYEE_MENU, pathname))
   if (!me) return null
 
   async function changeCompany(id: number) {

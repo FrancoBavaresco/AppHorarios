@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 export default function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
+  usePageTitle(title)
   return (
     <main className="flex min-h-svh items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">

@@ -32,7 +32,7 @@ export const schedulesApi = {
   /** Descarga el Excel del calendario. */
   exportExcel: (id: number) => download(`/schedules/${id}/export`),
   exportPdf: (id: number) => download(`/schedules/${id}/export?format=pdf`),
-  branchHistory: (branchId: number) => api<BranchHistoryEntry[]>(`/schedules/branch-history?branchId=${branchId}`),
+  branchHistory: (branchId: number, limit: number) => api<BranchHistoryEntry[]>(`/schedules/branch-history?branchId=${branchId}&limit=${limit}`),
 }
 
 export interface ShiftTypeInput {

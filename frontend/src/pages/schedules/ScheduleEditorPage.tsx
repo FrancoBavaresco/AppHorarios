@@ -21,6 +21,8 @@ import { formatDateTime } from '../../utils/format'
 import { actionLabels, describeChange } from '../../utils/history'
 import { StatusPill } from '../branches/BranchSchedules'
 import DownloadButton from '../../components/DownloadButton'
+import { confirmAction } from '../../components/confirm'
+import { usePageTitle } from '../../hooks/usePageTitle'
 
 type Tab = 'issues' | 'changes' | 'versions'
 type Dialog =
@@ -73,15 +75,21 @@ export default function ScheduleEditorPage() {
 
   useEffect(() => { branchesApi.list().then(setBranches).catch(() => {}) }, [])
 
+  // Lo que se guarda se ve apenas llega la planilla; alertas e historial se actualizan de fondo, sin trabar la edición
+  const round = useRef(0)
   const reload = useCallback(async () => {
-    const [d, i, c, v] = await Promise.all([
-      schedulesApi.get(id), schedulesApi.issues(id), schedulesApi.changes(id), schedulesApi.versions(id),
-    ])
+    const n = ++round.current
+    const current = () => n === round.current // una recarga más nueva manda sobre la anterior
+    const d = await schedulesApi.get(id)
+    if (!current()) return
     setData(withAdded(d, added.current))
-    setIssues(i)
-    setChanges(c)
-    setVersions(v)
+    schedulesApi.issues(id).then((i) => { if (current()) setIssues(i) }).catch(() => {})
+    schedulesApi.changes(id).then((c) => { if (current()) setChanges(c) }).catch(() => {})
   }, [id])
+  // Las versiones solo cambian al publicar
+  const loadVersions = useCallback(() => schedulesApi.versions(id).then(setVersions).catch(() => {}), [id])
+  useEffect(() => { loadVersions() }, [loadVersions])
+  usePageTitle(data && `${monthLabel(data.schedule.year, data.schedule.month)} · ${data.schedule.branchName}`)
 
   useEffect(() => {
     reload().catch(() => setLoadError('Calendario no encontrado.'))
@@ -185,12 +193,16 @@ export default function ScheduleEditorPage() {
     run(pasteItems(clip, target, rows, gridDays, byCell), 'Pegado')
   }
 
-  function remove(confirmFirst = true) {
+  async function remove(confirmFirst = true) {
     if (!sel) return
     const items = deleteItems(sel, rows, gridDays, byCell)
     if (!items.length) return
     if (confirmFirst && (published || items.length > 1)
-        && !confirm(`¿Quitar ${items.length} turno(s)?${published ? ' El calendario está publicado: se avisa al personal.' : ''}`)) return
+        && !(await confirmAction({
+          title: items.length === 1 ? '¿Quitar el turno?' : `¿Quitar ${items.length} turnos?`,
+          text: published ? 'El calendario está publicado: se avisa al personal.' : undefined,
+          action: items.length === 1 ? 'Quitar turno' : 'Quitar turnos',
+        }))) return
     run(items, 'Quitado')
   }
 
@@ -222,7 +234,7 @@ export default function ScheduleEditorPage() {
   keyHandler.current = (e: KeyboardEvent) => {
     if (dialog || help || busy) return
     const t = e.target as HTMLElement | null
-    if (t?.closest('input, textarea, select, [contenteditable="true"]')) return
+    if (t?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return
     const mod = e.ctrlKey || e.metaKey
     const moves: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
     if (moves[e.key] && !mod) {
@@ -247,14 +259,14 @@ export default function ScheduleEditorPage() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <Link to={`/schedules?month=${schedule.year}-${pad(schedule.month)}`} className="hidden text-sm text-indigo-600 hover:underline sm:inline">← Horarios</Link>
+      <Link to={`/schedules?month=${schedule.year}-${pad(schedule.month)}`} className="hidden text-sm link sm:inline">← Horarios</Link>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h1 className="text-lg font-bold sm:text-2xl">{monthLabel(schedule.year, schedule.month)} <span className="font-normal text-slate-500">· {schedule.branchName}</span></h1>
         <StatusPill s={schedule} />
         <span className="hidden text-xs text-slate-600 sm:inline">Zona horaria: {data.timeZone}</span>
         {changes[0] && (
           <button type="button" onClick={() => { setTab('changes'); document.getElementById('schedule-tabs')?.scrollIntoView({ behavior: 'smooth' }) }}
-                  className="hidden text-xs text-slate-600 hover:text-indigo-600 hover:underline sm:inline" title="Ver el historial completo">
+                  className="hidden text-xs text-slate-600 hover:link sm:inline" title="Ver el historial completo">
             Último cambio: {changes[0].actorName ?? 'sistema'} · {when(changes[0].at)}
           </button>
         )}
@@ -304,7 +316,7 @@ export default function ScheduleEditorPage() {
       </div>
 
       {data.employees.length === 0 ? (
-        <Card><p className="text-sm text-slate-500">La sucursal no tiene personal. <Link to={`/employees/new?branchId=${schedule.branchId}`} className="text-indigo-600 hover:underline">Agregá un empleado</Link> o trasladá a alguien para planificar.</p></Card>
+        <Card><p className="text-sm text-slate-500">La sucursal no tiene personal. <Link to={`/employees/new?branchId=${schedule.branchId}`} className="link">Agregá un empleado</Link> o trasladá a alguien para planificar.</p></Card>
       ) : (
         <>
           {data.candidates.length > 0 && (
@@ -340,7 +352,7 @@ export default function ScheduleEditorPage() {
             <span className="h-3 w-3 rounded" style={{ backgroundColor: t.color }} />{t.name}
           </span>
         ))}
-        <Link to="/templates" className="font-medium text-indigo-600 hover:underline">Editar plantillas</Link>
+        <Link to="/templates" className="font-medium link">Editar plantillas</Link>
         <span>⁺ termina al día siguiente · <span className="inline-flex gap-0.5 align-middle"><span className="h-2 w-2 rounded-full bg-violet-500" /><span className="h-2 w-2 rounded-full bg-orange-500" /><span className="h-2 w-2 rounded-full bg-sky-500" /></span> alertas (el color indica la causa) · <span className="inline-block h-3 w-3 rounded-sm border-t-4 border-emerald-500 bg-emerald-100 align-middle" /> feriado · <span className="inline-block h-3 w-3 rounded-sm border-l-4 border-vacation-bar bg-vacation align-middle" /> vacaciones · <span className="inline-block h-3 w-4 rounded border border-dashed border-slate-400 align-middle" /> en otra sucursal</span>
       </div>
 
@@ -388,7 +400,7 @@ export default function ScheduleEditorPage() {
                     <p className="font-medium">Versión {v.versionNumber}{v.changeSummary && <span className="font-normal text-slate-600"> — {v.changeSummary}</span>}</p>
                     <p className="text-xs text-slate-500">{formatDateTime(v.publishedAt)}{v.publishedBy && ` · ${v.publishedBy}`}</p>
                   </div>
-                  <button className="text-sm font-medium text-indigo-600 hover:underline" onClick={() => setDialog({ kind: 'version', n: v.versionNumber })}>Ver</button>
+                  <button className="text-sm font-medium link" onClick={() => setDialog({ kind: 'version', n: v.versionNumber })}>Ver</button>
                 </li>
               ))}
             </ul>
@@ -413,7 +425,7 @@ export default function ScheduleEditorPage() {
         <PublishDialog published={published} errors={counts.ERROR} warnings={counts.WARNING}
                        onPublish={async (summary) => {
                          const v = await schedulesApi.publish(id, summary)
-                         await reload()
+                         await Promise.all([reload(), loadVersions()])
                          setMessage({ ok: true, text: `Versión ${v.versionNumber} publicada. Se notificó al personal.` })
                        }}
                        onClose={() => setDialog(null)} />
