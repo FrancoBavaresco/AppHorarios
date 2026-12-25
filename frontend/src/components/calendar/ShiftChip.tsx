@@ -54,7 +54,7 @@ export default function ShiftChip({ shift: s, types, showName = false, showBranc
     <Tag type={onClick ? 'button' : undefined} onClick={onClick}
          title={`${s.employeeName}: ${label}${t ? ` · ${t.name}` : ''} · ${s.branchName}${s.notes ? ` · ${s.notes}` : ''}${note ? `\n${note}` : ''}`}
          style={{ backgroundColor: `${color}22`, borderColor: color }}
-         className={`relative block w-full rounded border-l-4 text-xs leading-tight ${centered ? 'px-1 py-1 text-center' : 'px-1.5 py-0.5 text-left'} ${onClick ? 'hover:brightness-95' : ''} ${s.dayOff ? 'italic text-slate-600' : ''}`}>
+         className={`relative block w-full rounded border-l-4 text-xs leading-tight ${centered ? 'px-1 py-1 text-center' : 'px-1.5 py-0.5 text-left'} ${onClick ? 'hover:brightness-95' : ''} ${s.dayOff ? `italic text-slate-600 ${centered ? '@max-[3.5rem]:px-0 @max-[3.5rem]:text-[10px]' : ''}` : ''}`}>
       {showName && <span className="block truncate font-medium">{s.employeeName}</span>}
       <span className="block font-semibold tabular-nums">{centered && !s.dayOff ? <Times text={label} /> : label}</span>
       {(showBranch || tag) && (

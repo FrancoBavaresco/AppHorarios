@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import SwapRequestDialog from '../../components/calendar/SwapRequestDialog'
 import ScheduleGrid from '../../components/schedule/ScheduleGrid'
 import { Alert, InfoNote } from '../../components/ui'
@@ -27,7 +27,6 @@ export default function TeamPage() {
   const [data, setData] = useState<CalendarView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [swapWith, setSwapWith] = useState<CalendarShift | null>(null)
-  const gridRef = useRef<HTMLDivElement>(null)
 
   const from = period === 'month' ? `${ym.year}-${String(ym.month).padStart(2, '0')}-01` : week
   const to = period === 'month' ? lastDayOfMonth(ym.year, ym.month) : addDays(week, 6)
@@ -52,14 +51,6 @@ export default function TeamPage() {
       })
   }, [from, to, branchId])
   useEffect(() => { load() }, [load])
-
-  // En el mes, la planilla arranca desplazada hasta hoy (la columna de nombres queda fija a la izquierda)
-  useEffect(() => {
-    const th = gridRef.current?.querySelector<HTMLElement>(`th[data-day="${today}"]`)
-    const box = th?.closest<HTMLElement>('.overflow-x-auto')
-    const names = box?.querySelector<HTMLElement>('th')
-    if (th && box) box.scrollLeft = Math.max(0, th.offsetLeft - (names?.offsetWidth ?? 0) - 8)
-  }, [data, today])
 
   function move(delta: number) {
     if (period === 'month') setYm(shiftMonth(ym.year, ym.month, delta))
@@ -150,7 +141,7 @@ export default function TeamPage() {
           </InfoNote>
         )
       ) : (
-        <div ref={gridRef}><ScheduleGrid days={days} employees={employees} shifts={shifts} shiftTypes={data.shiftTypes} issues={[]} editable={false}
+        <div><ScheduleGrid days={days} employees={employees} shifts={shifts} shiftTypes={data.shiftTypes} issues={[]} editable={false}
                       onShiftClick={(s) => { const c = byId.get(s.id); if (c?.swappable) setSwapWith(c) }} /></div>
       )}
       <p className="text-xs text-slate-500">

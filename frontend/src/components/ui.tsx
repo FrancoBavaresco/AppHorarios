@@ -1,18 +1,31 @@
+import { useState } from 'react'
 import type { StaffType } from '../types/employee'
 import type React from 'react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
 export function Field({ label, error, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
   const id = props.id ?? props.name
+  // Las contraseñas se pueden mostrar para revisar lo escrito
+  const secret = props.type === 'password'
+  const [visible, setVisible] = useState(false)
   return (
     <div className="space-y-1">
       <label htmlFor={id} className="block text-sm font-medium text-slate-700">{label}</label>
-      <input
-        id={id}
-        {...props}
-        aria-invalid={!!error}
-        className="block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 aria-[invalid=true]:border-red-400"
-      />
+      <div className="relative">
+        <input
+          id={id}
+          {...props}
+          type={secret && visible ? 'text' : props.type}
+          aria-invalid={!!error}
+          className={`block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 aria-[invalid=true]:border-red-400 ${secret ? 'pr-20' : ''}`}
+        />
+        {secret && (
+          <button type="button" onClick={() => setVisible(!visible)} aria-pressed={visible} aria-label={`Mostrar ${label.toLowerCase()}`}
+                  className="absolute inset-y-0 right-0 rounded-r-lg px-3 text-xs font-medium text-slate-600 hover:text-slate-900">
+            {visible ? 'Ocultar' : 'Mostrar'}
+          </button>
+        )}
+      </div>
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
   )

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type React from 'react'
 import type { VacationRange } from '../../types/vacation'
 import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
@@ -72,7 +73,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
     const cursor = sel?.focus.r === r && sel?.focus.c === c
     const copied = editing.copied.has(cellKey(row, d))
     return {
-      className: `${selected ? base.replace(/ bg-\S+/g, '') + ' bg-indigo-50' : base} cursor-pointer select-none ${cursor ? 'outline outline-2 -outline-offset-2 outline-indigo-600' : copied ? 'outline-dashed outline-2 -outline-offset-2 outline-indigo-400' : ''}`,
+      className: `${selected ? base.replace(/ bg-\S+/g, '') + ' bg-indigo-50' : base} cursor-pointer select-none scroll-ml-36 scroll-mt-14 scroll-mb-44 sm:scroll-mb-32 ${cursor ? 'outline outline-2 -outline-offset-2 outline-indigo-600' : copied ? 'outline-dashed outline-2 -outline-offset-2 outline-indigo-400' : ''}`,
       'aria-selected': selected,
       'data-cell': cellKey(row, d),
       onClick: (ev: React.MouseEvent) => editing.onPointer(row, d, { extend: ev.shiftKey }),
@@ -90,13 +91,25 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
   const coverage = days.map((d) => new Set(shifts.filter((s) => s.workDate === d && !s.dayOff && s.membershipId != null).map((s) => s.membershipId)).size)
   const hoursOf = (m: number) => shifts.filter((s) => s.membershipId === m && daySet.has(s.workDate)).reduce((a, s) => a + s.hours, 0)
 
+  // Arranca desplazada hasta hoy (la columna de nombres queda fija a la izquierda); recargar datos no la mueve
+  const box = useRef<HTMLDivElement>(null)
+  const firstDay = days[0], lastDay = days[days.length - 1]
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const th = el.querySelector<HTMLElement>(`th[data-day="${todayIso()}"]`)
+    const names = el.querySelector<HTMLElement>('th')
+    el.scrollLeft = th ? Math.max(0, th.offsetLeft - (names?.offsetWidth ?? 0) - 8) : 0
+  }, [firstDay, lastDay])
+
   return (
+    // Se desplaza por dentro: así los días y los nombres quedan siempre a la vista. En el editor deja lugar a la barra de abajo.
     // relative: contiene los textos ocultos (sr-only) de los días; sin eso ensanchan toda la página
-    <div className="relative overflow-x-auto rounded-xl border border-slate-200 bg-surface">
+    <div ref={box} className={`relative isolate min-h-48 overflow-auto rounded-xl border border-slate-200 bg-surface ${editing ? 'max-h-[calc(100svh-12rem)]' : 'max-h-[calc(100svh-5rem)]'}`}>
       <table className="w-full border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-20 min-w-36 border-b border-r border-white/15 bg-weekhead px-3 py-2 text-left font-semibold text-weekhead-text">
+            <th scope="col" className="sticky left-0 top-0 z-30 min-w-36 border-b border-r border-white/15 bg-weekhead px-3 py-2 text-left font-semibold text-weekhead-text">
               Empleado
             </th>
             {days.map((d) => {
@@ -104,14 +117,14 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
               const holiday = holidays.get(d)
               return (
                 <th key={d} scope="col" data-day={d} aria-current={isToday ? 'date' : undefined} title={holiday ? `Feriado: ${holiday}` : undefined}
-                    className={`min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-surface text-indigo-600 font-bold' : holiday ? 'bg-emerald-100 text-emerald-800' : isWeekend(d) ? 'bg-weekhead-weekend text-weekhead-text' : 'bg-weekhead text-weekhead-text'} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
+                    className={`sticky top-0 z-20 min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-surface text-indigo-600 font-bold' : holiday ? 'bg-emerald-100 text-emerald-800' : isWeekend(d) ? 'bg-weekhead-weekend text-weekhead-text' : 'bg-weekhead text-weekhead-text'} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
                   <div className={`uppercase ${isToday ? 'text-indigo-600' : holiday ? 'text-emerald-700' : 'opacity-75'}`}>{isToday ? 'hoy' : weekdayShort(d)}</div>
                   {holiday && <span className="sr-only">Feriado: {holiday}</span>}
                   <div className="text-sm">{dayNum(d)}</div>
                 </th>
               )
             })}
-            <th scope="col" className="border-b border-l border-white/15 bg-weekhead px-2 text-right font-semibold text-weekhead-text">Hs</th>
+            <th scope="col" className="sticky top-0 z-20 border-b border-l border-white/15 bg-weekhead px-2 text-right font-semibold text-weekhead-text">Hs</th>
           </tr>
         </thead>
         <tbody>

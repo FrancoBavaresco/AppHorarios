@@ -109,7 +109,7 @@ public class StatisticsService {
         LocalDate today = LocalDate.now(zone);
         LocalDate from = period.atDay(1), to = period.atEndOfMonth();
         YearMonth first = period.minusMonths(TREND_MONTHS - 1);
-        Data all = load(cu.companyId(), first.atDay(1), to, null).filter(id -> id.equals(membershipId), first.atDay(1), to);
+        Data all = load(cu.companyId(), first.atDay(1), to, null, membershipId);
         Data month = all.filter(id -> true, from, to);
 
         List<DayRow> days = new ArrayList<>();
@@ -131,8 +131,8 @@ public class StatisticsService {
                     round(ot.stream().mapToDouble(OvertimeEntry::hours).sum())));
         }
 
-        double pending = overtime.findInPeriod(cu.companyId(), from, to, List.of(OvertimeEntry.Status.PENDING)).stream()
-                .filter(o -> o.getMembership().getId().equals(membershipId)).mapToDouble(OvertimeEntry::hours).sum();
+        double pending = overtime.search(cu.companyId(), OvertimeEntry.Status.PENDING, membershipId, null, from, to).stream()
+                .mapToDouble(OvertimeEntry::hours).sum();
         EmployeeProfile profile = profiles.findByMembershipId(membershipId).orElse(null);
         LocalDate ref = today.isBefore(from) ? from : today.isAfter(to) ? to : today;
         Branch base = branches.branchOn(membershipId, ref);
@@ -151,7 +151,7 @@ public class StatisticsService {
         LocalDate today = LocalDate.now(zone);
         LocalDate from = period.atDay(1), to = period.atEndOfMonth();
         YearMonth first = period.minusMonths(TREND_MONTHS - 1);
-        Data all = load(cu.companyId(), first.atDay(1), to, branchId);
+        Data all = load(cu.companyId(), first.atDay(1), to, branchId, null);
         Data month = all.filter(id -> true, from, to);
 
         // Sucursal de cada persona en el período (al último día ya ocurrido del mes); si no hay, la vigente
@@ -214,14 +214,14 @@ public class StatisticsService {
 
     // ------------------------------------------------------------------ cálculo
 
-    private Data load(Long companyId, LocalDate from, LocalDate to, Long branchId) {
-        List<Shift> sh = shifts.findForCalendar(companyId, from, to, true, branchId);
+    /** Datos del período, de toda la empresa, de una sucursal o de una sola persona (se filtra en la consulta). */
+    private Data load(Long companyId, LocalDate from, LocalDate to, Long branchId, Long membershipId) {
+        List<Shift> sh = shifts.findForCalendar(companyId, from, to, true, branchId, membershipId);
         Map<Long, Branch> branchOf = new HashMap<>();
         schedules.findAllById(sh.stream().map(Shift::getScheduleId).collect(Collectors.toSet()))
                 .forEach(sc -> branchOf.put(sc.getId(), sc.getBranch()));
-        List<WorkRecord> rec = records.search(companyId, from, to, branchId, null);
-        List<OvertimeEntry> ot = overtime.findInPeriod(companyId, from, to, List.of(OvertimeEntry.Status.APPROVED)).stream()
-                .filter(o -> branchId == null || (o.getBranch() != null && o.getBranch().getId().equals(branchId))).toList();
+        List<WorkRecord> rec = records.search(companyId, from, to, branchId, membershipId);
+        List<OvertimeEntry> ot = overtime.search(companyId, OvertimeEntry.Status.APPROVED, membershipId, branchId, from, to);
         return new Data(sh, branchOf, rec, ot);
     }
 
