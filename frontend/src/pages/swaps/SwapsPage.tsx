@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import SwapCard from '../../components/SwapCard'
-import { Alert } from '../../components/ui'
+import SwapStartDialog from '../../components/calendar/SwapStartDialog'
+import { Alert, Button } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { swapsApi } from '../../services/calendar'
 import { manages } from '../../types/auth'
@@ -16,6 +16,7 @@ export default function SwapsPage() {
   const [tab, setTab] = useState<Tab>(isManager ? 'approve' : 'mine')
   const [mine, setMine] = useState<Swap[] | null>(null)
   const [company, setCompany] = useState<Swap[] | null>(null)
+  const [proposing, setProposing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => {
@@ -43,7 +44,7 @@ export default function SwapsPage() {
     <div className="max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Intercambios</h1>
-        {!isManager && <Link to="/my-schedule" className="text-sm font-medium text-indigo-600 hover:underline">Proponer desde mi horario</Link>}
+        {!isManager && <Button onClick={() => setProposing(true)}>Proponer un intercambio</Button>}
       </div>
       {error && <Alert>{error}</Alert>}
       {tabs.length > 1 && (
@@ -68,10 +69,11 @@ export default function SwapsPage() {
           )}
           <section className="space-y-2">
             {received.length > 0 && <h2 className="font-semibold">Enviadas e historial</h2>}
-            {list(rest, 'No tenés solicitudes. Proponé un intercambio tocando uno de tus turnos en «Mi horario» o uno de un compañero en «Compañeros».')}
+            {list(rest, 'No tenés solicitudes. Tocá «Proponer un intercambio» y elegí cuál de tus turnos querés cambiar.')}
           </section>
         </div>
       ))}
+      {proposing && <SwapStartDialog onDone={load} onClose={() => setProposing(false)} />}
       <p className="text-xs text-slate-500">
         Flujo: vos proponés → tu compañero acepta o rechaza → el encargado aprueba o rechaza → si se aprueba, los turnos se intercambian
         y les llega un aviso a ambos. Podés cancelar mientras esté pendiente.

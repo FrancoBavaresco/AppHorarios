@@ -5,7 +5,6 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,9 +29,6 @@ public interface OvertimeRepository extends JpaRepository<OvertimeEntry, Long> {
             """)
     List<OvertimeEntry> search(Long companyId, OvertimeEntry.Status status, Long membershipId, Long branchId,
                                LocalDate from, LocalDate to);
-
-    @Query(FETCH + "where o.companyId = :companyId and o.workDate between :from and :to and o.status in :statuses")
-    List<OvertimeEntry> findInPeriod(Long companyId, LocalDate from, LocalDate to, Collection<OvertimeEntry.Status> statuses);
 
     /** Otra hora extra pendiente o aprobada de la persona que se superpone con [start, end). */
     @Query("""

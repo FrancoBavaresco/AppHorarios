@@ -66,7 +66,7 @@ export default function CompanySettingsPage() {
       </Card>
       <BrandingCard />
       <Card className="max-w-2xl">
-        <p className="text-sm text-slate-600">Las plantillas de horario (Mañana, Tarde, Cortado, Franco y las tuyas) ahora están en <Link to="/templates" className="font-medium text-indigo-600 hover:underline">Horarios</Link>.</p>
+        <p className="text-sm text-slate-600">Las plantillas de horario (Mañana, Tarde, Cortado, Franco y las tuyas) están en <Link to="/templates" className="font-medium text-indigo-600 hover:underline">Plantillas</Link>.</p>
       </Card>
     </div>
   )

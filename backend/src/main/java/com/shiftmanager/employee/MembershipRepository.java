@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface MembershipRepository extends JpaRepository<Membership, Long> {
 
@@ -46,6 +47,14 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
             order by u.lastName, u.firstName
             """)
     List<Membership> findByCompany(Long companyId);
+
+    /** Personas de la empresa que también pertenecen a otra (su nombre lo administra su propia cuenta). */
+    @Query("""
+            select m.user.id from Membership m
+            where m.user.id in (select x.user.id from Membership x where x.company.id = :companyId)
+            group by m.user.id having count(m) > 1
+            """)
+    Set<Long> findUsersInSeveralCompanies(Long companyId);
 
     @Query("""
             select m from Membership m join fetch m.user join fetch m.company

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Icon, type IconName } from './icons'
 
 const ACTIONS: [string, IconName, string][] = [
-  ['/branches', 'calendarCheck', 'Crear horarios'],
+  ['/schedules', 'calendarCheck', 'Crear horarios'],
   ['/employees/new', 'userPlus', 'Invitar empleados'],
   ['/vacations', 'sun', 'Gestionar vacaciones'],
   ['/swaps', 'swap', 'Revisar intercambios'],

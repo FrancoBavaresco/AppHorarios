@@ -8,15 +8,15 @@ import { manages } from '../types/auth'
 import { useAuth } from '../hooks/useAuth'
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-2.5 py-2 text-[15px] font-semibold lg:px-2 ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
+  `rounded-md px-2.5 py-2 text-[15px] font-semibold whitespace-nowrap lg:px-1.5 lg:text-sm xl:px-2 xl:text-[15px] ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
 
 interface MenuGroup { title: string; items: [string, string][] }
 
 /** Menú por grupos: en pantallas grandes, una fila con separadores; en chicas, un panel desplegable con títulos. */
 const MANAGER_MENU: MenuGroup[] = [
   { title: 'General', items: [['/', 'Inicio']] },
-  { title: 'Planificación', items: [['/branches', 'Sucursales'], ['/templates', 'Horarios'], ['/alerts', 'Alertas']] },
-  { title: 'Personal', items: [['/employees', 'Empleados'], ['/team', 'Compañeros']] },
+  { title: 'Planificación', items: [['/schedules', 'Horarios'], ['/templates', 'Plantillas'], ['/branches', 'Sucursales'], ['/alerts', 'Alertas']] },
+  { title: 'Personal', items: [['/employees', 'Empleados'], ['/team', 'Planilla del personal']] },
   { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/swaps', 'Intercambios']] },
   { title: 'Control', items: [['/hours', 'Horas'], ['/statistics', 'Estadísticas']] },
   { title: 'Configuración', items: [['/settings', 'Empresa']] },

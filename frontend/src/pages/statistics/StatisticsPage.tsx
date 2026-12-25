@@ -4,6 +4,7 @@ import MonthNav, { currentMonth, type YearMonth } from '../../components/MonthNa
 import { ComparisonChart, TrendChart, TypeBars } from '../../components/stats/charts'
 import IndividualStatsView from '../../components/stats/IndividualStatsView'
 import StatTiles from '../../components/stats/StatTiles'
+import { differenceTone, notRecorded } from '../../utils/stats'
 import { Alert, Card } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { ApiError } from '../../services/api'
@@ -168,8 +169,8 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
                       <td className="px-2 py-2 text-right tabular-nums">{e.summary.scheduledHours}</td>
                       <td className="px-2 py-2 text-right tabular-nums text-slate-500">{e.expectedHours ?? '—'}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{e.summary.workedHours}{e.summary.unrecordedShifts > 0 && <span className="ml-1 text-xs text-amber-700" title="Turnos ya ocurridos sin registrar">({e.summary.unrecordedShifts} sin reg.)</span>}</td>
-                      <td className={`px-2 py-2 text-right tabular-nums ${e.summary.differenceHours < 0 ? 'text-amber-700' : e.summary.differenceHours > 0 ? 'text-sky-700' : 'text-slate-500'}`}>
-                        {e.summary.differenceHours > 0 ? '+' : ''}{e.summary.differenceHours}</td>
+                      <td className={`px-2 py-2 text-right tabular-nums ${differenceTone(e.summary)}`}>
+                        {notRecorded(e.summary) ? '—' : `${e.summary.differenceHours > 0 ? '+' : ''}${e.summary.differenceHours}`}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{e.summary.overtimeHours}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{e.summary.shifts}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{e.summary.workedDays}</td>

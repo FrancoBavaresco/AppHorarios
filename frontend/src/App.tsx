@@ -27,6 +27,7 @@ import TeamPage from './pages/team/TeamPage'
 import BranchesPage from './pages/branches/BranchesPage'
 import ScheduleEditorPage from './pages/schedules/ScheduleEditorPage'
 import CompanySettingsPage from './pages/settings/CompanySettingsPage'
+import SchedulesPage from './pages/schedules/SchedulesPage'
 import ShiftTemplatesPage from './pages/templates/ShiftTemplatesPage'
 import { manages, type Role } from './types/auth'
 
@@ -70,7 +71,7 @@ export default function App() {
             <Route path="employees/:id" element={<RequireAuth role="MANAGER"><EmployeeDetailPage /></RequireAuth>} />
             <Route path="branches" element={<RequireAuth role="MANAGER"><BranchesPage /></RequireAuth>} />
             <Route path="branches/:id" element={<RequireAuth role="MANAGER"><BranchDetailPage /></RequireAuth>} />
-            <Route path="schedules" element={<Navigate to="/branches" replace />} />
+            <Route path="schedules" element={<RequireAuth role="MANAGER"><SchedulesPage /></RequireAuth>} />
             <Route path="schedules/:id" element={<RequireAuth role="MANAGER"><ScheduleEditorPage /></RequireAuth>} />
             <Route path="settings" element={<RequireAuth role="MANAGER"><CompanySettingsPage /></RequireAuth>} />
             <Route path="templates" element={<RequireAuth role="MANAGER"><ShiftTemplatesPage /></RequireAuth>} />
