@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [remember, setRemember] = useState(true)
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState<GooglePending | null>(null)
 
@@ -31,11 +32,11 @@ export default function LoginPage() {
     }
   }
 
-  const google = (credential: string, password?: string) => attempt(() => loginWithGoogle(credential, password), credential)
+  const google = (credential: string, password?: string) => attempt(() => loginWithGoogle(credential, remember, password), credential)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    attempt(() => login(email, password))
+    attempt(() => login(email, password, remember))
   }
 
   if (pending) {
@@ -55,6 +56,10 @@ export default function LoginPage() {
                value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Contraseña" name="password" type="password" autoComplete="current-password" required
                value={password} onChange={(e) => setPassword(e.target.value)} />
+        <label className="flex items-start gap-2 py-1 text-sm text-slate-700">
+          <input type="checkbox" name="remember" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="mt-0.5 h-4 w-4" />
+          <span>Mantener la sesión iniciada<span className="block text-slate-500">Destildalo si la computadora la usan otras personas.</span></span>
+        </label>
         <Button type="submit" disabled={busy || !email || !password} className="w-full">
           {busy ? 'Ingresando…' : 'Ingresar'}
         </Button>
@@ -62,7 +67,7 @@ export default function LoginPage() {
         <p className="text-center text-sm text-slate-600">
           ¿Tu empresa aún no usa Shift Manager? <Link to="/register" className="font-medium text-indigo-600">Registrala</Link>
         </p>
-        <p className="text-center text-xs text-slate-500">¿Tu empresa ya lo usa? Pedile a tu encargado el link para sumarte.</p>
+        <p className="text-center text-sm text-slate-600">¿Tu empresa ya lo usa? Pedile a tu encargado el link para sumarte.</p>
       </form>
     </AuthLayout>
   )

@@ -6,6 +6,6 @@ import java.util.List;
 
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(Jwt jwt, Cors cors, String frontendUrl, int invitationTtlDays) {
-    public record Jwt(String secret, long ttlMinutes, String issuer) {}
+    public record Jwt(String secret, long ttlMinutes, int rememberDays, String issuer) {}
     public record Cors(List<String> allowedOrigins) {}
 }

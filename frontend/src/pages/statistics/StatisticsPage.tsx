@@ -31,7 +31,7 @@ export default function StatisticsPage() {
         <h1 className="text-2xl font-bold">Estadísticas</h1>
         <MonthNav value={month} onChange={setMonth} />
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-sm text-slate-600">
         Horas programadas: turnos de calendarios publicados. Horas registradas: fichajes, importaciones y carga del encargado.
         Horas extras: solo las aprobadas.
       </p>
@@ -164,7 +164,7 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
                     <tr key={e.membershipId} className="hover:bg-slate-50">
                       <td className="px-4 py-2">
                         <button onClick={() => onPick(e.membershipId)} className="font-medium text-indigo-700 hover:underline">{e.name}</button>
-                        <span className="block text-xs text-slate-400">{e.branchName}{e.floater && ' · franquero'}{!e.active && ' · baja'}</span>
+                        <span className="block text-xs text-slate-500">{e.branchName}{e.floater && ' · franquero'}{!e.active && ' · baja'}</span>
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums">{e.summary.scheduledHours}</td>
                       <td className="px-2 py-2 text-right tabular-nums text-slate-500">{e.expectedHours ?? '—'}</td>

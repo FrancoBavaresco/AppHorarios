@@ -93,7 +93,7 @@ export default function BranchStats({ branch }: { branch: Branch }) {
                       <td className="px-4 py-2">
                         {e.name}
                         {e.floater && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-xs text-violet-700 ring-1 ring-violet-200">Franquero</span>}
-                        {!e.floater && e.otherBranch && <span className="ml-2 text-xs text-slate-400">({e.otherBranch})</span>}
+                        {!e.floater && e.otherBranch && <span className="ml-2 text-xs text-slate-500">({e.otherBranch})</span>}
                       </td>
                       <td className={`px-4 py-2 text-right font-medium tabular-nums ${over ? 'text-amber-700' : ''}`}>{fmt(e.hours)}</td>
                       <td className="px-4 py-2 text-right tabular-nums text-slate-500">{e.expectedHours != null ? fmt(e.expectedHours) : '—'}</td>

@@ -365,7 +365,7 @@ function PeriodDialog({ period, branches, onClose, onSaved }: {
           <Field label="Mínimo de días (opcional)" name="minDays" type="number" min={1} value={form.minDays ?? ''} onChange={(e) => setForm({ ...form, minDays: num(e.target.value) })} error={errors.minDays} />
           <Field label="Máximo de días (opcional)" name="maxDays" type="number" min={1} value={form.maxDays ?? ''} onChange={(e) => setForm({ ...form, maxDays: num(e.target.value) })} error={errors.maxDays} />
         </div>
-        <p className="text-xs text-slate-500">Los días se cuentan corridos. Cambiar las fechas no afecta a los pedidos ya hechos.</p>
+        <p className="text-sm text-slate-600">Los días se cuentan corridos. Cambiar las fechas no afecta a los pedidos ya hechos.</p>
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>

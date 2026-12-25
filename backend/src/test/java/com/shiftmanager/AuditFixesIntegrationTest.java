@@ -268,4 +268,41 @@ class AuditFixesIntegrationTest {
         call(post("/api/auth/password-reset/" + m.group(1)), null, "{\"password\":\"nueva-clave-1\"}").andExpect(status().isNoContent());
         call(post("/api/auth/login"), null, "{\"email\":\"%s\",\"password\":\"nueva-clave-1\"}".formatted(email)).andExpect(status().isOk());
     }
+
+    /** Días hasta que vence y si es de las que se mantienen. */
+    private long days(JsonNode session, boolean remembered) throws Exception {
+        String[] parts = session.get("accessToken").asString().split("\\.");
+        JsonNode claims = json.readTree(new String(java.util.Base64.getUrlDecoder().decode(parts[1]), java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(claims.get("rem").asBoolean()).isEqualTo(remembered);
+        return (claims.get("exp").asLong() - claims.get("iat").asLong()) / 86_400;
+    }
+
+    @Test
+    void keepingTheSessionIsOptionalRenewsWithUseAndStillCloses() throws Exception {
+        Person ana = hire("Mantiene", "EMPLOYEE");
+        String login = "{\"email\":\"" + ana.email() + "\",\"password\":\"" + PASSWORD + "\"%s}";
+
+        // Sin pedirlo, la sesión es corta y no se renueva
+        JsonNode brief = body(call(post("/api/auth/login"), null, login.formatted("")).andExpect(status().isOk()));
+        assertThat(days(brief, false)).isZero();
+        call(post("/api/auth/refresh"), brief.get("accessToken").asString(), null).andExpect(status().isForbidden());
+
+        JsonNode kept = body(call(post("/api/auth/login"), null, login.formatted(",\"remember\":true")).andExpect(status().isOk()));
+        assertThat(days(kept, true)).isEqualTo(30);
+        String token = kept.get("accessToken").asString();
+        JsonNode renewed = body(call(post("/api/auth/refresh"), token, null).andExpect(status().isOk()));
+        assertThat(days(renewed, true)).isEqualTo(30);
+        // Cambiar de empresa conserva la elección
+        JsonNode switched = body(call(post("/api/auth/switch-company/" + kept.get("me").get("companyId").asLong()), token, null).andExpect(status().isOk()));
+        assertThat(days(switched, true)).isEqualTo(30);
+        call(post("/api/auth/refresh"), null, null).andExpect(status().isUnauthorized());
+
+        // Restablecer la contraseña o dar de baja la cierra igual, y no se puede renovar
+        db.update("update users set sessions_valid_from = now() + interval '1 minute' where email = ?", ana.email());
+        call(post("/api/auth/refresh"), token, null).andExpect(status().isUnauthorized());
+        db.update("update users set sessions_valid_from = null where email = ?", ana.email());
+        call(get("/api/me"), token, null).andExpect(status().isOk());
+        call(post("/api/employees/" + ana.id() + "/deactivate"), owner, null).andExpect(status().is2xxSuccessful());
+        call(post("/api/auth/refresh"), token, null).andExpect(status().isUnauthorized());
+    }
 }

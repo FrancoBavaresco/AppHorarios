@@ -14,4 +14,9 @@ public class CurrentUserProvider {
         }
         throw new AuthenticationCredentialsNotFoundException("No autenticado");
     }
+
+    /** La sesión actual es de las que se mantienen (al cambiar de empresa se conserva). */
+    public boolean remembered() {
+        return SecurityContextHolder.getContext().getAuthentication() instanceof CurrentUserAuthentication cua && cua.remembered();
+    }
 }

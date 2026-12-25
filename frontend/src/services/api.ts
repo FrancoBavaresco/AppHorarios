@@ -6,6 +6,18 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
+const RENEW_AFTER = 24 * 60 * 60 // segundos
+
+/** La sesión guardada es de las que se mantienen y tiene más de un día: conviene renovarla. */
+export function shouldRenew(token: string): boolean {
+  try {
+    const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return p.rem === true && Date.now() / 1000 - p.iat > RENEW_AFTER
+  } catch {
+    return false
+  }
+}
+
 /** CREATE: la cuenta no tiene contraseña y hay que elegirla. CONFIRM: ya tiene, se escribe para vincular Google. */
 export interface PasswordNeed { step: 'CREATE' | 'CONFIRM'; email: string }
 
@@ -28,7 +40,7 @@ let onUnauthorized: (() => void) | null = null
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn }
 
 /** Rutas que no usan la sesión: un 401 ahí es una contraseña errónea, no una sesión vencida. */
-const PUBLIC_PATH = /^\/(auth\/(?!switch-company)|invitations\/|join\/)/
+const PUBLIC_PATH = /^\/(auth\/(?!switch-company|refresh)|invitations\/|join\/)/
 
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)

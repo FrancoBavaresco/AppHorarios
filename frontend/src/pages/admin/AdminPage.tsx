@@ -300,7 +300,7 @@ function Company({ onLogout }: { onLogout: () => void }) {
         <ul className="divide-y divide-slate-100">
           {data.branches.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-              <span className="font-medium">{b.name}{!b.active && <span className="ml-2 text-xs text-slate-400">(desactivada)</span>}
+              <span className="font-medium">{b.name}{!b.active && <span className="ml-2 text-xs text-slate-500">(desactivada)</span>}
                 <span className="ml-2 text-xs font-normal text-slate-500">{b.staff} {b.staff === 1 ? 'empleado' : 'empleados'}</span></span>
               <span className="flex flex-wrap gap-1.5"><MonthPill m={b.current} /><MonthPill m={b.next} /></span>
               <AlertCounts alerts={b.alerts} />

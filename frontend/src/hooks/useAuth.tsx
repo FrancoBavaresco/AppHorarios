@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Alert, Button } from '../components/ui'
-import { api, ApiError, setUnauthorizedHandler, tokenStore } from '../services/api'
+import { api, ApiError, setUnauthorizedHandler, shouldRenew, tokenStore } from '../services/api'
 import type { Me, TokenResponse } from '../types/auth'
 
 interface RegisterInput {
@@ -15,9 +15,10 @@ interface RegisterInput {
 interface AuthState {
   me: Me | null
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
+  /** `remember`: mantener la sesión iniciada (se renueva con el uso). */
+  login: (email: string, password: string, remember: boolean) => Promise<void>
   /** Entrar con el ID token de «Continuar con Google» (con contraseña solo si el servidor la pidió). */
-  loginWithGoogle: (credential: string, password?: string) => Promise<void>
+  loginWithGoogle: (credential: string, remember: boolean, password?: string) => Promise<void>
   registerWithGoogle: (credential: string, companyName: string, timeZone: string, password?: string) => Promise<void>
   register: (input: RegisterInput) => Promise<void>
   switchCompany: (companyId: number) => Promise<void>
@@ -63,6 +64,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     restore()
   }, [logout, restore])
 
+  // Sesión que se mantiene: se renueva una vez por día, al abrir la app o al volver a ella
+  const signedIn = me !== null
+  useEffect(() => {
+    if (!signedIn) return
+    const renew = () => {
+      const old = tokenStore.get()
+      if (document.visibilityState !== 'visible' || !old || !shouldRenew(old)) return
+      api<TokenResponse>('/auth/refresh', { method: 'POST' })
+        // si mientras tanto salió o cambió de empresa, vale lo último que hizo
+        .then((r) => { if (tokenStore.get() === old) tokenStore.set(r.accessToken) })
+        .catch(() => {}) // se reintenta la próxima vez; la sesión actual sigue
+    }
+    renew()
+    document.addEventListener('visibilitychange', renew)
+    return () => document.removeEventListener('visibilitychange', renew)
+  }, [signedIn])
+
   // Al volver la conexión se reintenta solo
   useEffect(() => {
     if (!offline) return
@@ -75,10 +93,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     logout,
     adopt: accept,
-    login: async (email, password) =>
-      accept(await api<TokenResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })),
-    loginWithGoogle: async (credential, password) =>
-      accept(await api<TokenResponse>('/auth/google', { method: 'POST', body: JSON.stringify({ credential, password }) })),
+    login: async (email, password, remember) =>
+      accept(await api<TokenResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, remember }) })),
+    loginWithGoogle: async (credential, remember, password) =>
+      accept(await api<TokenResponse>('/auth/google', { method: 'POST', body: JSON.stringify({ credential, password, remember }) })),
     registerWithGoogle: async (credential, companyName, timeZone, password) =>
       accept(await api<TokenResponse>('/auth/register/google', { method: 'POST', body: JSON.stringify({ credential, companyName, timeZone, password }) })),
     register: async (input) =>

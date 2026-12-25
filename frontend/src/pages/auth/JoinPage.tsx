@@ -118,7 +118,7 @@ export default function JoinPage() {
           <Field label="Correo electrónico" name="email" type="email" autoComplete="email" value={form.email} onChange={set('email')} error={errors.email} />
           <Field label="Contraseña" name="password" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} error={errors.password} />
           <Button type="submit" disabled={busy} className="w-full">{busy ? 'Enviando…' : 'Pedir unirme'}</Button>
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-center text-sm text-slate-600">
             ¿Ya tenés cuenta en Shift Manager? Usá tu mismo correo y contraseña (o Google) y quedás sumado/a a esta empresa también.
           </p>
         </form>

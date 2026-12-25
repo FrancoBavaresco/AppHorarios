@@ -149,11 +149,11 @@ function Staff({ branch }: { branch: Branch }) {
       <Card className="p-0">
         <div className="border-b border-slate-100 px-4 py-3">
           <h2 className="font-semibold">Personal que rota, de otras sucursales ({floaters.length})</h2>
-          <p className="text-xs text-slate-500">Franqueros, refuerzos y vendedores a prueba: se agregan a la planilla de esta sucursal cuando hace falta.</p>
+          <p className="text-sm text-slate-600">Franqueros, refuerzos y vendedores a prueba: se agregan a la planilla de esta sucursal cuando hace falta.</p>
         </div>
         {floaters.length === 0 ? <p className="p-4 text-sm text-slate-500">No hay personal que rote en otras sucursales.</p> : list(floaters)}
       </Card>
-      <p className="text-xs text-slate-500">Con «Traer de otra sucursal» podés trasladar a alguien que ya tiene cuenta, o sumarlo como franquero, refuerzo o vendedor a prueba sin cambiar su sucursal base.</p>
+      <p className="text-sm text-slate-600">Con «Traer de otra sucursal» podés trasladar a alguien que ya tiene cuenta, o sumarlo como franquero, refuerzo o vendedor a prueba sin cambiar su sucursal base.</p>
       {bringing && (
         <BringDialog branch={branch}
                      options={employees.filter((e) => e.role === 'EMPLOYEE' && e.status !== 'INACTIVE' && e.branchId !== branch.id)}
@@ -272,7 +272,7 @@ function History({ branchId }: { branchId: number }) {
                 {e.actorName && <span className="text-slate-500"> · por {e.actorName}</span>}
               </p>
               {describeChange(e) && <p className="text-slate-600">{describeChange(e)}</p>}
-              <p className="text-xs text-slate-400">{formatDateTime(e.at)}</p>
+              <p className="text-xs text-slate-500">{formatDateTime(e.at)}</p>
             </li>
           ))}
         </ol>

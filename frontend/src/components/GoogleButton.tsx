@@ -62,7 +62,7 @@ export default function GoogleButton({ onCredential, text = 'continue_with', div
 
   if (!clientId) return null
   const line = (
-    <div className="flex items-center gap-3 text-xs text-slate-400" aria-hidden="true">
+    <div className="flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
       <span className="h-px flex-1 bg-slate-200" />o<span className="h-px flex-1 bg-slate-200" />
     </div>
   )
@@ -70,7 +70,7 @@ export default function GoogleButton({ onCredential, text = 'continue_with', div
     <div className="space-y-4">
       {divider === 'above' && line}
       {failed
-        ? <p className="text-center text-xs text-slate-500">No se pudo cargar el botón de Google. Revisá tu conexión.</p>
+        ? <p className="text-center text-sm text-slate-600">No se pudo cargar el botón de Google. Revisá tu conexión.</p>
         : <div ref={box} className="flex min-h-11 justify-center" />}
       {divider === 'below' && line}
     </div>

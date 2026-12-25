@@ -58,18 +58,18 @@ export default function NotificationBell({ onDark = false }: { onDark?: boolean 
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen(!open)} aria-label={`Notificaciones${count ? ` (${count} sin leer)` : ''}`} aria-expanded={open}
-              className={`relative rounded-md p-1.5 ${onDark ? 'text-header-text/90 hover:bg-header-text/15 hover:text-header-text' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
+              className={`relative flex h-11 w-11 items-center justify-center rounded-md sm:h-8 sm:w-8 ${onDark ? 'text-header-text/90 hover:bg-header-text/15 hover:text-header-text' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {count > 0 && (
-          <span className={`absolute -right-0.5 -top-0.5 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 ${onDark ? 'bg-header-text text-header' : 'bg-red-600 text-white'}`}>
+          <span className={`absolute right-1 top-1 min-w-4 sm:-right-0.5 sm:-top-0.5 rounded-full px-1 text-center text-[10px] font-bold leading-4 ${onDark ? 'bg-header-text text-header' : 'bg-red-600 text-white'}`}>
             {count > 9 ? '9+' : count}
           </span>
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] rounded-xl border border-slate-200 bg-surface shadow-lg">
+        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] text-slate-900 max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:w-auto max-sm:max-w-none rounded-xl border border-slate-200 bg-surface shadow-lg">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2">
             <span className="text-sm font-semibold">Notificaciones</span>
             {count > 0 && <button className="text-xs text-indigo-600 hover:underline" onClick={readAll}>Marcar todas como leídas</button>}
@@ -85,7 +85,7 @@ export default function NotificationBell({ onDark = false }: { onDark?: boolean 
                     <span>
                       <span className="block font-medium">{n.title}</span>
                       {n.body && <span className="block text-xs text-slate-600">{n.body}</span>}
-                      <span className="block text-xs text-slate-400">{formatDateTime(n.createdAt)}</span>
+                      <span className="block text-xs text-slate-500">{formatDateTime(n.createdAt)}</span>
                     </span>
                   </span>
                 </button>

@@ -148,7 +148,7 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                     </td>
                   )}
                   <td className="whitespace-nowrap px-3 py-2">{weekdayShort(r.workDate)} {shortDate(r.workDate)}</td>
-                  {showName && <td className="px-3 py-2">{r.employeeName}<span className="block text-xs text-slate-400">{r.branchName}</span></td>}
+                  {showName && <td className="px-3 py-2">{r.employeeName}<span className="block text-xs text-slate-500">{r.branchName}</span></td>}
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{timeRange(r)} <span className="text-slate-400">· {r.scheduledHours} h</span></td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                     {editing?.key === key ? timeInputs(r, r.record) : r.record ? (
