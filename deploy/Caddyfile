@@ -20,11 +20,17 @@
 		reverse_proxy backend:8080
 	}
 
-	# SPA: archivos con hash cacheados un año; el resto (index.html) siempre se revalida
+	# Archivos con hash: cacheados un año. Uno de una versión anterior da 404 (no index.html), sin guardarse en caché
+	handle /assets/* {
+		root * /srv
+		@existe file
+		header @existe Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# SPA: el resto (index.html) siempre se revalida
 	handle {
 		root * /srv
-		@assets path /assets/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
 		header ?Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server

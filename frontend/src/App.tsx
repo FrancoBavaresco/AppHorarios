@@ -1,9 +1,11 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import AppLayout from './layouts/AppLayout'
 import { ConfirmHost } from './components/confirm'
+import ErrorBoundary from './components/ErrorBoundary'
+import { lazyPage } from './utils/lazyPage'
 import LoginPage from './pages/auth/LoginPage'
 import AcceptInvitationPage from './pages/auth/AcceptInvitationPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
@@ -19,11 +21,11 @@ import MySchedulePage from './pages/me/MySchedulePage'
 import SwapsPage from './pages/swaps/SwapsPage'
 import HoursPage from './pages/hours/HoursPage'
 // Recharts solo se descarga al abrir Estadísticas
-const StatisticsPage = lazy(() => import('./pages/statistics/StatisticsPage'))
+const StatisticsPage = lazyPage(() => import('./pages/statistics/StatisticsPage'))
 // Panel de soporte de la plataforma: sesión propia, fuera de la app de empresas
-const AdminPage = lazy(() => import('./pages/admin/AdminPage'))
-const AlertsPage = lazy(() => import('./pages/alerts/AlertsPage'))
-const VacationsPage = lazy(() => import('./pages/vacations/VacationsPage'))
+const AdminPage = lazyPage(() => import('./pages/admin/AdminPage'))
+const AlertsPage = lazyPage(() => import('./pages/alerts/AlertsPage'))
+const VacationsPage = lazyPage(() => import('./pages/vacations/VacationsPage'))
 import TeamPage from './pages/team/TeamPage'
 import BranchesPage from './pages/branches/BranchesPage'
 import ScheduleEditorPage from './pages/schedules/ScheduleEditorPage'
@@ -49,6 +51,7 @@ function GuestOnly({ children }: { children: ReactNode }) {
 
 export default function App() {
   return (
+    <ErrorBoundary>
     <AuthProvider>
       <BrowserRouter>
         <Routes>
@@ -83,5 +86,6 @@ export default function App() {
         <ConfirmHost />
       </BrowserRouter>
     </AuthProvider>
+    </ErrorBoundary>
   )
 }
