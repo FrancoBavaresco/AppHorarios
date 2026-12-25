@@ -64,7 +64,7 @@ export default function SwapCard({ swap: w, onChange }: { swap: Swap; onChange: 
       </div>
       {w.message && <p className="text-sm text-slate-600">«{w.message}»</p>}
       {w.managerComment && <p className="text-sm text-slate-600"><span className="font-medium">{w.managerName ?? 'Encargado'}:</span> «{w.managerComment}»</p>}
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-slate-500">
         Pedido {formatDateTime(w.createdAt)}
         {w.managerRespondedAt && ` · resuelto ${formatDateTime(w.managerRespondedAt)}${w.managerName ? ` por ${w.managerName}` : ''}`}
       </p>

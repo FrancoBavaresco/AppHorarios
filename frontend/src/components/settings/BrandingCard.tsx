@@ -106,7 +106,7 @@ export default function BrandingCard() {
                 </div>
               )}
             </div>
-            <p className="mt-1.5 text-xs text-slate-500">PNG, JPG o WebP, hasta 512 KB. Se ve mejor horizontal y con fondo transparente. Reemplaza a «Shift Manager» en el encabezado y en la pestaña del navegador.</p>
+            <p className="mt-1.5 text-sm text-slate-600">PNG, JPG o WebP, hasta 512 KB. Se ve mejor horizontal y con fondo transparente. Reemplaza a «Shift Manager» en el encabezado y en la pestaña del navegador.</p>
           </section>
 
           <section>
@@ -121,7 +121,7 @@ export default function BrandingCard() {
                 <div key={r.label} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 border-b border-slate-100 px-3 py-3 last:border-b-0">
                   <div className="min-w-0">
                     <p className="font-medium">{r.label}</p>
-                    <p className="text-xs text-slate-500">{r.help}</p>
+                    <p className="text-sm text-slate-600">{r.help}</p>
                   </div>
                   <ColorInput value={draft[r.light]} shown={r.part === 'brand' ? light.brand : r.part === 'header' ? light.header : light.page}
                               disabled={!isOwner} label={`${r.label}, modo claro`} onChange={(v) => setDraft({ ...draft, [r.light]: v })} />
@@ -131,7 +131,7 @@ export default function BrandingCard() {
                 </div>
               ))}
             </div>
-            <p className="mt-1.5 text-xs text-slate-500">El texto del encabezado se pone blanco o negro solo, según el color. Mientras elegís, la app ya se ve con los colores nuevos; nadie más los ve hasta que guardes.</p>
+            <p className="mt-1.5 text-sm text-slate-600">El texto del encabezado se pone blanco o negro solo, según el color. Mientras elegís, la app ya se ve con los colores nuevos; nadie más los ve hasta que guardes.</p>
           </section>
 
           {warnings.length > 0 && (

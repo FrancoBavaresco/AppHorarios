@@ -215,7 +215,7 @@ export default function MySchedulePage() {
                 Proponer intercambio
               </button>
             ) : (
-              <p className="text-xs text-slate-500">Este turno no se puede intercambiar (ya pasó o tuvo cambios).</p>
+              <p className="text-sm text-slate-600">Este turno no se puede intercambiar (ya pasó o tuvo cambios).</p>
             )}
           </div>
         </Modal>

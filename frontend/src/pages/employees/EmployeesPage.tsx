@@ -107,7 +107,7 @@ export default function EmployeesPage() {
                         <div className="text-xs text-slate-500">{e.email}</div>
                       </td>
                       <td className="px-4 py-3">{e.branchName ?? '—'}</td>
-                      <td className="px-4 py-3">{e.staffType === 'REGULAR' ? <span className="text-slate-400">Común</span> : <StaffTag type={e.staffType} />}{e.employeeCode && <span className="ml-1 text-xs text-slate-400">#{e.employeeCode}</span>}</td>
+                      <td className="px-4 py-3">{e.staffType === 'REGULAR' ? <span className="text-slate-400">Común</span> : <StaffTag type={e.staffType} />}{e.employeeCode && <span className="ml-1 text-xs text-slate-500">#{e.employeeCode}</span>}</td>
                       <td className="px-4 py-3">{roleLabel(e.role)}</td>
                       <td className="px-4 py-3"><StatusBadge status={e.status} /></td>
                       <td className="px-4 py-3 text-right tabular-nums">{e.weeklyHours ?? '—'}</td>

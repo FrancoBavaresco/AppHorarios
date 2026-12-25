@@ -144,7 +144,7 @@ export default function TeamPage() {
         <div><ScheduleGrid days={days} employees={employees} shifts={shifts} shiftTypes={data.shiftTypes} issues={[]} editable={false}
                       onShiftClick={(s) => { const c = byId.get(s.id); if (c?.swappable) setSwapWith(c) }} /></div>
       )}
-      <p className="text-xs text-slate-500">
+      <p className="text-sm text-slate-600">
         {manages(me?.role)
           ? 'Vista de lectura de lo publicado. Para planificar, usá Sucursales.'
           : 'Ves la planilla de tu sucursal y la de las sucursales donde tengas turnos. Tocá un turno publicado y futuro para proponer un intercambio.'}

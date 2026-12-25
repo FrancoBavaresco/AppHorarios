@@ -73,7 +73,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
     const cursor = sel?.focus.r === r && sel?.focus.c === c
     const copied = editing.copied.has(cellKey(row, d))
     return {
-      className: `${selected ? base.replace(/ bg-\S+/g, '') + ' bg-indigo-50' : base} cursor-pointer select-none scroll-ml-36 scroll-mt-14 scroll-mb-44 sm:scroll-mb-32 ${cursor ? 'outline outline-2 -outline-offset-2 outline-indigo-600' : copied ? 'outline-dashed outline-2 -outline-offset-2 outline-indigo-400' : ''}`,
+      className: `${selected ? base.replace(/ bg-\S+/g, '') + ' bg-indigo-50' : base} cursor-pointer select-none scroll-ml-24 sm:scroll-ml-36 scroll-mt-14 scroll-mb-44 sm:scroll-mb-32 ${cursor ? 'outline outline-2 -outline-offset-2 outline-indigo-600' : copied ? 'outline-dashed outline-2 -outline-offset-2 outline-indigo-400' : ''}`,
       'aria-selected': selected,
       'data-cell': cellKey(row, d),
       onClick: (ev: React.MouseEvent) => editing.onPointer(row, d, { extend: ev.shiftKey }),
@@ -109,7 +109,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
       <table className="w-full border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 top-0 z-30 min-w-36 border-b border-r border-white/15 bg-weekhead px-3 py-2 text-left font-semibold text-weekhead-text">
+            <th scope="col" className="sticky left-0 top-0 z-30 w-24 min-w-24 sm:min-w-36 border-b border-r border-white/15 bg-weekhead px-2 py-2 text-left font-semibold sm:px-3 text-weekhead-text">
               Empleado
             </th>
             {days.map((d) => {
@@ -117,7 +117,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
               const holiday = holidays.get(d)
               return (
                 <th key={d} scope="col" data-day={d} aria-current={isToday ? 'date' : undefined} title={holiday ? `Feriado: ${holiday}` : undefined}
-                    className={`sticky top-0 z-20 min-w-14 border-b border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-surface text-indigo-600 font-bold' : holiday ? 'bg-emerald-100 text-emerald-800' : isWeekend(d) ? 'bg-weekhead-weekend text-weekhead-text' : 'bg-weekhead text-weekhead-text'} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
+                    className={`sticky top-0 z-20 min-w-12 border-b sm:min-w-14 border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-surface text-indigo-600 font-bold' : holiday ? 'bg-emerald-100 text-emerald-800' : isWeekend(d) ? 'bg-weekhead-weekend text-weekhead-text' : 'bg-weekhead text-weekhead-text'} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
                   <div className={`uppercase ${isToday ? 'text-indigo-600' : holiday ? 'text-emerald-700' : 'opacity-75'}`}>{isToday ? 'hoy' : weekdayShort(d)}</div>
                   {holiday && <span className="sr-only">Feriado: {holiday}</span>}
                   <div className="text-sm">{dayNum(d)}</div>
@@ -130,8 +130,8 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
         <tbody>
           {employees.map((e) => (
             <tr key={e.membershipId}>
-              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-surface px-3 py-1 text-left font-medium">
-                <div className="truncate">{e.firstName} {e.lastName}</div>
+              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-surface px-2 py-1 text-left font-medium sm:px-3">
+                <div className="max-sm:line-clamp-2 sm:truncate">{e.firstName} {e.lastName}</div>
                 <div className="flex items-center gap-1 truncate font-normal text-slate-400">
                   <StaffTag type={e.staffType ?? (e.floater ? 'FLOATER' : null)} small />
                   {e.otherBranch && <span className="rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-700 ring-1 ring-sky-200" title={`Sucursal base: ${e.otherBranch}`}>{e.otherBranch}</span>}

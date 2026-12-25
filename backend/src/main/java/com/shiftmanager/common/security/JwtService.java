@@ -14,6 +14,8 @@ import java.time.temporal.ChronoUnit;
 @Service
 public class JwtService {
     public static final String CLAIM_COMPANY = "cid";
+    /** Sesión larga («Mantener la sesión iniciada»): dura más y se puede renovar. */
+    public static final String CLAIM_REMEMBER = "rem";
     /** Sesión de administrador de la plataforma (sin empresa). */
     public static final String CLAIM_ADMIN = "adm";
 
@@ -29,15 +31,16 @@ public class JwtService {
         this.adminSessionMinutes = adminSessionMinutes;
     }
 
-    public IssuedToken issue(Membership membership) {
+    public IssuedToken issue(Membership membership, boolean remember) {
         Instant now = Instant.now();
-        Instant exp = now.plus(props.jwt().ttlMinutes(), ChronoUnit.MINUTES);
+        Instant exp = remember ? now.plus(props.jwt().rememberDays(), ChronoUnit.DAYS) : now.plus(props.jwt().ttlMinutes(), ChronoUnit.MINUTES);
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(props.jwt().issuer())
                 .subject(String.valueOf(membership.getUser().getId()))
                 .issuedAt(now)
                 .expiresAt(exp)
                 .claim(CLAIM_COMPANY, membership.getCompany().getId())
+                .claim(CLAIM_REMEMBER, remember)
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

@@ -173,7 +173,7 @@ export default function ShiftDialog({ employees, candidates = [], shiftTypes, sh
               <Field label="Salida" name="end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
             </div>
             {overnight && <p className="text-xs text-indigo-700">Una parte termina al día siguiente.</p>}
-            <p className="text-xs text-slate-500">La pausa no cuenta como horas trabajadas.</p>
+            <p className="text-sm text-slate-600">La pausa no cuenta como horas trabajadas.</p>
           </div>
         )}
         <div className="space-y-1">

@@ -148,6 +148,14 @@ html.dark {
 }
 body { @apply bg-page text-slate-900 antialiased; }
 
+/* Con el dedo: los enlaces de texto sueltos se pueden tocar en unos 44 px de alto, sin cambiar cómo se ven. */
+@layer base {
+  @media (pointer: coarse) {
+    :where(a, button).text-indigo-600.hover\:underline { position: relative; }
+    :where(a, button).text-indigo-600.hover\:underline::after { content: ''; position: absolute; inset: -12px -4px; }
+  }
+}
+
 /* Días que ya pasaron en «Mi horario»: gris rayado para no confundirlos con los días libres (blancos). */
 @utility bg-past {
   background-color: var(--color-day-past);

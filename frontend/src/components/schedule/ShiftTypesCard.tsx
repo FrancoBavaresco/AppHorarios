@@ -118,7 +118,7 @@ function ShiftTypeDialog({ initial, id, onClose, onSaved }: { initial: ShiftType
             <Field label={split ? 'Salida 2.º tramo' : 'Salida sugerida'} name="defaultEnd" type="time" value={input.defaultEnd ?? ''} onChange={(e) => setInput({ ...input, defaultEnd: e.target.value })} />
           </div>
         )}
-        <p className="text-xs text-slate-500">Cambiar una plantilla no modifica los turnos ya asignados.</p>
+        <p className="text-sm text-slate-600">Cambiar una plantilla no modifica los turnos ya asignados.</p>
         <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button>
       </form>
     </Modal>

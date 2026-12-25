@@ -172,7 +172,7 @@ function ManagerWorked({ employees, branches }: { employees: Option[]; branches:
           Importar fichajes (CSV)
         </button>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-sm text-slate-600">
         Las horas llegan de los fichajes de cada persona (entrada y salida desde el inicio), de un archivo importado o de tu carga manual,
         y se comparan con los turnos publicados.
       </p>
@@ -196,7 +196,7 @@ function MyWorked() {
   return (
     <div className="max-w-3xl space-y-3">
       <MonthNav value={month} onChange={setMonth} />
-      <p className="text-xs text-slate-500">Tus fichajes y las horas que registró el encargado, frente a tus turnos publicados. Si algo no coincide, avisale.</p>
+      <p className="text-sm text-slate-600">Tus fichajes y las horas que registró el encargado, frente a tus turnos publicados. Si algo no coincide, avisale.</p>
       {error && <Alert>No se pudieron cargar tus horas.</Alert>}
       {!sheet ? <p className="text-slate-500">Cargando…</p> : <WorkSheetTable sheet={sheet} editable={false} showName={false} onChange={() => {}} />}
     </div>

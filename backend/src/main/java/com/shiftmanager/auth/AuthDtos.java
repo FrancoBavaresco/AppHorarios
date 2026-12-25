@@ -23,13 +23,13 @@ public final class AuthDtos {
             String password) {}
 
     /** companyId es opcional: elige con cuál de sus empresas iniciar sesión (se valida la membresía). */
-    public record LoginRequest(@NotBlank @Email String email, @NotBlank String password, Long companyId) {}
+    public record LoginRequest(@NotBlank @Email String email, @NotBlank String password, Long companyId, boolean remember) {}
 
     public record TokenResponse(String accessToken, Instant expiresAt, MeResponse me) {}
 
     /** credential: ID token que entrega el botón de Google. password: solo la primera vez (crearla o vincular Google). */
     public record GoogleLoginRequest(@NotBlank @Size(max = 4096) String credential, Long companyId,
-                                     @MaxBytes(72) @Size(max = 72) String password) {}
+                                     @MaxBytes(72) @Size(max = 72) String password, boolean remember) {}
 
     /** Alta de empresa con la cuenta de Google del encargado (nombre y correo salen de Google). */
     public record GoogleRegisterRequest(

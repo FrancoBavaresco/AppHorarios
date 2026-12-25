@@ -74,7 +74,7 @@ export default function SwapsPage() {
         </div>
       ))}
       {proposing && <SwapStartDialog onDone={load} onClose={() => setProposing(false)} />}
-      <p className="text-xs text-slate-500">
+      <p className="text-sm text-slate-600">
         Flujo: vos proponés → tu compañero acepta o rechaza → el encargado aprueba o rechaza → si se aprueba, los turnos se intercambian
         y les llega un aviso a ambos. Podés cancelar mientras esté pendiente.
       </p>

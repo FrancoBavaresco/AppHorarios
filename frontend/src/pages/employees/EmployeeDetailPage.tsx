@@ -213,7 +213,7 @@ export default function EmployeeDetailPage() {
                 <p><span className="font-medium">{actionLabels[h.action] ?? h.action}</span>
                   {h.actorName && <span className="text-slate-500"> · por {h.actorName}</span>}</p>
                 {describe(h.details, h.action) && <p className="text-slate-600">{describe(h.details, h.action)}</p>}
-                <p className="text-xs text-slate-400">{formatDateTime(h.at)}</p>
+                <p className="text-xs text-slate-500">{formatDateTime(h.at)}</p>
               </li>
             ))}
           </ol>
@@ -263,7 +263,7 @@ function TransferDialog({ current, branches, onTransfer, onClose }: {
           {options.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </SelectField>
         <Field label="A partir del" name="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-        <p className="text-xs text-slate-500">Desde esa fecha aparece en los calendarios de la nueva sucursal. Los turnos ya cargados no se mueven.</p>
+        <p className="text-sm text-slate-600">Desde esa fecha aparece en los calendarios de la nueva sucursal. Los turnos ya cargados no se mueven.</p>
         <Button onClick={go} disabled={busy || !branchId}>{busy ? 'Guardando…' : 'Trasladar'}</Button>
       </div>
     </Modal>

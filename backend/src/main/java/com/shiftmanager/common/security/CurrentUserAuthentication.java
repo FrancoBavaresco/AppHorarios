@@ -20,6 +20,9 @@ public class CurrentUserAuthentication extends AbstractAuthenticationToken {
         setAuthenticated(true);
     }
 
+    /** Entró con «Mantener la sesión iniciada». */
+    public boolean remembered() { return Boolean.TRUE.equals(jwt.getClaim(JwtService.CLAIM_REMEMBER)); }
+
     @Override public Object getCredentials() { return jwt; }
     @Override public CurrentUser getPrincipal() { return principal; }
     @Override public String getName() { return String.valueOf(principal.userId()); }

@@ -100,7 +100,7 @@ public class AuthService {
 
         audit.record(company.getId(), user.getId(), "COMPANY_REGISTERED", "Company", company.getId(),
                 Map.of("name", company.getName(), "manager", user.getEmail()));
-        return tokenFor(m);
+        return tokenFor(m, false);
     }
 
     @Transactional
@@ -116,7 +116,7 @@ public class AuthService {
         if (encoder.upgradeEncoding(user.getPasswordHash())) {
             user.setPasswordHash(encoder.encode(req.password()));
         }
-        return enter(user, req.companyId());
+        return enter(user, req.companyId(), req.remember());
     }
 
     /**
@@ -132,7 +132,7 @@ public class AuthService {
         if (!user.isActive()) throw new BadCredentialsException("La cuenta está desactivada.");
         acceptInvitations(user);
         // Primero si puede entrar: a quien espera la aprobación no se le pide la contraseña en vano
-        TokenResponse session = enter(user, req.companyId());
+        TokenResponse session = enter(user, req.companyId(), req.remember());
         secureGoogle(user, id, req.password());
         return session;
     }
@@ -203,7 +203,7 @@ public class AuthService {
         return google.clientId();
     }
 
-    private TokenResponse enter(User user, Long companyId) {
+    private TokenResponse enter(User user, Long companyId, boolean remember) {
         List<Membership> active = memberships.findActiveByUser(user.getId());
         if (active.isEmpty()) {
             var pending = joinRequests.findPendingByUser(user.getId());
@@ -220,14 +220,20 @@ public class AuthService {
                 ? active.getFirst()
                 : active.stream().filter(m -> m.getCompany().getId().equals(companyId)).findFirst()
                         .orElseThrow(() -> new ForbiddenException("No pertenece a esa empresa."));
-        return tokenFor(chosen);
+        return tokenFor(chosen, remember);
     }
 
     @Transactional(readOnly = true)
-    public TokenResponse switchCompany(CurrentUser cu, Long companyId) {
+    public TokenResponse switchCompany(CurrentUser cu, Long companyId, boolean remember) {
         Membership m = memberships.findActive(cu.userId(), companyId)
                 .orElseThrow(() -> new ForbiddenException("No pertenece a esa empresa."));
-        return tokenFor(m);
+        return tokenFor(m, remember);
+    }
+
+    @Transactional(readOnly = true)
+    public TokenResponse refresh(CurrentUser cu, boolean remembered) {
+        if (!remembered) throw new ForbiddenException("Esta sesión no se renueva: volvé a ingresar cuando venza.");
+        return switchCompany(cu, cu.companyId(), true);
     }
 
     @Transactional(readOnly = true)
@@ -239,11 +245,11 @@ public class AuthService {
 
     /** Emite un token para una membresía ya validada por el llamador. */
     public TokenResponse issueFor(Membership m) {
-        return tokenFor(m);
+        return tokenFor(m, false);
     }
 
-    private TokenResponse tokenFor(Membership m) {
-        JwtService.IssuedToken t = jwt.issue(m);
+    private TokenResponse tokenFor(Membership m, boolean remember) {
+        JwtService.IssuedToken t = jwt.issue(m, remember);
         return new TokenResponse(t.token(), t.expiresAt(), meFor(m));
     }
 
