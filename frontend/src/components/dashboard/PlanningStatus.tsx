@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { BranchPlan, DashboardKpis, DashboardPerson, MonthStatus } from '../../types/dashboard'
-import { monthName } from '../../utils/dates'
+import { monthName, pad } from '../../utils/dates'
 import { Panel, ProgressBar, StatusPill } from './Panel'
 
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0)
@@ -32,7 +32,7 @@ function BranchRow({ p }: { p: BranchPlan }) {
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {p.months.map((m) => <MonthChip key={`${m.year}-${m.month}`} m={m} />)}
         {target && (
-          <Link to={target.scheduleId ? `/schedules/${target.scheduleId}` : `/branches/${p.branchId}`}
+          <Link to={target.scheduleId ? `/schedules/${target.scheduleId}` : `/schedules?month=${target.year}-${pad(target.month)}`}
                 className="ml-auto text-sm font-medium text-indigo-600 hover:underline">
             {target.scheduleId ? (target.status === 'PUBLISHED' ? 'Modificar' : 'Completar y publicar') : 'Crear calendario'}
           </Link>
@@ -49,7 +49,7 @@ export default function PlanningStatus({ k, planning, unscheduled }: { k: Dashbo
   const without = k.staffToPlan - k.staffWithPublished - k.staffWithDraftOnly
 
   return (
-    <Panel title="Estado de planificación" subtitle="Personal con turnos publicados en el período" link="/branches" linkLabel="Ir a horarios">
+    <Panel title="Estado de planificación" subtitle="Personal con turnos publicados en el período" link="/schedules" linkLabel="Ir a horarios">
       {k.staffToPlan === 0 ? (
         k.activeEmployees + k.invited > 0
           ? <p className="text-sm text-slate-500">Nadie con horario fijo para planificar en este período. Quien rota (franqueros, refuerzos, a prueba) se cuenta cuando tiene turnos.</p>

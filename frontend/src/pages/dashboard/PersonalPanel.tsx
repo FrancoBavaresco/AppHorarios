@@ -86,7 +86,7 @@ export default function PersonalPanel() {
           <li className="flex justify-between"><span>Enviadas pendientes</span>
             <span className="font-semibold text-slate-600">{waiting.length}</span></li>
         </ul>
-        <p className="mt-3 text-xs text-slate-500">Para proponer uno, tocá un turno tuyo en «Mi horario» o uno de un compañero en «Compañeros».</p>
+        <p className="mt-3 text-xs text-slate-500">Para proponer uno, entrá en <Link to="/swaps" className="font-medium text-indigo-600 hover:underline">Intercambios</Link> o tocá un turno en «Mi horario» o «Compañeros».</p>
       </Card>
     </div>
   )

@@ -16,7 +16,7 @@ import { branchesApi } from '../../services/branches'
 import { schedulesApi } from '../../services/schedules'
 import type { Branch } from '../../types/branch'
 import type { AuditEntry, BatchItem, Issue, PlanEmployee, ScheduleDetail, Shift, ShiftInput, ShiftType, VersionSummary } from '../../types/schedule'
-import { addDays, daysOfMonth, mondayOf, monthLabel, shortDate, weekdayShort } from '../../utils/dates'
+import { addDays, daysOfMonth, mondayOf, monthLabel, pad, shortDate, weekdayShort } from '../../utils/dates'
 import { formatDateTime } from '../../utils/format'
 import { actionLabels, describeChange } from '../../utils/history'
 import { StatusPill } from '../branches/BranchSchedules'
@@ -246,7 +246,7 @@ export default function ScheduleEditorPage() {
 
   return (
     <div className="space-y-4">
-      <Link to={`/branches/${schedule.branchId}`} className="text-sm text-indigo-600 hover:underline">← {schedule.branchName}</Link>
+      <Link to={`/schedules?month=${schedule.year}-${pad(schedule.month)}`} className="text-sm text-indigo-600 hover:underline">← Horarios</Link>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{monthLabel(schedule.year, schedule.month)} <span className="font-normal text-slate-500">· {schedule.branchName}</span></h1>
         <StatusPill s={schedule} />
