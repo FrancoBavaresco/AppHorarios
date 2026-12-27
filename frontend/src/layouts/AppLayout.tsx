@@ -34,6 +34,7 @@ const EMPLOYEE_MENU: MenuGroup[] = [
 
 /** Sección actual para el botón del menú en pantallas chicas (la ruta más larga que coincide). */
 function currentLabel(groups: MenuGroup[], path: string) {
+  if (path === '/account') return 'Mi cuenta'
   const all = groups.flatMap((g) => g.items)
   const hit = all.filter(([to]) => to === '/' ? path === '/' : path === to || path.startsWith(to + '/'))
     .sort((a, b) => b[0].length - a[0].length)[0]
@@ -95,7 +96,10 @@ export default function AppLayout() {
             <div className="ml-auto flex shrink-0 items-center text-base sm:gap-3">
               <ThemeToggle />
               <NotificationBell onDark />
-              <span className="hidden font-semibold text-header-text sm:inline">{me.firstName} {me.lastName}</span>
+              <NavLink to="/account" title="Mi cuenta" aria-label={`Mi cuenta (${me.firstName} ${me.lastName})`}
+                       className="hidden items-center gap-1.5 rounded-md px-2 py-1 font-semibold text-header-text hover:bg-header-text/15 sm:inline-flex">
+                <Icon name="user" className="h-4 w-4" />{me.firstName} {me.lastName}
+              </NavLink>
               <button onClick={logout} className="rounded-md px-2 py-1 font-semibold text-header-text/90 max-sm:min-h-11 hover:bg-header-text/15 hover:text-header-text">Salir</button>
             </div>
           </div>
@@ -128,6 +132,10 @@ export default function AppLayout() {
                       </div>
                     </div>
                   ))}
+                  <NavLink to="/account" onClick={() => setMenuOpen(false)}
+                           className="col-span-full flex min-h-11 items-center gap-2 rounded-md border border-slate-300 px-3 text-[15px] font-semibold">
+                    <Icon name="user" className="h-5 w-5 text-indigo-600" />Mi cuenta<span className="truncate font-normal text-slate-600">{me.firstName} {me.lastName}</span>
+                  </NavLink>
                   {installHow && (
                     <button type="button" onClick={() => { setMenuOpen(false); if (installHow === 'ios') setIosHelp(true); else install() }}
                             className="flex min-h-11 items-center gap-2 rounded-md border border-slate-300 px-3 text-left text-[15px] font-semibold col-span-full">
