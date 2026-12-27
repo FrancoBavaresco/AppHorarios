@@ -109,6 +109,7 @@ function RequestRow({ request: r, branches, onDone, onError }: {
   const isOwner = useAuth().me?.role === 'OWNER'
   const [branchId, setBranchId] = useState<number | ''>(branches[0]?.id ?? '')
   const [role, setRole] = useState<Role>('EMPLOYEE')
+  const [hours, setHours] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function act(fn: () => Promise<unknown>) {
@@ -138,8 +139,19 @@ function RequestRow({ request: r, branches, onDone, onError }: {
           <option value="EMPLOYEE">Empleado</option>
           {isOwner && <option value="MANAGER">Encargado</option>}
         </select>
+        {role === 'EMPLOYEE' && (
+          <label className="flex items-center gap-1.5 text-xs text-slate-600">
+            Horas por semana
+            <input type="number" inputMode="decimal" min={0} max={168} step="0.5" value={hours} placeholder="Ej. 40"
+                   onChange={(e) => setHours(e.target.value)}
+                   className="w-20 rounded-md border border-slate-300 bg-surface px-2 py-1 text-xs" />
+          </label>
+        )}
         <button type="button" disabled={busy}
-                onClick={() => act(() => joinAdminApi.approve(r.id, { role, branchId: branchId === '' ? undefined : branchId }))}
+                onClick={() => act(() => joinAdminApi.approve(r.id, {
+                  role, branchId: branchId === '' ? undefined : branchId,
+                  weeklyHours: role === 'EMPLOYEE' && hours !== '' ? Number(hours) : undefined,
+                }))}
                 className="rounded-md bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">
           Aprobar
         </button>

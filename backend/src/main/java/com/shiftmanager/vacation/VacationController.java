@@ -52,13 +52,20 @@ public class VacationController {
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasRole('MANAGER')")
     public VacationResponse approve(@PathVariable Long id, @Valid @RequestBody(required = false) ReviewRequest req) {
-        return service.review(currentUser.get(), id, true, req == null ? null : req.comment());
+        return service.review(currentUser.get(), id, true, req == null ? null : req.comment(), req != null && req.freeShifts());
     }
 
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasRole('MANAGER')")
     public VacationResponse reject(@PathVariable Long id, @Valid @RequestBody(required = false) ReviewRequest req) {
-        return service.review(currentUser.get(), id, false, req == null ? null : req.comment());
+        return service.review(currentUser.get(), id, false, req == null ? null : req.comment(), false);
+    }
+
+    /** Vacaciones ya aprobadas que quedaron con turnos encima: los deja vacantes. */
+    @PostMapping("/{id}/free-shifts")
+    @PreAuthorize("hasRole('MANAGER')")
+    public VacationResponse freeShifts(@PathVariable Long id) {
+        return service.freeShifts(currentUser.get(), id);
     }
 
     @GetMapping("/periods")

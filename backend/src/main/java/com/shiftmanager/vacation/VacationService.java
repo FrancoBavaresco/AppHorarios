@@ -49,10 +49,13 @@ public class VacationService {
     private final AuditService audit;
     private final NotificationService notifications;
     private final JdbcTemplate db;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public VacationService(VacationPeriodRepository periods, VacationRequestRepository requests, MembershipRepository memberships,
                            BranchService branchService, BranchRepository branches, ShiftRepository shifts, UserRepository users,
-                           SchedulingSupport support, AuditService audit, NotificationService notifications, JdbcTemplate db) {
+                           SchedulingSupport support, AuditService audit, NotificationService notifications, JdbcTemplate db,
+                           org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.periods = periods;
         this.requests = requests;
         this.memberships = memberships;
@@ -197,7 +200,7 @@ public class VacationService {
     }
 
     @Transactional
-    public VacationResponse review(CurrentUser cu, Long id, boolean approve, String comment) {
+    public VacationResponse review(CurrentUser cu, Long id, boolean approve, String comment, boolean freeShifts) {
         VacationRequest r = find(cu, id);
         if (r.getStatus() != Status.PENDING) throw new ConflictException("El pedido ya fue resuelto.");
         if (approve) {
@@ -206,13 +209,47 @@ public class VacationService {
         }
         r.review(approve, cu.userId(), blankToNull(comment));
         Map<String, Object> d = details(r);
+        int freed = approve && freeShifts ? free(cu, r) : 0;
+        if (freed > 0) d.put("freedShifts", freed);
         if (r.getReviewComment() != null) d.put("comment", r.getReviewComment());
         audit.record(cu.companyId(), cu.userId(), approve ? "VACATION_APPROVED" : "VACATION_REJECTED", ENTITY, r.getId(), d);
         notifications.notify(cu.companyId(), List.of(r.getMembership().getUser().getId()),
                 approve ? NotificationType.VACATION_APPROVED : NotificationType.VACATION_REJECTED,
                 approve ? "Se aprobaron tus vacaciones" : "Se rechazó tu pedido de vacaciones",
-                summary(r) + (r.getReviewComment() == null ? "" : " — " + r.getReviewComment()), ENTITY, r.getId());
+                summary(r) + (freed > 0 ? ". Ya no tenés turnos esos días" : "") + (r.getReviewComment() == null ? "" : " — " + r.getReviewComment()), ENTITY, r.getId());
         return toResponse(cu, r, Map.of());
+    }
+
+    /** Deja vacantes los turnos que quedaron encima de unas vacaciones ya aprobadas. */
+    @Transactional
+    public VacationResponse freeShifts(CurrentUser cu, Long id) {
+        VacationRequest r = find(cu, id);
+        if (r.getStatus() != Status.APPROVED) throw new ConflictException("Las vacaciones no están aprobadas.");
+        int freed = free(cu, r);
+        if (freed > 0) {
+            Map<String, Object> d = details(r);
+            d.put("freedShifts", freed);
+            audit.record(cu.companyId(), cu.userId(), "VACATION_SHIFTS_FREED", ENTITY, r.getId(), d);
+            notifications.notify(cu.companyId(), List.of(r.getMembership().getUser().getId()), NotificationType.VACATION_APPROVED,
+                    "Ya no tenés turnos en tus vacaciones", summary(r), ENTITY, r.getId());
+        }
+        return toResponse(cu, r, Map.of());
+    }
+
+    /** Libera los turnos sin empezar de esos días (ShiftService) y dice cuántos eran. */
+    private int free(CurrentUser cu, VacationRequest r) {
+        Long member = r.getMembership().getId();
+        memberships.lock(member);
+        int count = shiftsInRange(cu, r);
+        if (count > 0) events.publishEvent(new VacationShiftsFreed(cu, member, r.getStartsOn(), r.getEndsOn()));
+        return count;
+    }
+
+    private int shiftsInRange(CurrentUser cu, VacationRequest r) {
+        LocalDate today = today(cu);
+        java.time.Instant now = java.time.Instant.now();
+        return (int) shifts.findLiveForMember(r.getMembership().getId(), r.getStartsOn(), r.getEndsOn()).stream()
+                .filter(x -> x.isDayOff() ? !x.getWorkDate().isBefore(today) : x.getStartsAt().isAfter(now)).count();
     }
 
     /** El empleado cancela su pedido pendiente; el encargado puede anular uno pendiente o aprobado. */
@@ -352,7 +389,7 @@ public class VacationService {
         String reviewer = r.getReviewedBy() == null ? null : names.containsKey(r.getReviewedBy()) ? names.get(r.getReviewedBy())
                 : users.findById(r.getReviewedBy()).map(u -> u.getFirstName() + " " + u.getLastName()).orElse(null);
         int inRange = cu.isManager() && r.isOpen()
-                ? shifts.findLiveForMember(r.getMembership().getId(), r.getStartsOn(), r.getEndsOn()).size() : 0;
+                ? shiftsInRange(cu, r) : 0;
         return new VacationResponse(r.getId(), r.getMembership().getId(), name(r.getMembership()), r.getBranch().getId(),
                 r.getBranch().getName(), r.getPeriod().getId(), r.getPeriod().getName(), r.getStartsOn(), r.getEndsOn(),
                 r.days(), r.getStatus().name(), r.getNote(), r.getReviewComment(), reviewer, r.getReviewedAt(),

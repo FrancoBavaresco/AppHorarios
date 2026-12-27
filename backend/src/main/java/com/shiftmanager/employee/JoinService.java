@@ -15,8 +15,12 @@ import com.shiftmanager.company.Company;
 import com.shiftmanager.company.CompanyRepository;
 import com.shiftmanager.employee.EmployeeDtos.CreateEmployeeRequest;
 import com.shiftmanager.employee.EmployeeDtos.EmployeeResponse;
+import com.shiftmanager.employee.EmployeeDtos.WorkData;
 import com.shiftmanager.notification.NotificationService;
 import com.shiftmanager.notification.NotificationType;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -25,6 +29,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +52,10 @@ public class JoinService {
     /** status PENDING: espera aprobación; MEMBER: ya pertenecía a la empresa (token para entrar). */
     public record JoinResult(String status, String companyName, String email, TokenResponse token) {}
     public record JoinRequestResponse(Long id, String firstName, String lastName, String email, String via, Instant createdAt) {}
-    public record ApproveRequest(Role role, Long branchId) {}
+    public record ApproveRequest(Role role, Long branchId,
+                                 @DecimalMin(value = "0", message = "No puede ser negativo")
+                                 @DecimalMax(value = "168", message = "Una semana tiene 168 horas")
+                                 @Digits(integer = 3, fraction = 2) BigDecimal weeklyHours) {}
 
     private static final String INVALID = "El link para unirse no es válido o fue desactivado. Pedile uno nuevo a tu encargado.";
     static final String ENTITY = "JoinRequest";
@@ -183,8 +191,10 @@ public class JoinService {
         JoinRequest r = pendingRequest(cu, id);
         User u = r.getUser();
         if (!u.isActive()) throw new ConflictException("La cuenta de esa persona está desactivada.");
+        WorkData work = req == null || req.weeklyHours() == null ? null
+                : new WorkData(null, null, null, null, req.weeklyHours(), null, null, null);
         EmployeeResponse created = employees.createAccepted(cu, new CreateEmployeeRequest(u.getFirstName(), u.getLastName(),
-                u.getEmail(), req == null ? null : req.role(), null, req == null ? null : req.branchId())).employee();
+                u.getEmail(), req == null ? null : req.role(), work, req == null ? null : req.branchId())).employee();
         r.review(true, cu.userId(), Instant.now());
         audit.record(cu.companyId(), cu.userId(), "JOIN_APPROVED", ENTITY, r.getId(), Map.of("email", u.getEmail()));
         notifications.notify(cu.companyId(), List.of(u.getId()), NotificationType.JOIN_APPROVED,

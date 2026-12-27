@@ -116,6 +116,33 @@ class VacationIntegrationTest {
         // Ya aprobadas: no se le pueden asignar turnos esos días
         call(post("/api/schedules/" + sched + "/shifts"), owner, shift.formatted(luzId, "2030-01-13", type)).andExpect(status().isConflict());
 
+        // Quedó un turno encima de vacaciones aprobadas: el encargado lo libera después
+        call(post("/api/vacations/" + luzReq + "/free-shifts"), luzT, null).andExpect(status().isForbidden());
+        call(post("/api/vacations/" + luzReq + "/free-shifts"), owner, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.shiftsInRange").value(0));
+        call(get("/api/schedules/" + sched), owner, null)
+                .andExpect(jsonPath("$.shifts[?(@.workDate == '2030-01-12')].membershipId").value((Object) null));
+
+        // Al aprobar liberando: publicado, los turnos de esos días quedan vacantes, los francos se quitan y el resto sigue
+        long betoId = beto.get("employee").get("id").asLong();
+        for (String day : List.of("2030-01-20", "2030-01-22", "2030-01-31")) {
+            call(post("/api/schedules/" + sched + "/shifts"), owner, shift.formatted(betoId, day, type)).andExpect(status().isCreated());
+        }
+        call(post("/api/schedules/" + sched + "/shifts"), owner, "{\"membershipId\":%d,\"workDate\":\"2030-01-23\",\"dayOff\":true}"
+                .formatted(betoId)).andExpect(status().isCreated());
+        call(post("/api/schedules/" + sched + "/publish"), owner, "{}").andExpect(status().isOk());
+        call(post("/api/vacations/" + betoReq + "/free-shifts"), owner, null).andExpect(status().isConflict());   // pendiente
+        call(post("/api/vacations/" + betoReq + "/approve"), owner, "{\"freeShifts\":true}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED")).andExpect(jsonPath("$.shiftsInRange").value(0));
+        List<String> left = new ArrayList<>();
+        body(call(get("/api/calendar?from=2030-01-01&to=2030-01-31&mine=true"), betoT, null)).get("shifts")
+                .forEach(x -> left.add(x.get("workDate").asString()));
+        assertThat(left).containsExactly("2030-01-20", "2030-01-31");
+        assertThat(call(get("/api/notifications"), betoT, null).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .contains("Ya no tenés turnos esos días");
+        call(post("/api/vacations/" + betoReq + "/cancel"), owner, null).andExpect(jsonPath("$.status").value("CANCELLED"));
+        betoReq = body(ask(betoT, period, "2030-02-10", "2030-02-12").andExpect(status().isCreated())).get("id").asLong();
+
         // Cancelar: el empleado solo lo pendiente; el encargado también lo aprobado
         call(post("/api/vacations/" + luzReq + "/cancel"), luzT, null).andExpect(status().isConflict());
         call(post("/api/vacations/" + betoReq + "/cancel"), luzT, null).andExpect(status().isNotFound());

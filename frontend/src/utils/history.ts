@@ -17,6 +17,7 @@ export const actionLabels: Record<string, string> = {
   VACATION_CAPACITY_UPDATED: 'Cupo de vacaciones cambiado',
   VACATION_REQUESTED: 'Vacaciones pedidas',
   VACATION_APPROVED: 'Vacaciones aprobadas',
+  VACATION_SHIFTS_FREED: 'Turnos liberados por vacaciones',
   VACATION_REJECTED: 'Vacaciones rechazadas',
   VACATION_CANCELLED: 'Vacaciones canceladas',
   COMPANY_BRANDING_UPDATED: 'Colores de la empresa cambiados',

@@ -15,7 +15,9 @@ export const vacationsApi = {
     if (f.branchId) p.set('branchId', String(f.branchId))
     return api<Vacation[]>(`/vacations?${p}`)
   },
-  approve: (id: number, comment: string) => api<Vacation>(`/vacations/${id}/approve`, { method: 'POST', body: json({ comment }) }),
+  approve: (id: number, comment: string, freeShifts: boolean) =>
+    api<Vacation>(`/vacations/${id}/approve`, { method: 'POST', body: json({ comment, freeShifts }) }),
+  freeShifts: (id: number) => api<Vacation>(`/vacations/${id}/free-shifts`, { method: 'POST' }),
   reject: (id: number, comment: string) => api<Vacation>(`/vacations/${id}/reject`, { method: 'POST', body: json({ comment }) }),
   periods: () => api<VacationPeriod[]>('/vacations/periods'),
   createPeriod: (input: PeriodInput) => api<VacationPeriod>('/vacations/periods', { method: 'POST', body: json(input) }),
