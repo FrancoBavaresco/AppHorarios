@@ -24,14 +24,15 @@ public final class VacationDtos {
     public record CreateRequest(@NotNull Long periodId, @NotNull LocalDate startsOn, @NotNull LocalDate endsOn,
                                 @Size(max = 500) String note) {}
 
-    public record ReviewRequest(@Size(max = 500) String comment) {}
+    /** freeShifts: al aprobar, dejar vacantes los turnos que la persona ya tenía esos días. */
+    public record ReviewRequest(@Size(max = 500) String comment, boolean freeShifts) {}
 
     public record CapacityRequest(@NotNull @Min(1) @Max(50) Integer maxOnVacation) {}
 
     public record CapacityResponse(Long branchId, String branchName, int maxOnVacation) {}
 
     /**
-     * Pedido de vacaciones. shiftsInRange: turnos que la persona ya tiene esos días (solo para el encargado, para
+     * Pedido de vacaciones. shiftsInRange: turnos sin empezar que la persona ya tiene esos días (solo para el encargado, para
      * avisar antes de aprobar).
      */
     public record VacationResponse(Long id, Long membershipId, String employeeName, Long branchId, String branchName,

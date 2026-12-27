@@ -17,6 +17,7 @@ export default function VacationItem({ v, manager, onChange }: { v: Vacation; ma
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [freeShifts, setFreeShifts] = useState(true)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const st = vacationStatus[v.status]
   const open = v.status === 'PENDING' || v.status === 'APPROVED'
@@ -53,10 +54,20 @@ export default function VacationItem({ v, manager, onChange }: { v: Vacation; ma
       </div>
 
       {manager && open && v.shiftsInRange > 0 && (
-        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          {v.employeeName.split(' ')[0]} ya tiene {v.shiftsInRange === 1 ? 'un turno' : `${v.shiftsInRange} turnos`} esos días.
-          {v.status === 'PENDING' ? ' Si aprobás, quedan marcados como alerta en la planilla para que los reasignes.' : ' Reasignalos desde la planilla (figuran en Alertas).'}
-        </p>
+        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p>{v.employeeName.split(' ')[0]} {v.status === 'PENDING' ? 'ya' : 'todavía'} tiene {v.shiftsInRange === 1 ? 'un turno' : `${v.shiftsInRange} turnos`} esos días.</p>
+          {v.status === 'PENDING' ? (
+            <label className="mt-1 flex items-center gap-2 font-medium max-sm:min-h-11">
+              <input type="checkbox" checked={freeShifts} onChange={(e) => setFreeShifts(e.target.checked)} className="h-4 w-4 shrink-0" />
+              {v.shiftsInRange === 1 ? 'Al aprobar, dejar ese turno vacante' : 'Al aprobar, dejar esos turnos vacantes'}
+            </label>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => run(() => vacationsApi.freeShifts(v.id))}
+                    className="mt-2 rounded-md border border-amber-200 bg-surface px-3 py-1.5 font-semibold max-sm:min-h-11 disabled:opacity-50">
+              {v.shiftsInRange === 1 ? 'Dejarlo vacante' : 'Dejarlos vacantes'}
+            </button>
+          )}
+        </div>
       )}
       {error && <div className="mt-3"><Alert>{error}</Alert></div>}
 
@@ -64,7 +75,7 @@ export default function VacationItem({ v, manager, onChange }: { v: Vacation; ma
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder="Comentario (opcional)"
                  className="min-w-48 flex-1 rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm" />
-          <button type="button" disabled={busy} onClick={() => run(() => vacationsApi.approve(v.id, comment))}
+          <button type="button" disabled={busy} onClick={() => run(() => vacationsApi.approve(v.id, comment, freeShifts && v.shiftsInRange > 0))}
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Aprobar</button>
           <button type="button" disabled={busy} onClick={() => run(() => vacationsApi.reject(v.id, comment))}
                   className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Rechazar</button>

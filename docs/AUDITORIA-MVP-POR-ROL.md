@@ -1,5 +1,7 @@
 # Auditoría del MVP por rol — 27/12/2026
 
+**Hecho el 27/12/2026:** M1, M9, M10 y M11. Lo demás sigue pendiente.
+
 Recorrido completo en la copia local con una empresa nueva: dueño, encargado, tres empleados y un franquero, en dos sucursales.
 
 - Circuito completo por la API: **104 comprobaciones, 104 bien** (incluye permisos por rol y separación entre empresas).

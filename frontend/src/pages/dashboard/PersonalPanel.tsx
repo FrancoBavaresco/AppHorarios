@@ -39,7 +39,8 @@ export default function PersonalPanel() {
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-3"><NextShiftHero view={next} types={types} later={later?.next ?? null} /></div>
       <UpcomingVacation />
-      <Card className="lg:col-span-3">
+      {/* Sin ningún turno publicado, la tarjeta de arriba ya lo dice */}
+      {!(next && later && upcoming.length === 0 && !later.next) && <Card className="lg:col-span-3">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-semibold">Tus próximos turnos</h2>
           <Link to="/my-schedule" className="text-sm font-medium link">Ver mi horario</Link>
@@ -73,7 +74,7 @@ export default function PersonalPanel() {
             })}
           </ul>
         )}
-      </Card>
+      </Card>}
       <ClockCard />
       <Card className="lg:col-span-3">
         <div className="mb-3 flex items-center justify-between">

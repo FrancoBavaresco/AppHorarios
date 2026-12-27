@@ -113,7 +113,8 @@ class JoinLinkIntegrationTest {
         long id = list.get(0).get("id").asLong();
 
         // Un empleado no puede gestionar el link ni las solicitudes
-        long empId = body(call(post("/api/join-requests/" + id + "/approve"), mgr, "{}").andExpect(status().isOk())
+        long empId = body(call(post("/api/join-requests/" + id + "/approve"), mgr, "{\"weeklyHours\":36}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.weeklyHours").value(36))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.email").value(ana))).get("id").asLong();
         call(post("/api/join-requests/" + id + "/approve"), mgr, "{}").andExpect(status().isConflict());
