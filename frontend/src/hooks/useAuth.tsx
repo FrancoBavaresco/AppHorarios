@@ -24,6 +24,8 @@ interface AuthState {
   switchCompany: (companyId: number) => Promise<void>
   /** Adopta una sesión emitida por otro flujo (p. ej. aceptar invitación). */
   adopt: (r: TokenResponse) => void
+  /** Refleja en la app el nombre que la persona acaba de guardar en «Mi cuenta». */
+  rename: (firstName: string, lastName: string) => void
   logout: () => void
 }
 
@@ -93,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     logout,
     adopt: accept,
+    rename: (firstName, lastName) => setMe((m) => m && { ...m, firstName, lastName }),
     login: async (email, password, remember) =>
       accept(await api<TokenResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, remember }) })),
     loginWithGoogle: async (credential, remember, password) =>

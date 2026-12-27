@@ -5,6 +5,7 @@ import com.shiftmanager.common.validation.ValidTimeZone;
 import com.shiftmanager.employee.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -42,6 +43,19 @@ public final class AuthDtos {
     public record AuthConfig(String googleClientId, boolean passwordReset) {}
 
     public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 254) String email) {}
+
+    /** «Mi cuenta». phone es el de la empresa activa; hasPassword false = cuenta vieja que solo usa Google. */
+    public record AccountResponse(String email, String firstName, String lastName, String phone, boolean hasPassword) {}
+
+    public record AccountRequest(
+            @NotBlank @Size(max = 100) String firstName,
+            @NotBlank @Size(max = 100) String lastName,
+            @Size(max = 40) @Pattern(regexp = "^[0-9+()\\-\\s]*$", message = "Teléfono inválido") String phone) {}
+
+    public record ChangePasswordRequest(
+            @NotBlank @Size(max = 200) String currentPassword,
+            @NotBlank @MaxBytes(72) @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres")
+            String newPassword) {}
 
     public record CompanyOption(Long companyId, String name, Role role) {}
 
