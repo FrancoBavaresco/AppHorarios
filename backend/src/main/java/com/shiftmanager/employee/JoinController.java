@@ -72,7 +72,7 @@ public class JoinController {
 
     @PostMapping("/join-requests/{id}/approve")
     @PreAuthorize("hasRole('MANAGER')")
-    public EmployeeResponse approve(@PathVariable Long id, @RequestBody(required = false) ApproveRequest req) {
+    public EmployeeResponse approve(@PathVariable Long id, @Valid @RequestBody(required = false) ApproveRequest req) {
         return service.approve(currentUser.get(), id, req);
     }
 

@@ -195,11 +195,21 @@ public class ShiftService {
      */
     @org.springframework.context.event.EventListener
     public void onEmployeeDeactivated(com.shiftmanager.employee.EmployeeDeactivated e) {
-        CurrentUser cu = e.by();
+        LocalDate today = LocalDate.now(support.zone(e.by().companyId()));
+        vacate(e.by(), e.membershipId(), today, today.plusYears(10), "uno de los empleados fue dado de baja");
+    }
+
+    /** Vacaciones aprobadas: los turnos de esos días quedan vacantes, con las mismas reglas que la baja. */
+    @org.springframework.context.event.EventListener
+    public void onVacationShiftsFreed(com.shiftmanager.vacation.VacationShiftsFreed e) {
+        vacate(e.by(), e.membershipId(), e.from(), e.to(), "uno de los empleados va a estar de vacaciones");
+    }
+
+    private void vacate(CurrentUser cu, Long membershipId, LocalDate from, LocalDate to, String reason) {
         ZoneId zone = support.zone(cu.companyId());
         Instant now = Instant.now();
         LocalDate today = LocalDate.now(zone);
-        for (Shift shift : shifts.findLiveForMember(e.membershipId(), today, today.plusYears(10))) {
+        for (Shift shift : shifts.findLiveForMember(membershipId, from.isBefore(today) ? today : from, to)) {
             Schedule s = support.schedule(cu, shift.getScheduleId());
             if (shift.isDayOff()) {
                 removeShift(cu, s, zone, shift.getId());
@@ -211,7 +221,7 @@ public class ShiftService {
                     shift.getBreakStartsAt(), shift.getBreakEndsAt(), false, shift.getNotes(), cu.userId());
             if (!s.isPublished()) continue;
             shift.markModified();
-            events.publishEvent(new ShiftChangedEvent(cu.companyId(), shift.getId(), "uno de los empleados fue dado de baja"));
+            events.publishEvent(new ShiftChangedEvent(cu.companyId(), shift.getId(), reason));
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("shiftId", shift.getId());
             details.put("before", before);

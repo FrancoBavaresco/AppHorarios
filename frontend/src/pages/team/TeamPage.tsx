@@ -116,11 +116,11 @@ export default function TeamPage() {
           ))}
         </div>
         <div className="flex items-center gap-1">
-          <button className="rounded-md border border-slate-300 bg-surface px-2 py-2" aria-label="Anterior" onClick={() => move(-1)}>‹</button>
+          <button className="rounded-md border border-slate-300 bg-surface px-2 py-2 max-sm:min-h-11 max-sm:min-w-11" aria-label="Anterior" onClick={() => move(-1)}>‹</button>
           <span className="min-w-32 px-1 text-center font-medium">
             {period === 'month' ? monthLabel(ym.year, ym.month) : `${shortDate(from)} – ${shortDate(to)}`}
           </span>
-          <button className="rounded-md border border-slate-300 bg-surface px-2 py-2" aria-label="Siguiente" onClick={() => move(1)}>›</button>
+          <button className="rounded-md border border-slate-300 bg-surface px-2 py-2 max-sm:min-h-11 max-sm:min-w-11" aria-label="Siguiente" onClick={() => move(1)}>›</button>
           <button className="ml-1 link" onClick={goToday}>Hoy</button>
         </div>
       </div>

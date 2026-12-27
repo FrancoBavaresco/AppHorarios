@@ -54,6 +54,7 @@ public class EmployeeProfile extends AuditedEntity {
     public String getEmployeeCode() { return employeeCode; }
     public String getPosition() { return position; }
     public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
     public LocalDate getHireDate() { return hireDate; }
     public BigDecimal getWeeklyHours() { return weeklyHours; }
     public String getNotes() { return notes; }

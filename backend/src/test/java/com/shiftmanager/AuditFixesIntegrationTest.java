@@ -269,6 +269,48 @@ class AuditFixesIntegrationTest {
         call(post("/api/auth/login"), null, "{\"email\":\"%s\",\"password\":\"nueva-clave-1\"}".formatted(email)).andExpect(status().isOk());
     }
 
+    @Test
+    void eachPersonEditsTheirOwnAccount() throws Exception {
+        Person ana = hire("Cuenta", "EMPLOYEE");
+        call(get("/api/account"), null, null).andExpect(status().isUnauthorized());
+        call(get("/api/account"), ana.token(), null).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(ana.email()))
+                .andExpect(jsonPath("$.phone").isEmpty()).andExpect(jsonPath("$.hasPassword").value(true));
+        call(put("/api/account"), ana.token(), "{\"firstName\":\" \",\"lastName\":\"X\",\"phone\":\"abc\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.firstName").exists()).andExpect(jsonPath("$.errors.phone").exists());
+        call(put("/api/account"), ana.token(), "{\"firstName\":\"Anita\",\"lastName\":\"Paz\",\"phone\":\"11 5555-1234\"}").andExpect(status().isOk());
+        call(get("/api/me"), ana.token(), null).andExpect(jsonPath("$.firstName").value("Anita"));
+        call(get("/api/employees/" + ana.id()), owner, null).andExpect(jsonPath("$.phone").value("11 5555-1234")).andExpect(jsonPath("$.lastName").value("Paz"));
+        call(get("/api/employees/" + ana.id() + "/history"), owner, null).andExpect(jsonPath("$[0].action").value("EMPLOYEE_UPDATED"));
+    }
+
+    @Test
+    void changingThePasswordAsksForTheCurrentOneAndClosesOtherSessions() throws Exception {
+        Person ana = hire("Clave", "EMPLOYEE");
+        String login = "{\"email\":\"" + ana.email() + "\",\"password\":\"%s\",\"remember\":true}";
+        String change = "{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}";
+        String token = body(call(post("/api/auth/login"), null, login.formatted(PASSWORD))).get("accessToken").asString();
+        // Un error no cierra la sesión (400, no 401)
+        call(post("/api/account/password"), token, change.formatted("otra-cosa-1", "nueva-clave-1")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("La contraseña actual no es correcta."));
+        call(post("/api/account/password"), token, change.formatted(PASSWORD, "corta")).andExpect(status().isBadRequest());
+        call(post("/api/account/password"), token, change.formatted(PASSWORD, PASSWORD)).andExpect(status().isBadRequest());
+        call(get("/api/me"), token, null).andExpect(status().isOk());
+
+        Thread.sleep(1100); // las sesiones se comparan a segundos
+        JsonNode fresh = body(call(post("/api/account/password"), token, change.formatted(PASSWORD, "nueva-clave-1")).andExpect(status().isOk()));
+        assertThat(days(fresh, true)).isEqualTo(30); // conserva «mantener la sesión»
+        call(get("/api/me"), fresh.get("accessToken").asString(), null).andExpect(status().isOk());
+        call(get("/api/me"), token, null).andExpect(status().isUnauthorized());
+        call(get("/api/me"), ana.token(), null).andExpect(status().isUnauthorized());
+        call(post("/api/auth/login"), null, login.formatted(PASSWORD)).andExpect(status().isUnauthorized());
+        call(post("/api/auth/login"), null, login.formatted("nueva-clave-1")).andExpect(status().isOk());
+
+        // Probar contraseñas desde una sesión abierta también tiene freno
+        String now = fresh.get("accessToken").asString();
+        for (int i = 0; i < 5; i++) call(post("/api/account/password"), now, change.formatted("mala-" + i, "nueva-clave-2")).andExpect(status().isBadRequest());
+        call(post("/api/account/password"), now, change.formatted("nueva-clave-1", "nueva-clave-2")).andExpect(status().isTooManyRequests());
+    }
+
     /** Días hasta que vence y si es de las que se mantienen. */
     private long days(JsonNode session, boolean remembered) throws Exception {
         String[] parts = session.get("accessToken").asString().split("\\.");

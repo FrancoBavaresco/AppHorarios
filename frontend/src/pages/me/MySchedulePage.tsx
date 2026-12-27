@@ -120,11 +120,11 @@ export default function MySchedulePage() {
           ))}
         </div>
         <div className="flex items-center gap-1 text-sm">
-          <button className="rounded-md border border-slate-300 bg-surface px-2 py-1" aria-label="Anterior" onClick={() => move(-1)}>‹</button>
+          <button className="rounded-md border border-slate-300 bg-surface px-2 py-1 max-sm:min-h-11 max-sm:min-w-11" aria-label="Anterior" onClick={() => move(-1)}>‹</button>
           <span className="min-w-36 px-1 text-center font-medium">
             {view === 'month' ? monthLabel(ym.year, ym.month) : `${shortDate(week)} – ${shortDate(addDays(week, 6))}`}
           </span>
-          <button className="rounded-md border border-slate-300 bg-surface px-2 py-1" aria-label="Siguiente" onClick={() => move(1)}>›</button>
+          <button className="rounded-md border border-slate-300 bg-surface px-2 py-1 max-sm:min-h-11 max-sm:min-w-11" aria-label="Siguiente" onClick={() => move(1)}>›</button>
           <button className="ml-1 text-xs link"
                   onClick={() => { setJumpedFrom(null); setYm({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }); setWeek(mondayOf(today)) }}>
             Hoy

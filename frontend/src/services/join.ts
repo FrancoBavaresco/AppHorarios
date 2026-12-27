@@ -51,7 +51,7 @@ export const joinAdminApi = {
   setEnabled: (enabled: boolean) => api<JoinLink>('/join-link', { method: 'PUT', body: JSON.stringify({ enabled }) }),
   regenerate: () => api<JoinLink>('/join-link/regenerate', { method: 'POST' }),
   pending: () => api<JoinRequestItem[]>('/join-requests'),
-  approve: (id: number, input: { role: Role; branchId?: number }) =>
+  approve: (id: number, input: { role: Role; branchId?: number; weeklyHours?: number }) =>
     api<Employee>(`/join-requests/${id}/approve`, { method: 'POST', body: JSON.stringify(input) }),
   reject: (id: number) => api<void>(`/join-requests/${id}/reject`, { method: 'POST' }),
 }

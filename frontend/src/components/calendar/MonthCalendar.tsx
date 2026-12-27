@@ -95,7 +95,7 @@ export function DayLegend({ otherBranches = false, holidays = false, vacations =
 export function VacationTag({ full = false }: { full?: boolean }) {
   return (
     <span className={`inline-flex items-center rounded border-l-4 border-vacation-bar bg-vacation py-0.5 font-semibold leading-none text-vacation-text ${full ? 'px-2 text-xs' : 'px-1 text-[9px] sm:text-[11px]'}`}>
-      Vacaciones
+      {full ? 'Vacaciones' : <><span className="sm:hidden" title="Vacaciones" aria-label="Vacaciones">Vacac.</span><span className="hidden sm:inline">Vacaciones</span></>}
     </span>
   )
 }
