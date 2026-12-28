@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Button, Card, Field } from '../../components/ui'
 import BrandingCard from '../../components/settings/BrandingCard'
+import OwnerCard from '../../components/settings/OwnerCard'
 import { api, ApiError } from '../../services/api'
 import type { Company } from '../../types/auth'
 import { zoneOptions } from '../../utils/timezones'
@@ -65,6 +66,7 @@ export default function CompanySettingsPage() {
         </form>
       </Card>
       <BrandingCard />
+      <OwnerCard />
       <Card className="max-w-2xl">
         <p className="text-sm text-slate-600">Las plantillas de horario (Mañana, Tarde, Cortado, Franco y las tuyas) están en <Link to="/templates" className="font-medium link">Plantillas</Link>.</p>
       </Card>

@@ -7,8 +7,11 @@ import com.shiftmanager.common.security.CurrentUserProvider;
 import com.shiftmanager.common.security.LoginThrottle;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.function.Function;
 
 /** «Mi cuenta»: siempre opera sobre la persona autenticada. */
 @RestController
@@ -37,10 +40,21 @@ public class AccountController {
     /** Devuelve una sesión nueva: las anteriores, incluida la de este dispositivo, dejan de valer. */
     @PostMapping("/password")
     public TokenResponse changePassword(@Valid @RequestBody ChangePasswordRequest req, HttpServletRequest http) {
+        return withPassword(http, cu -> account.changePassword(cu, req, currentUser.remembered()));
+    }
+
+    /** El dueño le pasa su rol a un encargado. Devuelve la sesión con el rol nuevo. */
+    @PostMapping("/transfer-ownership")
+    @PreAuthorize("hasRole('OWNER')")
+    public TokenResponse transferOwnership(@Valid @RequestBody TransferOwnershipRequest req, HttpServletRequest http) {
+        return withPassword(http, cu -> account.transferOwnership(cu, req, currentUser.remembered()));
+    }
+
+    /** Con una sesión ajena abierta se podría probar suerte con la contraseña actual: mismo freno que el login. */
+    private TokenResponse withPassword(HttpServletRequest http, Function<CurrentUser, TokenResponse> action) {
         CurrentUser cu = currentUser.get();
         try {
-            // Con una sesión ajena abierta se podría probar suerte con la contraseña actual: mismo freno que el login
-            return throttle.attempt(cu.email(), http, () -> account.changePassword(cu, req, currentUser.remembered()));
+            return throttle.attempt(cu.email(), http, () -> action.apply(cu));
         } catch (BadCredentialsException ex) {
             // 400 y no 401: la sesión sigue siendo válida
             throw new InvalidRequestException(ex.getMessage());
