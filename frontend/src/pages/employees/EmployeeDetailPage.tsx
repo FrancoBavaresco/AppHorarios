@@ -24,6 +24,7 @@ const actionLabels: Record<string, string> = {
   INVITATION_RESENT: 'Nueva invitación generada',
   INVITATION_ACCEPTED: 'Aceptó la invitación',
   EMPLOYEE_TRANSFERRED: 'Traslado de sucursal',
+  OWNERSHIP_TRANSFERRED: 'Cambio de dueño',
 }
 
 const fieldLabels: Record<string, string> = {
@@ -37,6 +38,12 @@ function describe(details: string | null, action: string) {
     try {
       const d = JSON.parse(details) as Record<string, string>
       return `${d.from} → ${d.to} desde el ${formatDate(d.startDate)}`
+    } catch { return null }
+  }
+  if (action === 'OWNERSHIP_TRANSFERRED') {
+    try {
+      const d = JSON.parse(details) as Record<string, string>
+      return `${d.from} le pasó el rol a ${d.to}`
     } catch { return null }
   }
   if (action !== 'EMPLOYEE_UPDATED') return null
