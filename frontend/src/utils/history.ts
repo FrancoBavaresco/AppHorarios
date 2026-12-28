@@ -42,7 +42,7 @@ export function describeChange(e: AuditEntry) {
   try {
     const d = JSON.parse(e.details) as Record<string, unknown>
     if (d.employee && d.to) return `${d.employee}: ${d.from} → ${d.to} desde el ${formatDate(String(d.startDate))}`
-    if (d.name && d.address !== undefined) return `${d.name}${d.address && d.address !== '—' ? ` · ${d.address}` : ''}`
+    if (d.name && d.address !== undefined) return `${d.name}${d.address && d.address !== '—' ? ` · ${d.address}` : ''}${d.minStaff ? ` · mínimo de personas: ${d.minStaff}` : ''}`
     if (d.name) return String(d.name)
     if (d.before && d.after) return `${d.before} → ${d.after}`
     if (d.after) return String(d.after)

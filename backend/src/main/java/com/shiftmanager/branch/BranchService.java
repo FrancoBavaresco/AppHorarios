@@ -38,14 +38,14 @@ public class BranchService {
     public List<BranchResponse> list(CurrentUser cu) {
         return branches.findByCompanyIdOrderByActiveDescNameAsc(cu.companyId()).stream()
                 .map(b -> new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(),
-                        assignments.countActiveCurrent(b.getId())))
+                        assignments.countActiveCurrent(b.getId()), b.getMinStaff()))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public BranchResponse get(CurrentUser cu, Long id) {
         Branch b = find(cu.companyId(), id);
-        return new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(), assignments.countActiveCurrent(id));
+        return new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(), assignments.countActiveCurrent(id), b.getMinStaff());
     }
 
     @Transactional
@@ -58,7 +58,9 @@ public class BranchService {
         if (branches.nameTaken(cu.companyId(), req.name().trim(), null)) {
             throw new ConflictException("Ya existe una sucursal con ese nombre.");
         }
-        Branch b = branches.save(new Branch(cu.companyId(), req.name(), req.address()));
+        Branch b = new Branch(cu.companyId(), req.name(), req.address());
+        if (req.minStaff() != null) b.setMinStaff(req.minStaff());
+        branches.save(b);
         audit.record(cu.companyId(), cu.userId(), "BRANCH_CREATED", ENTITY, b.getId(), Map.of("name", b.getName()));
         return get(cu, b.getId());
     }
@@ -74,6 +76,10 @@ public class BranchService {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("name", before.equals(b.getName()) ? b.getName() : before + " → " + b.getName());
         details.put("address", b.getAddress() == null ? "—" : b.getAddress());
+        if (req.minStaff() != null && req.minStaff() != b.getMinStaff()) {
+            details.put("minStaff", b.getMinStaff() + " → " + req.minStaff());
+            b.setMinStaff(req.minStaff());
+        }
         audit.record(cu.companyId(), cu.userId(), "BRANCH_UPDATED", ENTITY, id, details);
         return get(cu, id);
     }

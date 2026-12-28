@@ -265,31 +265,56 @@ class Phase3SchedulingIntegrationTest {
     void issuesWarnWhenSomeoneWorksAlone() throws Exception {
         long other = body(call(post("/api/employees"), mgr, """
             {"firstName":"Diego","lastName":"Sosa","email":"%s"}""".formatted(email("diego")))).get("employee").get("id").asLong();
-        long s = schedule(2026, 12, false);
+        long s = schedule(2030, 1, false);
         // Lunes 14: Juan 09-17 y Diego 13-21 ⇒ Juan solo de 9 a 13, Diego solo de 17 a 21
-        addShift(s, byTime(empMember, "2026-12-14", "09:00", "17:00")).andExpect(status().isCreated());
-        addShift(s, byTime(other, "2026-12-14", "13:00", "21:00")).andExpect(status().isCreated());
+        addShift(s, byTime(empMember, "2030-01-14", "09:00", "17:00")).andExpect(status().isCreated());
+        addShift(s, byTime(other, "2030-01-14", "13:00", "21:00")).andExpect(status().isCreated());
         // Martes 15: relevo exacto (Juan 06-14, Diego 14-22) ⇒ cada uno solo en su turno
-        addShift(s, byTime(empMember, "2026-12-15", "06:00", "14:00")).andExpect(status().isCreated());
-        addShift(s, byTime(other, "2026-12-15", "14:00", "22:00")).andExpect(status().isCreated());
+        addShift(s, byTime(empMember, "2030-01-15", "06:00", "14:00")).andExpect(status().isCreated());
+        addShift(s, byTime(other, "2030-01-15", "14:00", "22:00")).andExpect(status().isCreated());
         // Miércoles 16: Juan cortado 09-13 / 17-21 y Diego 12-18 ⇒ la pausa de Juan deja a Diego solo de 13 a 17
         addShift(s, """
-            {"membershipId":%d,"workDate":"2026-12-16","startTime":"09:00","breakStart":"13:00","breakEnd":"17:00","endTime":"21:00"}"""
+            {"membershipId":%d,"workDate":"2030-01-16","startTime":"09:00","breakStart":"13:00","breakEnd":"17:00","endTime":"21:00"}"""
                 .formatted(empMember)).andExpect(status().isCreated());
-        addShift(s, byTime(other, "2026-12-16", "12:00", "18:00")).andExpect(status().isCreated());
+        addShift(s, byTime(other, "2030-01-16", "12:00", "18:00")).andExpect(status().isCreated());
 
         List<String> alone = new ArrayList<>();
         body(call(get("/api/schedules/" + s + "/issues"), mgr, null)).forEach(i -> {
             if (i.get("code").asString().equals("ALONE")) alone.add(i.get("message").asString());
         });
         assertThat(alone).containsExactly(
-                "Juan Pérez trabaja sin compañeros el lu 14/12 de 09:00 a 13:00 (es la única persona en la sucursal).",
-                "Diego Sosa trabaja sin compañeros el lu 14/12 de 17:00 a 21:00 (es la única persona en la sucursal).",
-                "Juan Pérez trabaja sin compañeros el ma 15/12 de 06:00 a 14:00 (es la única persona en la sucursal).",
-                "Diego Sosa trabaja sin compañeros el ma 15/12 de 14:00 a 22:00 (es la única persona en la sucursal).",
-                "Juan Pérez trabaja sin compañeros el mi 16/12 de 09:00 a 12:00 (es la única persona en la sucursal).",
-                "Diego Sosa trabaja sin compañeros el mi 16/12 de 13:00 a 17:00 (es la única persona en la sucursal).",
-                "Juan Pérez trabaja sin compañeros el mi 16/12 de 18:00 a 21:00 (es la única persona en la sucursal).");
+                "Juan Pérez trabaja sin compañeros el lu 14/01 de 09:00 a 13:00 (es la única persona en la sucursal).",
+                "Diego Sosa trabaja sin compañeros el lu 14/01 de 17:00 a 21:00 (es la única persona en la sucursal).",
+                "Juan Pérez trabaja sin compañeros el ma 15/01 de 06:00 a 14:00 (es la única persona en la sucursal).",
+                "Diego Sosa trabaja sin compañeros el ma 15/01 de 14:00 a 22:00 (es la única persona en la sucursal).",
+                "Juan Pérez trabaja sin compañeros el mi 16/01 de 09:00 a 12:00 (es la única persona en la sucursal).",
+                "Diego Sosa trabaja sin compañeros el mi 16/01 de 13:00 a 17:00 (es la única persona en la sucursal).",
+                "Juan Pérez trabaja sin compañeros el mi 16/01 de 18:00 a 21:00 (es la única persona en la sucursal).");
+
+        // El mínimo lo define cada sucursal: con 1 no se avisa, con 3 también avisa cuando son dos
+        long branch = body(call(get("/api/branches"), mgr, null)).get(0).get("id").asLong();
+        String path = "/api/branches/" + branch;
+        call(put(path), mgr, "{\"name\":\"Centro\",\"minStaff\":0}").andExpect(status().isBadRequest());
+        call(put(path), emp, "{\"name\":\"Centro\",\"minStaff\":1}").andExpect(status().isForbidden());
+        call(put(path), mgr, "{\"name\":\"Centro\",\"minStaff\":1}").andExpect(status().isOk()).andExpect(jsonPath("$.minStaff").value(1));
+        assertThat(codes(body(call(get("/api/schedules/" + s + "/issues"), mgr, null)))).doesNotContain("ALONE", "UNDERSTAFFED");
+        call(put(path), mgr, "{\"name\":\"Centro\"}").andExpect(jsonPath("$.minStaff").value(1)); // sin indicarlo no cambia
+        call(put(path), mgr, "{\"name\":\"Centro\",\"minStaff\":3}").andExpect(status().isOk());
+        List<String> few = new ArrayList<>();
+        body(call(get("/api/schedules/" + s + "/issues"), mgr, null)).forEach(i -> {
+            if (i.get("code").asString().equals("UNDERSTAFFED")) few.add(i.get("message").asString());
+        });
+        assertThat(few).containsExactly(
+                "Hay 2 personas el lu 14/01 de 13:00 a 17:00 (tienen que ser 3).",
+                "Hay 2 personas el mi 16/01 de 12:00 a 13:00 (tienen que ser 3).",
+                "Hay 2 personas el mi 16/01 de 17:00 a 18:00 (tienen que ser 3).");
+    }
+
+    @Test
+    void pastDaysDoNotWarnAboutWorkingAlone() throws Exception {
+        long past = schedule(2025, 3, false);
+        addShift(past, byTime(empMember, "2025-03-10", "09:00", "17:00")).andExpect(status().isCreated());
+        assertThat(codes(body(call(get("/api/schedules/" + past + "/issues"), mgr, null)))).doesNotContain("ALONE");
     }
 
     @Test

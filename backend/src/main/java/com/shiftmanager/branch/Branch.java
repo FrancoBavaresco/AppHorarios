@@ -25,6 +25,10 @@ public class Branch extends AuditedEntity {
     @Column(name = "max_on_vacation", nullable = false)
     private int maxOnVacation = 1;
 
+    /** Cuántas personas tienen que estar a la vez (alertas del calendario). 1 = no se avisa si hay una sola. */
+    @Column(name = "min_staff", nullable = false)
+    private int minStaff = 2;
+
     protected Branch() {}
 
     public Branch(Long companyId, String name, String address) {
@@ -43,6 +47,8 @@ public class Branch extends AuditedEntity {
     public String getAddress() { return address; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public int getMinStaff() { return minStaff; }
+    public void setMinStaff(int minStaff) { this.minStaff = minStaff; }
     public int getMaxOnVacation() { return maxOnVacation; }
     public void setMaxOnVacation(int maxOnVacation) { this.maxOnVacation = maxOnVacation; }
 }
