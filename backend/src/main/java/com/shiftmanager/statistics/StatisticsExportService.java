@@ -44,7 +44,7 @@ public class StatisticsExportService {
             text(emp, 1, 0, "Horas programadas: calendarios publicados. Horas trabajadas: fichajes, importaciones y carga del encargado.", null);
             List<String> cols = List.of("Empleado", "Sucursal", "Hs esperadas", "Hs programadas", "Hs programadas a la fecha",
                     "Hs trabajadas registradas", "Diferencia", "Hs extras aprobadas", "Turnos", "Días programados",
-                    "Días trabajados", "Francos", "Turnos sin registrar");
+                    "Días trabajados", "Francos", "Turnos sin registrar", "Turnos ausente");
             Row h = emp.createRow(3);
             for (int i = 0; i < cols.size(); i++) cell(h, i, header).setCellValue(cols.get(i));
             int r = 4;
@@ -102,7 +102,7 @@ public class StatisticsExportService {
 
     private static void summary(Row row, int c, Summary s, CellStyle style) {
         double[] v = {s.scheduledHours(), s.scheduledHoursToDate(), s.workedHours(), s.differenceHours(), s.overtimeHours(),
-                s.shifts(), s.scheduledDays(), s.workedDays(), s.daysOff(), s.unrecordedShifts()};
+                s.shifts(), s.scheduledDays(), s.workedDays(), s.daysOff(), s.unrecordedShifts(), s.absentShifts()};
         for (int i = 0; i < v.length; i++) cell(row, c + i, style).setCellValue(v[i]);
     }
 

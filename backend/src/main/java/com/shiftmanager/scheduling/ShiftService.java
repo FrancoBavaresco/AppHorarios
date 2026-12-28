@@ -41,11 +41,14 @@ public class ShiftService {
     private final org.springframework.context.ApplicationEventPublisher events;
 
     private final com.shiftmanager.vacation.VacationRequestRepository vacations;
+    private final com.shiftmanager.absence.AbsenceRepository absences;
 
     public ShiftService(ShiftRepository shifts, MembershipRepository memberships, ShiftTypeService shiftTypes,
                         SchedulingSupport support, AuditService audit, NotificationService notifications,
                         BranchService branches, org.springframework.context.ApplicationEventPublisher events,
-                        com.shiftmanager.vacation.VacationRequestRepository vacations) {
+                        com.shiftmanager.vacation.VacationRequestRepository vacations,
+                        com.shiftmanager.absence.AbsenceRepository absences) {
+        this.absences = absences;
         this.vacations = vacations;
         this.shifts = shifts;
         this.memberships = memberships;
@@ -205,6 +208,12 @@ public class ShiftService {
         vacate(e.by(), e.membershipId(), e.from(), e.to(), "uno de los empleados va a estar de vacaciones");
     }
 
+    /** Falta o licencia confirmada: los turnos que no empezaron quedan vacantes. El motivo no se cuenta a los demás. */
+    @org.springframework.context.event.EventListener
+    public void onAbsenceShiftsFreed(com.shiftmanager.absence.AbsenceShiftsFreed e) {
+        vacate(e.by(), e.membershipId(), e.from(), e.to(), "uno de los empleados no va a estar ese día");
+    }
+
     private void vacate(CurrentUser cu, Long membershipId, LocalDate from, LocalDate to, String reason) {
         ZoneId zone = support.zone(cu.companyId());
         Instant now = Instant.now();
@@ -331,6 +340,12 @@ public class ShiftService {
         if (m != null && !vacations.findApproved(List.of(m.getId()), date, date).isEmpty()) {
             throw new ConflictException(m.getUser().getFirstName() + " " + m.getUser().getLastName()
                     + " está de vacaciones el " + date.format(DAY) + ".");
+        }
+        // Falta o licencia: no se le asignan turnos (el que ya tenía ese día sí se puede corregir)
+        boolean sameDaySamePerson = m != null && m.equals(shift.getMembership()) && date.equals(shift.getWorkDate());
+        if (m != null && !sameDaySamePerson && !absences.findConfirmed(List.of(m.getId()), date, date).isEmpty()) {
+            throw new ConflictException(m.getUser().getFirstName() + " " + m.getUser().getLastName()
+                    + " está ausente el " + date.format(DAY) + ".");
         }
         ShiftType type = req.shiftTypeId() == null ? null : shiftTypes.find(cu.companyId(), req.shiftTypeId());
         if (type != null && !type.isActive() && !type.equals(shift.getShiftType())) {

@@ -48,12 +48,15 @@ public class ScheduleService {
     private final BranchService branches;
     private final BranchAssignmentRepository assignments;
     private final com.shiftmanager.vacation.VacationRequestRepository vacations;
+    private final com.shiftmanager.absence.AbsenceRepository absences;
 
     public ScheduleService(ScheduleRepository schedules, ScheduleVersionRepository versions, ShiftRepository shifts,
                            ShiftService shiftService, ShiftTypeService shiftTypes, MembershipRepository memberships,
                            UserRepository users, EmployeeProfileRepository profiles, SchedulingSupport support, AuditService audit,
                            NotificationService notifications, JsonMapper json,
-                           BranchService branches, BranchAssignmentRepository assignments, com.shiftmanager.vacation.VacationRequestRepository vacations) {
+                           BranchService branches, BranchAssignmentRepository assignments, com.shiftmanager.vacation.VacationRequestRepository vacations,
+                           com.shiftmanager.absence.AbsenceRepository absences) {
+        this.absences = absences;
         this.vacations = vacations;
         this.schedules = schedules;
         this.versions = versions;
@@ -129,6 +132,9 @@ public class ScheduleService {
                 shiftTypes.list(cu.companyId()).stream().map(ShiftTypeResponse::from).toList(), elsewhere, plan.candidates(),
                 ids.isEmpty() ? List.of() : vacations.findApproved(ids, first, last).stream()
                         .map(v -> new com.shiftmanager.vacation.VacationDtos.VacationRange(v.getMembership().getId(), v.getStartsOn(), v.getEndsOn()))
+                        .toList(),
+                ids.isEmpty() ? List.of() : absences.findConfirmed(ids, first, last).stream()
+                        .map(a -> new com.shiftmanager.absence.AbsenceDtos.AbsenceRange(a.getMembership().getId(), a.getStartsOn(), a.getEndsOn(), a.getKind().name()))
                         .toList());
     }
 

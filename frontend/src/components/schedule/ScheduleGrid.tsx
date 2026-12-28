@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type React from 'react'
+import { ABSENCE_KINDS, type AbsenceRange } from '../../types/absence'
 import type { VacationRange } from '../../types/vacation'
 import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
 import { StaffTag } from '../ui'
@@ -27,6 +28,8 @@ interface Props {
   changes?: ChangeIndex
   /** Vacaciones aprobadas: el día se pinta y no se le asignan turnos. */
   vacations?: VacationRange[]
+  /** Faltas y licencias confirmadas. */
+  absences?: AbsenceRange[]
 }
 
 export interface GridEditing {
@@ -89,7 +92,7 @@ function chipEvents(editing: boolean, act: Actions, row: Row, d: string, s: Shif
 }
 
 /** Grilla empleados × días con cobertura diaria y total de horas del período visible. */
-export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = NONE, onCellClick, onShiftClick, editing, changes, vacations = NONE }: Props) {
+export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = NONE, onCellClick, onShiftClick, editing, changes, vacations = NONE, absences = NONE }: Props) {
   const types = useMemo(() => new Map(shiftTypes.map((t) => [t.id, t])), [shiftTypes])
   const cells = useMemo(() => shiftsByCell(shifts), [shifts])
   const external = useMemo(() => groupBy(elsewhere, (x) => `${x.membershipId}|${x.workDate}`), [elsewhere])
@@ -162,7 +165,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
         <tbody>
           {employees.map((e, r) => (
             <EmployeeRow key={e.membershipId} e={e} days={days} types={types} cells={cells} external={external} issueAt={issueAt} holidays={holidays}
-                         vacations={vacations} changes={changes} editable={editable} canOpen={!!onShiftClick} editing={!!editing} act={act}
+                         vacations={vacations} absences={absences} changes={changes} editable={editable} canOpen={!!onShiftClick} editing={!!editing} act={act}
                          copied={editing?.copied} {...rowSelection(sel, r)} hours={hours.get(e.membershipId) ?? 0} />
           ))}
           {showVacants && (
@@ -227,6 +230,7 @@ interface RowProps {
   issueAt: Map<string, Issue[]>
   holidays: Map<string, string>
   vacations: VacationRange[]
+  absences: AbsenceRange[]
   changes?: ChangeIndex
   editable: boolean
   canOpen: boolean
@@ -240,7 +244,7 @@ interface RowProps {
 }
 
 /** Fila de una persona. Memorizada: todo lo que recibe conserva su identidad si no cambió. */
-const EmployeeRow = memo(function EmployeeRow({ e, days, types, cells, external, issueAt, holidays, vacations, changes, editable, canOpen, editing, act, copied,
+const EmployeeRow = memo(function EmployeeRow({ e, days, types, cells, external, issueAt, holidays, vacations, absences, changes, editable, canOpen, editing, act, copied,
   selFrom, selTo, cursor, hours }: RowProps) {
   return (
     <tr>
@@ -257,10 +261,11 @@ const EmployeeRow = memo(function EmployeeRow({ e, days, types, cells, external,
         const warn = issueAt.get(`${e.membershipId}|${d}`)
         const away = external.get(`${e.membershipId}|${d}`) ?? []
         const vacation = vacations.some((v) => v.membershipId === e.membershipId && d >= v.startsOn && d <= v.endsOn)
+        const absence = absences.find((a) => a.membershipId === e.membershipId && d >= a.startsOn && d <= a.endsOn)
         return (
-          <td key={d} {...cellProps(editing ? act : null, e.membershipId, d, `relative h-12 border-b border-slate-100 p-0.5 align-top ${vacation ? 'bg-vacation' : dayBg(holidays, d)}`,
+          <td key={d} {...cellProps(editing ? act : null, e.membershipId, d, `relative h-12 border-b border-slate-100 p-0.5 align-top ${absence ? 'bg-absence' : vacation ? 'bg-vacation' : dayBg(holidays, d)}`,
                                                       ci >= selFrom && ci <= selTo, ci === cursor, copied)}
-              title={vacation ? `${e.firstName} está de vacaciones` : undefined}>
+              title={absence ? `${e.firstName} está ausente: ${ABSENCE_KINDS[absence.kind]}` : vacation ? `${e.firstName} está de vacaciones` : undefined}>
             {warn && (
               // Un puntito por causa (con el color de la causa), hasta tres
               <span title={warn.map((w) => `${issueKind(w.code).label}: ${w.message}`).join('\n')}
@@ -305,7 +310,10 @@ const EmployeeRow = memo(function EmployeeRow({ e, days, types, cells, external,
                   <span className="block">{x.dayOff ? 'F' : hhmm(x.startTime)}</span>
                 </div>
               ))}
-              {vacation && list.length === 0 ? (
+              {absence && list.length > 0 && <span className="block truncate rounded border-l-4 border-absence-bar text-center text-[10px] font-semibold leading-tight text-absence-text">Ausente</span>}
+              {absence && list.length === 0 ? (
+                <span className="flex min-h-10 flex-1 items-center justify-center rounded border-l-4 border-absence-bar text-[length:clamp(9px,18cqw,13px)] font-semibold text-absence-text">Ausente</span>
+              ) : vacation && list.length === 0 ? (
                 <span className="flex min-h-10 flex-1 items-center justify-center rounded border-l-4 border-vacation-bar text-[length:clamp(9px,18cqw,13px)] font-semibold text-vacation-text">Vacaciones</span>
               ) : editing ? (e.active && (list.length === 0
                 ? <span aria-hidden="true" className="flex min-h-10 flex-1 items-center justify-center text-base text-slate-300">+</span>

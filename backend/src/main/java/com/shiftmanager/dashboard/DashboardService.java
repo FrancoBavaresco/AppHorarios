@@ -1,5 +1,7 @@
 package com.shiftmanager.dashboard;
 
+import com.shiftmanager.absence.Absence;
+import com.shiftmanager.absence.AbsenceRepository;
 import com.shiftmanager.branch.Branch;
 import com.shiftmanager.branch.BranchAssignment;
 import com.shiftmanager.branch.BranchAssignmentRepository;
@@ -58,7 +60,7 @@ public class DashboardService {
     public record Kpis(int activeEmployees, int managers, int invited, int staffToPlan, int staffWithPublished,
                        int staffWithDraftOnly, double scheduledHours, double draftHours, int pendingTotal) {}
 
-    public record Pending(int swaps, int vacations, int overtime, int invitations, int joinRequests) {}
+    public record Pending(int absences, int swaps, int vacations, int overtime, int invitations, int joinRequests) {}
 
     /** Estado del calendario de una sucursal en un mes del período ({@code status} nulo = no se creó). */
     public record MonthStatus(int year, int month, Long scheduleId, String status) {}
@@ -70,7 +72,7 @@ public class DashboardService {
 
     /**
      * Evento o alerta del período, desde hoy. {@code kind}: un código de alerta de planificación
-     * ({@code VACANT_SHIFT}, {@code WEEKLY_HOURS}, …) o {@code VACATION}, {@code UNPUBLISHED}, {@code NO_SCHEDULE}, {@code PROFILE_INCOMPLETE} (sin fecha).
+     * ({@code VACANT_SHIFT}, {@code WEEKLY_HOURS}, …) o {@code VACATION}, {@code ABSENCE}, {@code UNPUBLISHED}, {@code NO_SCHEDULE}, {@code PROFILE_INCOMPLETE} (sin fecha).
      */
     public record Event(String kind, String severity, LocalDate date, LocalDate endDate, String message,
                         Long branchId, String branchName, Long scheduleId) {}
@@ -92,11 +94,14 @@ public class DashboardService {
     private final VacationRequestRepository vacations;
     private final SchedulingSupport support;
     private final OvertimeRepository overtime;
+    private final AbsenceRepository absences;
 
     public DashboardService(BranchRepository branches, BranchAssignmentRepository assignments, MembershipRepository memberships,
                             EmployeeProfileRepository profiles, JoinRequestRepository joinRequests, ScheduleRepository schedules,
                             ShiftRepository shifts, ScheduleIssuesService issues, ShiftSwapRepository swaps,
-                            VacationRequestRepository vacations, SchedulingSupport support, OvertimeRepository overtime) {
+                            VacationRequestRepository vacations, SchedulingSupport support, OvertimeRepository overtime,
+                            AbsenceRepository absences) {
+        this.absences = absences;
         this.overtime = overtime;
         this.branches = branches;
         this.assignments = assignments;
@@ -192,6 +197,7 @@ public class DashboardService {
                         || branchId.equals(branchOfSchedule.get(w.getTargetShift().getScheduleId())))
                 .count();
         int pendingVacations = vacations.search(companyId, VacationRequest.Status.PENDING, branchId).size();
+        int pendingAbsences = absences.search(companyId, Absence.Status.REPORTED, branchId).size();
         // Solo las que puede resolver quien mira (un encargado no aprueba las propias)
         int pendingOvertime = (int) overtime.search(companyId, OvertimeEntry.Status.PENDING, null, branchId, null, null).stream()
                 .filter(o -> OvertimeService.canReview(cu, o.getMembership().getId())).count();
@@ -199,12 +205,12 @@ public class DashboardService {
         int invitations = (int) invitedAll.stream().filter(m -> inShown(baseOf.get(m.getId()), shownIds, branchId)).count();
         // Los pedidos para sumarse con el link no tienen sucursal: cuentan siempre
         int joins = joinRequests.findPending(companyId).size();
-        Pending pending = new Pending(pendingSwaps, pendingVacations, pendingOvertime, invitations, joins);
+        Pending pending = new Pending(pendingAbsences, pendingSwaps, pendingVacations, pendingOvertime, invitations, joins);
 
         int activeCount = (int) employees.stream().filter(Membership::isAccepted).count();
         int managers = (int) people.values().stream().filter(m -> m.getRole().manages()).count();
         Kpis kpis = new Kpis(activeCount, managers, invitations, toPlan.size(), planned, draftOnly,
-                round(scheduledHours), round(draftHours), pendingSwaps + pendingVacations + pendingOvertime + invitations + joins);
+                round(scheduledHours), round(draftHours), pendingAbsences + pendingSwaps + pendingVacations + pendingOvertime + invitations + joins);
 
         // Planificación por sucursal
         List<BranchPlan> planning = new ArrayList<>();
@@ -257,6 +263,14 @@ public class DashboardService {
                 Branch b = v.getBranch();
                 events.add(new Event("VACATION", "INFO", v.getStartsOn().isBefore(start) ? start : v.getStartsOn(), v.getEndsOn(),
                         name(v.getMembership()) + " está de vacaciones", b.getId(), b.getName(), null));
+            }
+        }
+        if (!start.isAfter(to)) {
+            for (Absence a : absences.search(companyId, Absence.Status.CONFIRMED, branchId)) {
+                if (a.getEndsOn().isBefore(start) || a.getStartsOn().isAfter(to)) continue;
+                Branch b = a.getBranch();
+                events.add(new Event("ABSENCE", "INFO", a.getStartsOn().isBefore(start) ? start : a.getStartsOn(), a.getEndsOn(),
+                        name(a.getMembership()) + " está ausente", b == null ? null : b.getId(), branchName(b), null));
             }
         }
         // Fichas sin horas semanales pactadas: sin ellas no se puede avisar de horas de más

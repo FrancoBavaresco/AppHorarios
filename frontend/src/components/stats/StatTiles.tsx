@@ -21,7 +21,7 @@ export default function StatTiles({ s, expectedHours, pendingOvertime }: { s: St
         <Tile label="Horas programadas" value={s.scheduledHours} unit="h"
               hint={`${s.scheduledHoursToDate} h hasta hoy${expectedHours != null ? ` · esperadas ${expectedHours} h` : ''}`} />
         <Tile label="Horas registradas" value={s.workedHours} unit="h"
-              hint={s.unrecordedShifts ? `${s.unrecordedShifts} turno(s) sin registrar` : 'Todo lo ocurrido está registrado'} />
+              hint={s.unrecordedShifts ? `${s.unrecordedShifts} turno(s) sin registrar` : s.absentShifts ? `Más ${s.absentHours} h de ausencias` : 'Todo lo ocurrido está registrado'} />
         <div className="rounded-xl border border-slate-200 bg-surface p-4">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Diferencia</p>
           <p className={`mt-1 text-2xl font-bold tabular-nums ${differenceTone(s)}`}>
@@ -29,7 +29,7 @@ export default function StatTiles({ s, expectedHours, pendingOvertime }: { s: St
           </p>
           <p className="mt-0.5 text-xs text-slate-500">{s.unrecordedShifts
             ? `${s.unrecordedShifts === 1 ? 'Falta registrar 1 turno' : `Faltan registrar ${s.unrecordedShifts} turnos`}${notRecorded(s) ? '' : ': todavía es parcial'}`
-            : 'Registradas − programadas hasta hoy'}</p>
+            : s.absentShifts ? `Incluye ${s.absentHours} h de ${s.absentShifts === 1 ? '1 turno' : `${s.absentShifts} turnos`} de ausencia` : 'Registradas − programadas hasta hoy'}</p>
         </div>
         <Tile label="Horas extras" value={s.overtimeHours} unit="h" hint={pendingOvertime ?? 'Aprobadas'} />
       </div>
@@ -38,6 +38,7 @@ export default function StatTiles({ s, expectedHours, pendingOvertime }: { s: St
         <div className="flex justify-between"><dt className="text-slate-500">Días programados</dt><dd className="font-semibold tabular-nums">{s.scheduledDays}</dd></div>
         <div className="flex justify-between"><dt className="text-slate-500">Días trabajados</dt><dd className="font-semibold tabular-nums">{s.workedDays}</dd></div>
         <div className="flex justify-between"><dt className="text-slate-500">Francos</dt><dd className="font-semibold tabular-nums">{s.daysOff}</dd></div>
+        {s.absentShifts > 0 && <div className="flex justify-between"><dt className="text-slate-500">Turnos ausente</dt><dd className="font-semibold tabular-nums">{s.absentShifts}</dd></div>}
       </dl>
     </div>
   )

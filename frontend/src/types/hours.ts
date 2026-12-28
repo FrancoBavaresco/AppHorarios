@@ -59,7 +59,7 @@ export type WorkRecordSource = 'MANUAL' | 'IMPORT' | 'CLOCK'
 
 /** Turno programado frente a lo registrado. Los minutos se marcan si superan la tolerancia. */
 export interface Attendance {
-  status: 'NO_RECORD' | 'OPEN' | 'ON_TIME' | 'IRREGULAR'
+  status: 'NO_RECORD' | 'ABSENT' | 'OPEN' | 'ON_TIME' | 'IRREGULAR'
   lateMinutes: number
   earlyLeaveMinutes: number
 }
@@ -90,6 +90,8 @@ export interface WorkSheet {
   extra: WorkRecord[]
   totals: {
     scheduledHours: number; workedHours: number; shifts: number; recorded: number; pending: number
+    /** Turnos en días de falta o licencia, sin horas. */
+    absent: number
     late: number; earlyLeave: number; open: number; toleranceMinutes: number
   }
 }
@@ -118,6 +120,9 @@ export interface StatsSummary {
   workedDays: number
   daysOff: number
   unrecordedShifts: number
+  /** Turnos ya ocurridos en días de falta o licencia. */
+  absentShifts: number
+  absentHours: number
 }
 
 export interface MonthPoint { year: number; month: number; label: string; scheduledHours: number; workedHours: number; overtimeHours: number }
