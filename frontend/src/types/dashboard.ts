@@ -16,6 +16,8 @@ export interface DashboardKpis {
 }
 
 export interface DashboardPending {
+  /** Avisos de ausencia sin confirmar. */
+  absences: number
   swaps: number
   vacations: number
   overtime: number
@@ -48,7 +50,7 @@ export interface DashboardPerson {
 }
 
 export interface DashboardEvent {
-  /** Código de alerta de planificación (VACANT_SHIFT, WEEKLY_HOURS…) o VACATION, UNPUBLISHED, NO_SCHEDULE, PROFILE_INCOMPLETE. */
+  /** Código de alerta de planificación (VACANT_SHIFT, WEEKLY_HOURS…) o VACATION, ABSENCE, UNPUBLISHED, NO_SCHEDULE, PROFILE_INCOMPLETE. */
   kind: string
   severity: EventSeverity
   date: string | null

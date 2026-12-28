@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { absencesApi } from '../../services/absences'
 import { swapsApi } from '../../services/calendar'
 import { employeesApi } from '../../services/employees'
 import { overtimeApi } from '../../services/hours'
 import { joinAdminApi, type JoinRequestItem } from '../../services/join'
 import { vacationsApi } from '../../services/vacations'
+import type { Absence } from '../../types/absence'
 import type { Swap } from '../../types/calendar'
 import type { DashboardPending } from '../../types/dashboard'
 import type { Employee } from '../../types/employee'
 import type { Overtime } from '../../types/hours'
 import type { Vacation } from '../../types/vacation'
 import { formatDateTime, fullName } from '../../utils/format'
+import AbsenceItem from '../absence/AbsenceItem'
 import OvertimeList from '../hours/OvertimeList'
 import SwapCard from '../SwapCard'
 import { Alert } from '../ui'
@@ -18,9 +21,10 @@ import VacationItem from '../vacation/VacationItem'
 import { Icon, type IconName } from './icons'
 import { Panel, Skeleton } from './Panel'
 
-type Category = 'swaps' | 'vacations' | 'overtime' | 'invitations' | 'joinRequests'
+type Category = 'absences' | 'swaps' | 'vacations' | 'overtime' | 'invitations' | 'joinRequests'
 
 const CATEGORIES: { key: Category; icon: IconName; label: string; hint: string; to: string; toLabel: string }[] = [
+  { key: 'absences', icon: 'alert', label: 'Avisos de ausencia', hint: 'Personas que avisaron que no van', to: '/absences', toLabel: 'Ver ausencias' },
   { key: 'swaps', icon: 'swap', label: 'Cambios de horario', hint: 'Intercambios aceptados por el compañero', to: '/swaps', toLabel: 'Ver intercambios' },
   { key: 'vacations', icon: 'sun', label: 'Vacaciones', hint: 'Pedidos esperando respuesta', to: '/vacations', toLabel: 'Ver vacaciones' },
   { key: 'overtime', icon: 'clock', label: 'Horas extras', hint: 'Horas pedidas por el personal', to: '/hours', toLabel: 'Ver horas' },
@@ -43,7 +47,7 @@ export default function PendingCenter({ pending, branchId, branchName, onChanged
 }) {
   const first = CATEGORIES.find((c) => pending[c.key] > 0)?.key ?? 'swaps'
   const [chosen, setSelected] = useState<Category>(first)
-  const total = pending.swaps + pending.vacations + pending.overtime + pending.invitations + pending.joinRequests
+  const total = pending.absences + pending.swaps + pending.vacations + pending.overtime + pending.invitations + pending.joinRequests
   // Si lo elegido se vació (p. ej. tras aprobar), mostrar la primera categoría con pendientes
   const selected = pending[chosen] === 0 && total > 0 ? first : chosen
   const cat = CATEGORIES.find((c) => c.key === selected)!
@@ -86,6 +90,7 @@ export default function PendingCenter({ pending, branchId, branchName, onChanged
 function PendingList({ category, branchId, branchName, count, more, onChanged }: {
   category: Category; branchId: number | null; branchName: string | null; count: number; more: string; onChanged: () => void
 }) {
+  const [absences, setAbsences] = useState<Absence[] | null>(null)
   const [swaps, setSwaps] = useState<Swap[] | null>(null)
   const [vacations, setVacations] = useState<Vacation[] | null>(null)
   const [overtime, setOvertime] = useState<Overtime[] | null>(null)
@@ -96,6 +101,8 @@ function PendingList({ category, branchId, branchName, count, more, onChanged }:
   const load = useCallback(() => {
     setError(false)
     const fail = () => setError(true)
+    if (category === 'absences') absencesApi.search({ status: 'REPORTED', branchId: branchId ?? undefined })
+      .then((l) => setAbsences([...l].sort((a, b) => a.startsOn.localeCompare(b.startsOn)))).catch(fail)
     if (category === 'swaps') swapsApi.all(true).then((l) => setSwaps(l.filter((w) => w.canDecide
       && (!branchName || w.requesterShift.branchName === branchName || w.targetShift.branchName === branchName)))).catch(fail)
     if (category === 'vacations') vacationsApi.search({ status: 'PENDING', branchId: branchId ?? undefined })
@@ -110,13 +117,14 @@ function PendingList({ category, branchId, branchName, count, more, onChanged }:
   useEffect(load, [load])
 
   const changed = () => { load(); onChanged() }
-  const items = { swaps, vacations, overtime, invitations: invited, joinRequests: joins }[category]
+  const items = { absences, swaps, vacations, overtime, invitations: invited, joinRequests: joins }[category]
 
   if (error) return <Alert>No se pudieron cargar las solicitudes.</Alert>
   if (!items) return <div className="space-y-2"><Skeleton className="h-16" /><Skeleton className="h-16" /></div>
 
   return (
     <div className="space-y-3">
+      {category === 'absences' && absences!.slice(0, SHOWN).map((a) => <AbsenceItem key={a.id} a={a} manager onChange={changed} />)}
       {category === 'swaps' && swaps!.slice(0, SHOWN).map((w) => <SwapCard key={w.id} swap={w} onChange={changed} />)}
       {category === 'vacations' && vacations!.slice(0, SHOWN).map((v) => <VacationItem key={v.id} v={v} manager onChange={changed} />)}
       {category === 'overtime' && <OvertimeList items={overtime!.slice(0, SHOWN)} showName empty="Nada pendiente." onChange={changed} />}

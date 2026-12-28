@@ -26,6 +26,7 @@ const StatisticsPage = lazyPage(() => import('./pages/statistics/StatisticsPage'
 // Panel de soporte de la plataforma: sesión propia, fuera de la app de empresas
 const AdminPage = lazyPage(() => import('./pages/admin/AdminPage'))
 const AlertsPage = lazyPage(() => import('./pages/alerts/AlertsPage'))
+const AbsencesPage = lazyPage(() => import('./pages/absences/AbsencesPage'))
 const VacationsPage = lazyPage(() => import('./pages/vacations/VacationsPage'))
 import TeamPage from './pages/team/TeamPage'
 import BranchesPage from './pages/branches/BranchesPage'
@@ -70,6 +71,7 @@ export default function App() {
             <Route path="team" element={<TeamPage />} />
             <Route path="swaps" element={<SwapsPage />} />
             <Route path="hours" element={<HoursPage />} />
+            <Route path="absences" element={<Suspense fallback={<p className="text-slate-500">Cargando…</p>}><AbsencesPage /></Suspense>} />
             <Route path="vacations" element={<Suspense fallback={<p className="text-slate-500">Cargando…</p>}><VacationsPage /></Suspense>} />
             <Route path="statistics" element={<Suspense fallback={<p className="text-slate-500">Cargando…</p>}><StatisticsPage /></Suspense>} />
             <Route path="employees" element={<RequireAuth role="MANAGER"><EmployeesPage /></RequireAuth>} />

@@ -33,7 +33,7 @@ public final class WorkRecordDtos {
                                      String source, boolean open, int segment) {}
 
     /**
-     * Comparación del turno programado con lo registrado. status: NO_RECORD, OPEN, ON_TIME o IRREGULAR (llegó tarde o se
+     * Comparación del turno programado con lo registrado. status: NO_RECORD, ABSENT (falta o licencia confirmada), OPEN, ON_TIME o IRREGULAR (llegó tarde o se
      * fue antes más allá de la tolerancia). Los minutos son los de diferencia (0 si llegó antes o se quedó después).
      */
     public record Attendance(String status, int lateMinutes, int earlyLeaveMinutes) {}
@@ -44,7 +44,7 @@ public final class WorkRecordDtos {
                            double scheduledHours, WorkRecordResponse record, Attendance attendance,
                            LocalTime breakStart, LocalTime breakEnd, WorkRecordResponse secondRecord) {}
 
-    public record SheetTotals(double scheduledHours, double workedHours, int shifts, int recorded, int pending,
+    public record SheetTotals(double scheduledHours, double workedHours, int shifts, int recorded, int pending, int absent,
                               int late, int earlyLeave, int open, int toleranceMinutes) {}
 
     public record WorkSheet(LocalDate from, LocalDate to, List<SheetRow> rows, List<WorkRecordResponse> extra, SheetTotals totals) {}

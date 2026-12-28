@@ -84,6 +84,8 @@ export interface ScheduleDetail {
   candidates: PlanEmployee[]
   /** Vacaciones aprobadas de las personas de la planilla que tocan el mes. */
   vacations?: import('./vacation').VacationRange[]
+  /** Faltas y licencias confirmadas que tocan el mes. */
+  absences?: import('./absence').AbsenceRange[]
 }
 
 export interface ShiftInput {

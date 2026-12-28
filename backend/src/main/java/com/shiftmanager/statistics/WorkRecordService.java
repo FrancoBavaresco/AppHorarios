@@ -42,10 +42,13 @@ public class WorkRecordService {
     private final BranchService branches;
     private final SchedulingSupport support;
     private final AuditService audit;
+    private final com.shiftmanager.absence.AbsenceRepository absences;
 
     public WorkRecordService(WorkRecordRepository repo, ShiftRepository shifts, ScheduleRepository schedules,
                              MembershipRepository memberships, UserRepository users, BranchService branches,
-                             SchedulingSupport support, AuditService audit) {
+                             SchedulingSupport support, AuditService audit,
+                             com.shiftmanager.absence.AbsenceRepository absences) {
+        this.absences = absences;
         this.repo = repo;
         this.shifts = shifts;
         this.schedules = schedules;
@@ -77,6 +80,7 @@ public class WorkRecordService {
         Map<Long, WorkRecord[]> byShift = new HashMap<>();
         records.stream().filter(w -> w.getShift() != null)
                 .forEach(w -> byShift.computeIfAbsent(w.getShift().getId(), k -> new WorkRecord[2])[w.getSegment() == 2 ? 1 : 0] = w);
+        Set<Long> absent = absentShifts(past, from, until);
         List<SheetRow> rows = new ArrayList<>();
         for (Shift s : past) {
             Branch b = branchOf.get(s.getScheduleId());
@@ -86,7 +90,7 @@ public class WorkRecordService {
             rows.add(new SheetRow(s.getId(), s.getMembership().getId(), name(s.getMembership()), b.getId(), b.getName(),
                     s.getWorkDate(), st.toLocalTime(), en.toLocalTime(), en.toLocalDate().isAfter(s.getWorkDate()),
                     Math.round(s.duration().toMinutes() / 6.0) / 10.0, first == null ? null : toResponse(first, zone, names),
-                    attendance(s, ws[0], ws[1], now),
+                    first == null && absent.contains(s.getId()) ? new Attendance("ABSENT", 0, 0) : attendance(s, ws[0], ws[1], now),
                     SplitTimes.local(s.getBreakStartsAt(), zone), SplitTimes.local(s.getBreakEndsAt(), zone),
                     second == null ? null : toResponse(second, zone, names)));
         }
@@ -98,11 +102,20 @@ public class WorkRecordService {
         double scheduled = rows.stream().mapToDouble(SheetRow::scheduledHours).sum();
         double worked = records.stream().mapToDouble(WorkRecord::hours).sum();
         int recorded = (int) rows.stream().filter(r -> r.record() != null).count();
+        int missed = (int) rows.stream().filter(r -> r.attendance().status().equals("ABSENT")).count();
         int late = (int) rows.stream().filter(r -> r.attendance().lateMinutes() > TOLERANCE_MINUTES).count();
         int early = (int) rows.stream().filter(r -> r.attendance().earlyLeaveMinutes() > TOLERANCE_MINUTES).count();
         int open = (int) records.stream().filter(WorkRecord::isOpen).count();
         return new WorkSheet(from, to, rows, extra, new SheetTotals(round(scheduled), round(worked), rows.size(), recorded,
-                rows.size() - recorded, late, early, open, TOLERANCE_MINUTES));
+                rows.size() - recorded - missed, missed, late, early, open, TOLERANCE_MINUTES));
+    }
+
+    /** Turnos que caen en una falta o licencia confirmada de su persona: no se trabajaron, no están «sin registrar». */
+    private Set<Long> absentShifts(List<Shift> list, LocalDate from, LocalDate to) {
+        if (list.isEmpty()) return Set.of();
+        var found = absences.findConfirmed(list.stream().map(s -> s.getMembership().getId()).collect(Collectors.toSet()), from, to);
+        return list.stream().filter(s -> found.stream().anyMatch(a ->
+                a.getMembership().getId().equals(s.getMembership().getId()) && a.covers(s.getWorkDate()))).map(Shift::getId).collect(Collectors.toSet());
     }
 
     /** Llegada tarde y salida anticipada frente al turno; llegar antes o quedarse después no se marca (eso son horas extras). */
@@ -216,6 +229,9 @@ public class WorkRecordService {
         memberships.lock(m.getId());
         List<WorkRecord> out = new ArrayList<>();
         if (req.startTime() == null && req.endTime() == null) {
+            if (!absentShifts(List.of(s), s.getWorkDate(), s.getWorkDate()).isEmpty()) {
+                throw new ConflictException(name(m) + " figura ausente ese día. Si trabajó una parte, cargá el horario que hizo.");
+            }
             if (repo.existsByShiftId(s.getId())) throw new ConflictException("Ese turno ya tiene horas registradas.");
             for (int seg = 1; seg <= s.segments(); seg++) {
                 Instant start = s.segmentStart(seg), end = s.segmentEnd(seg);

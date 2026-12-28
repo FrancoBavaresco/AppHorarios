@@ -187,7 +187,7 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums">{e.summary.scheduledHours}</td>
                       <td className="px-2 py-2 text-right tabular-nums text-slate-500">{e.expectedHours ?? '—'}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{e.summary.workedHours}{e.summary.unrecordedShifts > 0 && <span className="ml-1 text-xs text-amber-700" title="Turnos ya ocurridos sin registrar">({e.summary.unrecordedShifts} sin reg.)</span>}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{e.summary.workedHours}{e.summary.unrecordedShifts > 0 && <span className="ml-1 text-xs text-amber-700" title="Turnos ya ocurridos sin registrar">({e.summary.unrecordedShifts} sin reg.)</span>}{e.summary.absentShifts > 0 && <span className="ml-1 text-xs text-absence-text" title="Turnos en días de falta o licencia">({e.summary.absentShifts} aus.)</span>}</td>
                       <td className={`px-2 py-2 text-right tabular-nums ${differenceTone(e.summary)}`}>
                         {notRecorded(e.summary) ? '—' : `${e.summary.differenceHours > 0 ? '+' : ''}${e.summary.differenceHours}`}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{e.summary.overtimeHours}</td>

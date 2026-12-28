@@ -6,6 +6,7 @@ import com.shiftmanager.employee.EmployeeProfileRepository;
 import com.shiftmanager.employee.Membership;
 import com.shiftmanager.scheduling.SchedulingDtos.Issue;
 import com.shiftmanager.scheduling.SchedulingDtos.Severity;
+import com.shiftmanager.absence.Absence;
 import com.shiftmanager.vacation.VacationRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,9 +35,12 @@ public class ScheduleIssuesService {
     private final SchedulingSupport support;
 
     private final com.shiftmanager.vacation.VacationRequestRepository vacations;
+    private final com.shiftmanager.absence.AbsenceRepository absences;
 
     public ScheduleIssuesService(ShiftRepository shifts, EmployeeProfileRepository profiles, SchedulingSupport support,
-                                 com.shiftmanager.vacation.VacationRequestRepository vacations) {
+                                 com.shiftmanager.vacation.VacationRequestRepository vacations,
+                                 com.shiftmanager.absence.AbsenceRepository absences) {
+        this.absences = absences;
         this.vacations = vacations;
         this.shifts = shifts;
         this.profiles = profiles;
@@ -67,18 +71,20 @@ public class ScheduleIssuesService {
                 .map(x -> x.getMembership().getId()).collect(Collectors.toSet());
         List<Shift> everywhere = List.of();
         List<VacationRequest> approved = List.of();
+        List<Absence> absent = List.of();
         if (!people.isEmpty()) {
             LocalDate from = list.stream().map(ScheduleIssuesService::windowStart).min(Comparator.naturalOrder()).orElseThrow();
             LocalDate to = list.stream().map(ScheduleIssuesService::windowEnd).max(Comparator.naturalOrder()).orElseThrow();
             everywhere = shifts.findLiveForMembers(companyId, people, from, to);
             approved = vacations.findApproved(people, from, to);
+            absent = absences.findConfirmed(people, from, to);
         }
         ZoneId zone = support.zone(companyId);
         Map<Long, EmployeeProfile> profileByMember = profiles.findByCompanyId(companyId).stream()
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), Function.identity()));
         Map<Long, List<Issue>> out = new HashMap<>();
         for (Schedule s : list) {
-            out.put(s.getId(), check(s, ownBySchedule.getOrDefault(s.getId(), List.of()), everywhere, approved, profileByMember, zone));
+            out.put(s.getId(), check(s, ownBySchedule.getOrDefault(s.getId(), List.of()), everywhere, approved, absent, profileByMember, zone));
         }
         return out;
     }
@@ -94,7 +100,7 @@ public class ScheduleIssuesService {
 
     /** Personas: se miran todos sus turnos (cualquier sucursal). Cobertura y vacantes: solo este calendario ({@code own}). */
     private static List<Issue> check(Schedule s, List<Shift> own, List<Shift> everywhere, List<VacationRequest> approved,
-                                     Map<Long, EmployeeProfile> profileByMember, ZoneId zone) {
+                                     List<Absence> absent, Map<Long, EmployeeProfile> profileByMember, ZoneId zone) {
         LocalDate first = s.period().atDay(1), last = s.period().atEndOfMonth();
         LocalDate from = windowStart(s), to = windowEnd(s);
         Set<Long> planned = own.stream().filter(x -> !x.isVacant()).map(x -> x.getMembership().getId()).collect(Collectors.toSet());
@@ -177,6 +183,15 @@ public class ScheduleIssuesService {
                                     + (x.isDayOff() ? "un franco" : "un turno (" + x.timeLabel(zone) + ")") + ".",
                             x.getMembership().getId(), x.getWorkDate())));
         }
+
+        // Turnos desde hoy de alguien con una falta o licencia confirmada: hay que cubrirlos
+        LocalDate now = LocalDate.now(zone);
+        own.stream().filter(x -> !x.isVacant() && !x.isDayOff() && !x.getWorkDate().isBefore(now))
+                .filter(x -> absent.stream().anyMatch(a -> a.getMembership().getId().equals(x.getMembership().getId()) && a.covers(x.getWorkDate())))
+                .forEach(x -> out.add(new Issue(Severity.WARNING, "ABSENCE_SHIFT",
+                        x.getMembership().getUser().getFirstName() + " " + x.getMembership().getUser().getLastName()
+                                + " está ausente el " + x.getWorkDate().format(DAY) + " y tiene un turno (" + x.timeLabel(zone) + ").",
+                        x.getMembership().getId(), x.getWorkDate())));
 
         // Franjas en las que una sola persona está trabajando en la sucursal
         out.addAll(alone(s, own, zone));

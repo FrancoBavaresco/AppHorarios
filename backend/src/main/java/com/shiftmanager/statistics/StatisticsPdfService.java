@@ -120,7 +120,8 @@ public class StatisticsPdfService {
         int tol = sheet.totals().toleranceMinutes();
         for (SheetRow r : sheet.rows()) {
             List<String> n = notes.computeIfAbsent(r.workDate(), k -> new ArrayList<>());
-            if (r.record() == null) n.add("sin registro");
+            if (r.attendance().status().equals("ABSENT")) n.add("ausente");
+            else if (r.record() == null) n.add("sin registro");
             else if (r.record().open()) n.add("fichaje sin salida");
             if (r.attendance().lateMinutes() > tol) n.add("tarde " + r.attendance().lateMinutes() + " min");
             if (r.attendance().earlyLeaveMinutes() > tol) n.add("salió " + r.attendance().earlyLeaveMinutes() + " min antes");
@@ -139,7 +140,7 @@ public class StatisticsPdfService {
                     {"Esperadas", s.expectedHours() == null ? "—" : num(s.expectedHours()) + " h"},
                     {"Extras pendientes", num(s.pendingOvertimeHours()) + " h"},
                     {"Turnos", String.valueOf(m.shifts())}, {"Días trabajados", String.valueOf(m.workedDays())},
-                    {"Francos", String.valueOf(m.daysOff())}, {"Sin registrar", String.valueOf(m.unrecordedShifts())},
+                    {"Francos", String.valueOf(m.daysOff())}, {"Sin registrar / ausente", m.unrecordedShifts() + " / " + m.absentShifts()},
                     {"Llegadas tarde", String.valueOf(d.late())}, {"Salidas anticipadas", String.valueOf(d.early())}};
             for (String[] p : kv) {
                 k.addCell(cell(p[0], font(7, false, MUTED), HEADER_BG, Element.ALIGN_LEFT));

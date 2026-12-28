@@ -8,7 +8,7 @@ import { Panel, StatusPill } from './Panel'
 
 /** Eventos propios del inicio (los demás códigos son alertas de planificación, con su etiqueta en issueKinds). */
 const EXTRA_LABELS: Record<string, string> = {
-  VACATION: 'Vacaciones', UNPUBLISHED: 'Sin publicar', NO_SCHEDULE: 'Sin calendario', PROFILE_INCOMPLETE: 'Ficha incompleta',
+  VACATION: 'Vacaciones', ABSENCE: 'Ausencia', UNPUBLISHED: 'Sin publicar', NO_SCHEDULE: 'Sin calendario', PROFILE_INCOMPLETE: 'Ficha incompleta',
 }
 const label = (kind: string) => EXTRA_LABELS[kind] ?? issueKind(kind).label
 
@@ -21,6 +21,7 @@ const GROUP_TEXT: Record<string, (n: number) => string> = {
   SHORT_REST: (n) => `${n} avisos de poco descanso entre turnos`,
   TOO_MANY_DAYS: (n) => `${n} avisos de días seguidos sin franco`,
   VACATION_SHIFT: (n) => `${n} turnos asignados durante vacaciones`,
+  ABSENCE_SHIFT: (n) => `${n} turnos de personas ausentes`,
   PROFILE_INCOMPLETE: (n) => `${n} fichas sin horas semanales pactadas`,
 }
 
@@ -66,16 +67,16 @@ function EventRow({ item, showBranch }: { item: Item; showBranch: boolean }) {
   const [open, setOpen] = useState(false)
   const e = item.first
   const many = item.events.length > 1
-  const vacation = e.kind === 'VACATION'
+  const vacation = e.kind === 'VACATION', absence = e.kind === 'ABSENCE'
   const sev = SEVERITY[e.severity]
   const to = linkOf(e)
   const last = item.events[item.events.length - 1]
   const text = many
     ? `${GROUP_TEXT[e.kind](item.events.length)}${e.date && last.date && last.date !== e.date ? ` (del ${shortDate(e.date)} al ${shortDate(last.date)})` : ''}`
-    : vacation && e.endDate ? `${e.message} hasta el ${shortDate(e.endDate)}` : e.message
+    : (vacation || absence) && e.endDate && e.endDate !== e.date ? `${e.message} hasta el ${shortDate(e.endDate)}` : e.message
 
   return (
-    <li className={`rounded-lg border border-l-4 border-slate-200 bg-surface px-3 py-2.5 ${vacation ? 'border-l-vacation-bar' : sev.bar}`}>
+    <li className={`rounded-lg border border-l-4 border-slate-200 bg-surface px-3 py-2.5 ${vacation ? 'border-l-vacation-bar' : absence ? 'border-l-absence-bar' : sev.bar}`}>
       <div className="flex items-start gap-2.5">
         <Icon name={vacation ? 'sun' : sev.icon} className={`mt-0.5 h-4 w-4 ${vacation ? 'text-vacation-bar' : sev.iconCls}`} />
         <div className="min-w-0 flex-1">
