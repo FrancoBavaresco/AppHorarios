@@ -39,6 +39,10 @@
   --color-vacation: #cffafe;
   --color-vacation-bar: #0891b2;
   --color-vacation-text: #155e75;
+  /* Faltas y licencias (violeta rojizo) */
+  --color-absence: #f3e8ff;
+  --color-absence-bar: #9333ea;
+  --color-absence-text: #6b21a8;
   /* Días de «Mi horario» (modo claro con más contraste entre tipos de día) */
   --color-day-work: #fcd9d9;
   --color-day-today: #f9bcbc;
@@ -67,6 +71,9 @@ html.dark {
   --color-vacation: #0b3038;
   --color-vacation-bar: #22d3ee;
   --color-vacation-text: #a5f3fc;
+  --color-absence: #2e1a40;
+  --color-absence-bar: #c084fc;
+  --color-absence-text: #e9d5ff;
   --color-day-work: #2c1212;
   --color-day-today: #3b1515;
   --color-day-past: #2f2f33;

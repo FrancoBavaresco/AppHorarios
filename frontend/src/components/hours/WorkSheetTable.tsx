@@ -53,7 +53,7 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
   // Con cientos de turnos se muestran de a tandas: dibujarlos todos traba la pantalla
   const [visible, setVisible] = useState(PAGE)
 
-  const pending = sheet.rows.filter((r) => !r.record)
+  const pending = sheet.rows.filter((r) => !r.record && r.attendance.status !== 'ABSENT')
 
   async function run(action: () => Promise<unknown>, ok?: string) {
     setBusy(true)
@@ -139,13 +139,14 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
             )}
             {sheet.rows.slice(0, visible).map((r) => {
               const key = `s${r.shiftId}`
+              const absent = r.attendance.status === 'ABSENT'
               const closed = r.record != null && !r.record.open
               const diff = closed ? r.record!.hours - r.scheduledHours : 0
               return (
-                <tr key={key} className={!r.record ? 'bg-amber-50/40' : ''}>
+                <tr key={key} className={!r.record && !absent ? 'bg-amber-50/40' : ''}>
                   {editable && (
                     <td className="px-3 py-2">
-                      {!r.record && (
+                      {!r.record && !absent && (
                         <input type="checkbox" aria-label={`Seleccionar ${r.employeeName} ${r.workDate}`} checked={selected.has(r.shiftId)}
                                onChange={(e) => { const s = new Set(selected); if (e.target.checked) s.add(r.shiftId); else s.delete(r.shiftId); setSelected(s) }} />
                       )}
@@ -157,7 +158,8 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                     {editing?.key === key ? timeInputs(r, r.record) : r.record ? (
                       <><RecordTimes w={r.record} />{!r.secondRecord && <AttendanceBadges a={r.attendance} tolerance={sheet.totals.toleranceMinutes} />}</>
-                    ) : <span className="text-amber-700">Sin registrar</span>}
+                    ) : absent ? <span className="rounded border-l-4 border-absence-bar bg-absence px-1.5 py-0.5 text-xs font-semibold text-absence-text">Ausente</span>
+                      : <span className="text-amber-700">Sin registrar</span>}
                     {r.breakStart && r.record && (editing?.key === `${key}:2` ? <span className="mt-1 block">{timeInputs(r, r.secondRecord)}</span> : (
                       <span className="mt-1 block">
                         {r.secondRecord ? <RecordTimes w={r.secondRecord} /> : <span className="text-amber-700">2.º tramo sin registrar</span>}
@@ -182,8 +184,8 @@ export default function WorkSheetTable({ sheet, editable, showName, employees = 
                         </span>
                       ) : (
                         <span className="flex justify-end gap-3">
-                          <button className={actions} disabled={busy} onClick={() => confirmIds([r.shiftId])}>Confirmar</button>
-                          <button className={actions} onClick={() => setEditing({ key, start: hhmm(r.startTime), end: hhmm(r.breakStart ?? r.endTime) })}>Otro horario</button>
+                          {!absent && <button className={actions} disabled={busy} onClick={() => confirmIds([r.shiftId])}>Confirmar</button>}
+                          <button className={actions} onClick={() => setEditing({ key, start: hhmm(r.startTime), end: hhmm(r.breakStart ?? r.endTime) })}>{absent ? 'Trabajó una parte' : 'Otro horario'}</button>
                         </span>
                       ))}
                     </td>

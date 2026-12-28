@@ -20,11 +20,13 @@ interface Props {
   onSave: (input: ShiftInput) => Promise<void>
   onDelete?: () => Promise<void>
   onClose: () => void
+  /** Registrar que la persona de este turno faltó o no va a ir. */
+  onAbsence?: () => void
   /** Cambios de este turno después de publicar (del más nuevo al más viejo). */
   history?: ShiftChange[]
 }
 
-export default function ShiftDialog({ employees, candidates = [], shiftTypes, shift, initial, published, onSave, onDelete, onClose, history = [] }: Props) {
+export default function ShiftDialog({ employees, candidates = [], shiftTypes, shift, initial, published, onSave, onDelete, onClose, onAbsence, history = [] }: Props) {
   const usable = shiftTypes.filter((t) => t.active || t.id === shift?.shiftTypeId)
   const [membershipId, setMembershipId] = useState<number | null>(shift ? shift.membershipId : initial.membershipId)
   const vacant = membershipId == null
@@ -192,6 +194,7 @@ export default function ShiftDialog({ employees, candidates = [], shiftTypes, sh
               Quitar turno
             </button>
           )}
+          {onAbsence && <button type="button" disabled={busy} onClick={onAbsence} className="text-sm font-medium link">Faltó o no viene</button>}
         </div>
       </form>
     </Modal>

@@ -113,7 +113,7 @@ export default function EmployeeDetailPage() {
     if (employee.status !== 'INACTIVE') {
       if (!(await confirmAction({
         title: `¿Dar de baja a ${fullName(employee)}?`,
-        text: 'Perderá el acceso, sus turnos futuros quedarán vacantes y se cancelarán sus vacaciones pendientes o futuras. Se conserva todo su historial.',
+        text: 'Perderá el acceso, sus turnos futuros quedarán vacantes y se cancelarán sus vacaciones y ausencias pendientes o futuras. Se conserva todo su historial.',
         action: 'Dar de baja',
       }))) return
       run(() => employeesApi.deactivate(id), 'Empleado dado de baja.')

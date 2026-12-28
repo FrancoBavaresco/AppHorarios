@@ -45,11 +45,13 @@ public class StatisticsService {
     private final BranchService branches;
     private final SchedulingSupport support;
     private final MonthlyHours monthly;
+    private final com.shiftmanager.absence.AbsenceRepository absences;
 
     public StatisticsService(ShiftRepository shifts, ScheduleRepository schedules, WorkRecordRepository records,
                              OvertimeRepository overtime, MembershipRepository memberships, EmployeeProfileRepository profiles,
                              BranchAssignmentRepository assignments, BranchService branches, SchedulingSupport support,
-                             MonthlyHours monthly) {
+                             MonthlyHours monthly, com.shiftmanager.absence.AbsenceRepository absences) {
+        this.absences = absences;
         this.monthly = monthly;
         this.shifts = shifts;
         this.schedules = schedules;
@@ -64,7 +66,7 @@ public class StatisticsService {
 
     public record Summary(double scheduledHours, double scheduledHoursToDate, double workedHours, double overtimeHours,
                           double differenceHours, int shifts, int scheduledDays, int workedDays, int daysOff,
-                          int unrecordedShifts) {}
+                          int unrecordedShifts, int absentShifts, double absentHours) {}
 
     public record DayRow(LocalDate date, String branchName, String label, boolean dayOff, double scheduledHours,
                          double workedHours, double overtimeHours) {}
@@ -87,13 +89,14 @@ public class StatisticsService {
                                Summary totals, int employeeCount, long pendingOvertime, List<EmployeeRow> employees,
                                List<TypeRow> types, List<BranchRow> branches, List<MonthPoint> trend) {}
 
-    /** Datos de un período: turnos publicados (con su sucursal), registros y horas extras aprobadas. */
-    private record Data(List<Shift> shifts, Map<Long, Branch> branchOfSchedule, List<WorkRecord> records, List<OvertimeEntry> overtime) {
+    /** Datos de un período: turnos publicados (con su sucursal), registros, horas extras aprobadas y turnos en días de falta o licencia. */
+    private record Data(List<Shift> shifts, Map<Long, Branch> branchOfSchedule, List<WorkRecord> records, List<OvertimeEntry> overtime,
+                        Set<Long> absent) {
         /** Los mismos datos repartidos por persona, en una sola pasada. */
         Map<Long, Data> byMember() {
             Map<Long, Data> out = new HashMap<>();
             Function<Long, Data> of = id -> out.computeIfAbsent(id,
-                    k -> new Data(new ArrayList<>(), branchOfSchedule, new ArrayList<>(), new ArrayList<>()));
+                    k -> new Data(new ArrayList<>(), branchOfSchedule, new ArrayList<>(), new ArrayList<>(), absent));
             shifts.forEach(s -> of.apply(s.getMembership().getId()).shifts().add(s));
             records.forEach(w -> of.apply(w.getMembership().getId()).records().add(w));
             overtime.forEach(o -> of.apply(o.getMembership().getId()).overtime().add(o));
@@ -162,7 +165,7 @@ public class StatisticsService {
         Map<Long, EmployeeProfile> profileOf = profiles.findByCompanyId(cu.companyId()).stream()
                 .collect(Collectors.toMap(p -> p.getMembership().getId(), p -> p, (a, b) -> a));
         Map<Long, Data> byMember = month.byMember();
-        Data nothing = new Data(List.of(), Map.of(), List.of(), List.of());
+        Data nothing = new Data(List.of(), Map.of(), List.of(), List.of(), Set.of());
 
         List<EmployeeRow> rows = new ArrayList<>();
         for (Membership m : memberships.findByCompany(cu.companyId())) {
@@ -220,7 +223,12 @@ public class StatisticsService {
                 .forEach(sc -> branchOf.put(sc.getId(), sc.getBranch()));
         List<WorkRecord> rec = records.search(companyId, from, to, branchId, membershipId);
         List<OvertimeEntry> ot = overtime.search(companyId, OvertimeEntry.Status.APPROVED, membershipId, branchId, from, to);
-        return new Data(sh, branchOf, rec, ot);
+        Set<Long> people = sh.stream().map(s -> s.getMembership().getId()).collect(Collectors.toSet());
+        Map<Long, List<com.shiftmanager.absence.Absence>> away = people.isEmpty() ? Map.of() : absences.findConfirmed(people, from, to).stream()
+                .collect(Collectors.groupingBy(a -> a.getMembership().getId()));
+        Set<Long> absent = sh.stream().filter(s -> away.getOrDefault(s.getMembership().getId(), List.of()).stream().anyMatch(a -> a.covers(s.getWorkDate())))
+                .map(Shift::getId).collect(Collectors.toSet());
+        return new Data(sh, branchOf, rec, ot, absent);
     }
 
     static Summary summarize(Data d, LocalDate today) {
@@ -230,12 +238,15 @@ public class StatisticsService {
         double toDate = pastWork.stream().mapToDouble(StatisticsService::hours).sum();
         double worked = d.records().stream().mapToDouble(WorkRecord::hours).sum();
         Set<Long> recorded = d.records().stream().filter(w -> w.getShift() != null).map(w -> w.getShift().getId()).collect(Collectors.toSet());
+        // No fueron: ni trabajados ni «sin registrar» (siguen contando como programados)
+        List<Shift> missed = pastWork.stream().filter(s -> d.absent().contains(s.getId()) && !recorded.contains(s.getId())).toList();
         return new Summary(round(scheduled), round(toDate), round(worked),
                 round(d.overtime().stream().mapToDouble(OvertimeEntry::hours).sum()), round(worked - toDate), work.size(),
                 (int) work.stream().map(Shift::getWorkDate).distinct().count(),
                 (int) d.records().stream().map(WorkRecord::getWorkDate).distinct().count(),
                 (int) d.shifts().stream().filter(Shift::isDayOff).count(),
-                (int) pastWork.stream().filter(s -> !recorded.contains(s.getId())).count());
+                (int) pastWork.stream().filter(s -> !recorded.contains(s.getId())).count() - missed.size(),
+                missed.size(), round(missed.stream().mapToDouble(StatisticsService::hours).sum()));
     }
 
     /** Totales de los últimos meses, sumados en la base. */

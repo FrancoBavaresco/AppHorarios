@@ -7,6 +7,7 @@ import {
   bounds, cellKey, copySelection, deleteItems, loadClip, pasteItems, saveClip, shiftsByCell, templateItems,
   type Clip, type Row, type Selection,
 } from '../../components/schedule/gridEditing'
+import AbsenceDialog from '../../components/absence/AbsenceDialog'
 import ShiftDialog from '../../components/schedule/ShiftDialog'
 import { indexChanges, when } from '../../components/schedule/shiftChanges'
 import { IssueFilter, IssueList } from '../../components/schedule/IssueList'
@@ -77,6 +78,7 @@ export default function ScheduleEditorPage() {
 
   // Lo que se guarda se ve apenas llega la planilla; alertas e historial se actualizan de fondo, sin trabar la edición
   const round = useRef(0)
+  const [absent, setAbsent] = useState<Shift | null>(null)
   const reload = useCallback(async () => {
     const n = ++round.current
     const current = () => n === round.current // una recarga más nueva manda sobre la anterior
@@ -334,7 +336,7 @@ export default function ScheduleEditorPage() {
             </div>
           )}
           <ScheduleGrid days={gridDays} employees={data.employees}
-                        shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere} vacations={data.vacations}
+                        shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere} vacations={data.vacations} absences={data.absences}
                         editing={{ selection: sel, copied, onPointer, onOpen: open }} changes={changeIndex} />
           <GridToolbar selectionLabel={selectionLabel} single={single} clipLabel={clip?.label ?? null} templates={templates}
                        multi={multi} pasteMode={pasteMode} busy={busy} note={note}
@@ -413,7 +415,12 @@ export default function ScheduleEditorPage() {
                      initial={{ membershipId: dialog.membershipId, workDate: dialog.workDate }}
                      onSave={(input) => saveShift(input, dialog.shift)}
                      onDelete={dialog.shift ? async () => { await schedulesApi.deleteShift(id, dialog.shift!.id); await reload() } : undefined}
+                     onAbsence={dialog.shift?.membershipId != null && !dialog.shift.dayOff ? () => setAbsent(dialog.shift!) : undefined}
                      onClose={() => setDialog(null)} history={dialog.shift ? changeIndex.byShift.get(dialog.shift.id) : undefined} />
+      )}
+      {absent && (
+        <AbsenceDialog person={{ id: absent.membershipId!, name: absent.employeeName ?? '' }} day={absent.workDate} onDone={reload}
+                       onClose={() => { setAbsent(null); setDialog(null) }} />
       )}
       {dialog?.kind === 'copy' && (
         <CopyDialog defaultDate={view === 'week' ? week : first} year={schedule.year} month={schedule.month}

@@ -12,7 +12,7 @@ import { useAuth } from '../hooks/useAuth'
 import { usePageTitle } from '../hooks/usePageTitle'
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-2.5 py-3 text-[15px] lg:py-2 font-semibold whitespace-nowrap lg:px-1.5 lg:text-sm xl:px-2 xl:text-[15px] ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
+  `rounded-md px-2.5 py-3 text-[15px] lg:py-2 font-semibold whitespace-nowrap lg:px-1 lg:text-[13px] xl:px-1.5 xl:text-sm 2xl:text-[15px] ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
 
 interface MenuGroup { title: string; items: [string, string][] }
 
@@ -21,14 +21,14 @@ const MANAGER_MENU: MenuGroup[] = [
   { title: 'General', items: [['/', 'Inicio']] },
   { title: 'Planificación', items: [['/schedules', 'Horarios'], ['/templates', 'Plantillas'], ['/branches', 'Sucursales'], ['/alerts', 'Alertas']] },
   { title: 'Personal', items: [['/employees', 'Empleados'], ['/team', 'Planilla del personal']] },
-  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/swaps', 'Intercambios']] },
+  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/absences', 'Ausencias'], ['/swaps', 'Intercambios']] },
   { title: 'Control', items: [['/hours', 'Horas'], ['/statistics', 'Estadísticas']] },
   { title: 'Configuración', items: [['/settings', 'Empresa']] },
 ]
 const EMPLOYEE_MENU: MenuGroup[] = [
   { title: 'General', items: [['/', 'Inicio'], ['/my-schedule', 'Mi horario']] },
   { title: 'Personal', items: [['/team', 'Compañeros']] },
-  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/swaps', 'Intercambios']] },
+  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/absences', 'Ausencias'], ['/swaps', 'Intercambios']] },
   { title: 'Control', items: [['/hours', 'Horas'], ['/statistics', 'Estadísticas']] },
 ]
 

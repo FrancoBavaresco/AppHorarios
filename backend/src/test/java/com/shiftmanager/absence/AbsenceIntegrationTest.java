@@ -1,0 +1,201 @@
+package com.shiftmanager.absence;
+
+import com.shiftmanager.TestcontainersConfig;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Faltas y licencias: aviso del empleado, registro del encargado, turnos vacantes, bloqueo y horas. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfig.class)
+class AbsenceIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired JsonMapper json;
+    private String s;
+
+    private ResultActions call(MockHttpServletRequestBuilder req, String token, String content) throws Exception {
+        if (token != null) req.header("Authorization", "Bearer " + token);
+        if (content != null) req.contentType(MediaType.APPLICATION_JSON).content(content);
+        return mvc.perform(req);
+    }
+
+    private JsonNode body(ResultActions r) throws Exception {
+        return json.readTree(r.andReturn().getResponse().getContentAsString());
+    }
+
+    private JsonNode hire(String owner, String first, long branchId) throws Exception {
+        return body(call(post("/api/employees"), owner, """
+                {"firstName":"%s","lastName":"Test","email":"%s-%s@test.com","branchId":%d}"""
+                .formatted(first, first.toLowerCase(), s, branchId)).andExpect(status().isCreated()));
+    }
+
+    private String accept(JsonNode created) throws Exception {
+        String url = created.get("invitation").get("inviteUrl").asString();
+        return body(call(post("/api/invitations/" + url.substring(url.lastIndexOf('/') + 1) + "/accept"), null,
+                "{\"password\":\"empleado123\"}")).get("accessToken").asString();
+    }
+
+    private String owner;
+    private long main;
+    private final LocalDate today = LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires"));
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() throws Exception {
+        s = UUID.randomUUID().toString().substring(0, 6);
+        owner = body(call(post("/api/auth/register"), null, """
+                {"companyName":"Faltas %s","timeZone":"America/Argentina/Buenos_Aires","firstName":"Ana","lastName":"Dueña",
+                 "email":"faltas-%s@test.com","password":"secreta123"}""".formatted(s, s)).andExpect(status().isCreated()))
+                .get("accessToken").asString();
+        main = body(call(get("/api/branches"), owner, null)).get(0).get("id").asLong();
+    }
+
+    private static long id(JsonNode hired) { return hired.get("employee").get("id").asLong(); }
+
+    private long schedule(LocalDate day) throws Exception {
+        return body(call(post("/api/schedules"), owner, "{\"branchId\":%d,\"year\":%d,\"month\":%d}"
+                .formatted(main, day.getYear(), day.getMonthValue())).andExpect(status().isCreated())).get("schedule").get("id").asLong();
+    }
+
+    private ResultActions shift(long schedule, long member, LocalDate day) throws Exception {
+        return call(post("/api/schedules/" + schedule + "/shifts"), owner,
+                "{\"membershipId\":%d,\"workDate\":\"%s\",\"startTime\":\"09:00\",\"endTime\":\"17:00\"}".formatted(member, day));
+    }
+
+    private void publish(long schedule) throws Exception {
+        call(post("/api/schedules/" + schedule + "/publish"), owner, "{}").andExpect(status().isOk());
+    }
+
+    private static String absence(String extra, String kind, LocalDate from, LocalDate to) {
+        return "{%s\"kind\":\"%s\",\"startsOn\":\"%s\",\"endsOn\":\"%s\",\"note\":\"Con certificado\"}".formatted(extra, kind, from, to);
+    }
+
+    @Test
+    void employeeReportsAndManagerConfirmsLeavingTheShiftVacant() throws Exception {
+        JsonNode luz = hire(owner, "Luz", main), beto = hire(owner, "Beto", main);
+        String luzT = accept(luz), betoT = accept(beto);
+        LocalDate day = today.plusMonths(2).withDayOfMonth(10);
+        long sched = schedule(day);
+        shift(sched, id(luz), day).andExpect(status().isCreated());
+        shift(sched, id(luz), day.plusDays(3)).andExpect(status().isCreated());
+        long betoShift = body(shift(sched, id(beto), day.plusDays(1)).andExpect(status().isCreated())).get("id").asLong();
+        publish(sched);
+
+        // Avisa el empleado: motivo y fechas válidas; nada cambia hasta que se confirma
+        call(post("/api/absences/report"), luzT, absence("", "NO_SHOW", day, day)).andExpect(status().isBadRequest());
+        call(post("/api/absences/report"), luzT, absence("", "SICK", today.minusDays(1), day)).andExpect(status().isBadRequest());
+        call(post("/api/absences/report"), luzT, absence("", "SICK", day.plusDays(1), day)).andExpect(status().isBadRequest());
+        call(post("/api/absences/report"), owner, absence("", "SICK", day, day)).andExpect(status().isConflict());
+        long rep = body(call(post("/api/absences/report"), luzT, absence("", "SICK", day, day.plusDays(1))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("REPORTED")).andExpect(jsonPath("$.shiftsInRange").value(0))).get("id").asLong();
+        call(post("/api/absences/report"), luzT, absence("", "SICK", day, day)).andExpect(status().isConflict()); // se pisa
+        call(get("/api/schedules/" + sched), owner, null).andExpect(jsonPath("$.absences.length()").value(0));
+        call(get("/api/dashboard?period=MONTH"), owner, null).andExpect(jsonPath("$.pending.absences").value(1));
+        // El aviso al encargado no dice el motivo
+        call(get("/api/notifications"), owner, null).andExpect(jsonPath("$[0].type").value("ABSENCE_REPORTED"));
+        assertThat(call(get("/api/notifications"), owner, null).andReturn().getResponse().getContentAsString()).doesNotContain("SICK", "certificado", "nfermedad");
+
+        // Permisos: el empleado no confirma ni lista; otro empleado no la ve
+        call(post("/api/absences/" + rep + "/confirm"), luzT, "{}").andExpect(status().isForbidden());
+        call(get("/api/absences"), luzT, null).andExpect(status().isForbidden());
+        call(post("/api/absences/" + rep + "/cancel"), betoT, null).andExpect(status().isNotFound());
+
+        call(get("/api/absences?status=REPORTED"), owner, null).andExpect(jsonPath("$[0].shiftsInRange").value(1));
+        call(post("/api/absences/" + rep + "/confirm"), owner, "{\"freeShifts\":true}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED")).andExpect(jsonPath("$.shiftsInRange").value(0));
+        JsonNode detail = body(call(get("/api/schedules/" + sched), owner, null).andExpect(jsonPath("$.absences.length()").value(1)));
+        int vacant = 0, own = 0;
+        for (JsonNode x : detail.get("shifts")) {
+            if (x.get("membershipId").isNull()) vacant++;
+            else if (x.get("membershipId").asLong() == id(luz)) own++;
+        }
+        assertThat(vacant).isEqualTo(1);
+        assertThat(own).isEqualTo(1); // el de tres días después no se toca
+
+        // Esos días no admiten turnos, ni nuevos ni por cambio de persona
+        shift(sched, id(luz), day).andExpect(status().isConflict());
+        call(put("/api/schedules/" + sched + "/shifts/" + betoShift), owner, "{\"membershipId\":%d,\"workDate\":\"%s\",\"startTime\":\"09:00\",\"endTime\":\"17:00\"}"
+                .formatted(id(luz), day.plusDays(1))).andExpect(status().isConflict());
+
+        // Confirmada: solo el encargado la anula; ahí vuelve a poder tener turnos
+        call(post("/api/absences/" + rep + "/cancel"), luzT, null).andExpect(status().isConflict());
+        call(post("/api/absences/" + rep + "/cancel"), owner, null).andExpect(status().isOk());
+        shift(sched, id(luz), day.plusDays(1)).andExpect(status().isCreated());
+
+        // Otra empresa no la ve
+        String other = body(call(post("/api/auth/register"), null, """
+                {"companyName":"Otra","timeZone":"America/Argentina/Buenos_Aires","firstName":"O","lastName":"O","email":"otra-%s@test.com","password":"secreta123"}""".formatted(s))).get("accessToken").asString();
+        call(post("/api/absences/" + rep + "/cancel"), other, null).andExpect(status().isNotFound());
+        call(post("/api/absences"), other, absence("\"membershipId\":" + id(luz) + ",", "SICK", day, day)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void keptShiftsRaiseAnAlertAndRejectingChangesNothing() throws Exception {
+        JsonNode luz = hire(owner, "Luz", main);
+        String luzT = accept(luz);
+        LocalDate day = today.plusMonths(2).withDayOfMonth(10);
+        long sched = schedule(day);
+        shift(sched, id(luz), day).andExpect(status().isCreated());
+        long a = body(call(post("/api/absences"), owner, absence("\"membershipId\":" + id(luz) + ",", "LEAVE", day, day))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.shiftsInRange").value(1))).get("id").asLong();
+        assertThat(call(get("/api/schedules/" + sched + "/issues"), owner, null).andReturn().getResponse().getContentAsString()).contains("ABSENCE_SHIFT");
+        // Corregir las fechas la saca de ese día
+        call(put("/api/absences/" + a), owner, absence("", "LEAVE", day.plusDays(1), day.plusDays(4))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.days").value(4)).andExpect(jsonPath("$.shiftsInRange").value(0));
+        assertThat(call(get("/api/schedules/" + sched + "/issues"), owner, null).andReturn().getResponse().getContentAsString()).doesNotContain("ABSENCE_SHIFT");
+        call(put("/api/absences/" + a), luzT, absence("", "LEAVE", day, day)).andExpect(status().isForbidden());
+
+        long rep = body(call(post("/api/absences/report"), luzT, absence("", "PERSONAL", day, day)).andExpect(status().isCreated())).get("id").asLong();
+        call(post("/api/absences/" + rep + "/reject"), owner, "{\"comment\":\"Ese día te necesito\"}").andExpect(status().isOk());
+        call(get("/api/absences/mine"), luzT, null).andExpect(jsonPath("$[?(@.id==" + rep + ")].status").value("REJECTED"));
+        shift(sched, id(luz), day.plusDays(6)).andExpect(status().isCreated());
+
+        // Dar de baja a la persona anula lo que no empezó
+        call(post("/api/employees/" + id(luz) + "/deactivate"), owner, null).andExpect(status().isOk());
+        call(get("/api/absences?status=CONFIRMED"), owner, null).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void aMissedPastShiftCountsAsAbsentNotAsUnrecorded() throws Exception {
+        JsonNode luz = hire(owner, "Luz", main);
+        accept(luz);
+        LocalDate day = today.minusDays(2);
+        long sched = schedule(day);
+        long shiftId = body(shift(sched, id(luz), day).andExpect(status().isCreated())).get("id").asLong();
+        publish(sched);
+        String stats = "/api/statistics/employees/" + id(luz) + "?year=" + day.getYear() + "&month=" + day.getMonthValue();
+        call(get(stats), owner, null).andExpect(jsonPath("$.summary.unrecordedShifts").value(1)).andExpect(jsonPath("$.summary.absentShifts").value(0));
+
+        String who = "\"membershipId\":" + id(luz) + ",\"freeShifts\":true,";
+        call(post("/api/absences"), owner, absence(who, "NO_SHOW", day, today.plusDays(1))).andExpect(status().isBadRequest());
+        call(post("/api/absences"), owner, absence(who, "NO_SHOW", day, day)).andExpect(status().isCreated());
+
+        // El turno sigue siendo suyo (ya empezó) y figura ausente: no es una hora «sin registrar» ni se confirma en bloque
+        String sheet = "/api/work-records?from=" + day + "&to=" + day;
+        call(get(sheet), owner, null).andExpect(jsonPath("$.rows[0].attendance.status").value("ABSENT"))
+                .andExpect(jsonPath("$.totals.pending").value(0)).andExpect(jsonPath("$.totals.absent").value(1));
+        call(get(stats), owner, null).andExpect(jsonPath("$.summary.unrecordedShifts").value(0)).andExpect(jsonPath("$.summary.absentShifts").value(1))
+                .andExpect(jsonPath("$.summary.absentHours").value(8.0));
+        call(post("/api/work-records/confirm"), owner, "{\"shiftIds\":[" + shiftId + "]}").andExpect(jsonPath("$.created").value(0)).andExpect(jsonPath("$.skipped").value(1));
+        // Trabajó una parte: se carga con su horario
+        call(post("/api/work-records"), owner, "{\"shiftId\":%d,\"startTime\":\"09:00\",\"endTime\":\"11:00\"}".formatted(shiftId)).andExpect(status().isCreated());
+        call(get(stats), owner, null).andExpect(jsonPath("$.summary.absentShifts").value(0)).andExpect(jsonPath("$.summary.workedHours").value(2.0));
+    }
+}

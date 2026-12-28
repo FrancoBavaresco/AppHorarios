@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import ClockCard from '../../components/hours/ClockCard'
 import { Card, InfoNote } from '../../components/ui'
 import { calendarApi, swapsApi } from '../../services/calendar'
+import { absencesApi } from '../../services/absences'
+import type { Absence } from '../../types/absence'
+import { absenceDays } from '../../components/absence/AbsenceItem'
 import { vacationsApi } from '../../services/vacations'
 import type { Vacation } from '../../types/vacation'
 import { formatDate } from '../../utils/format'
@@ -38,6 +41,7 @@ export default function PersonalPanel() {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-3"><NextShiftHero view={next} types={types} later={later?.next ?? null} /></div>
+      <CurrentAbsence />
       <UpcomingVacation />
       {/* Sin ningún turno publicado, la tarjeta de arriba ya lo dice */}
       {!(next && later && upcoming.length === 0 && !later.next) && <Card className="lg:col-span-3">
@@ -143,6 +147,7 @@ function NextShiftHero({ view, types, later }: { view: CalendarView | null; type
               </span>
               {type && <span className="text-white/75">· {type.name}</span>}
             </p>
+            {!working && <p className="mt-3 text-sm"><Link to={`/absences?day=${shift.workDate}`} className="font-semibold underline underline-offset-2">¿No podés ir? Avisá</Link></p>}
           </>
         )}
       </div>
@@ -157,6 +162,26 @@ function longDay(iso: string, today: string) {
   if (iso === today) return `Hoy · ${label}`
   if (iso === addDays(today, 1)) return `Mañana · ${label}`
   return label[0].toUpperCase() + label.slice(1)
+}
+
+/** Ausencia propia en curso o próxima: avisada (falta que la confirmen) o confirmada. */
+function CurrentAbsence() {
+  const today = todayIso()
+  const [list, setList] = useState<Absence[]>([])
+  useEffect(() => { absencesApi.mine().then(setList).catch(() => {}) }, [])
+  const a = list.filter((x) => (x.status === 'CONFIRMED' || x.status === 'REPORTED') && x.endsOn >= today)
+    .sort((x, y) => x.startsOn.localeCompare(y.startsOn))[0]
+  if (!a) return null
+  const confirmed = a.status === 'CONFIRMED'
+  return (
+    <Link to="/absences" className={`flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 lg:col-span-3 ${confirmed ? 'border-l-4 border-absence-bar bg-absence text-absence-text' : 'border border-amber-200 bg-amber-50 text-amber-800'}`}>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{confirmed ? 'Ausencia confirmada' : 'Avisaste que no vas'}</p>
+        <p className="text-sm">{absenceDays(a)}{confirmed ? '' : ' · esperando que tu encargado lo confirme'}</p>
+      </div>
+      <span className="text-sm font-semibold">Ver →</span>
+    </Link>
+  )
 }
 
 /** Próximas vacaciones propias (aprobadas o pendientes) o las que están en curso. */
