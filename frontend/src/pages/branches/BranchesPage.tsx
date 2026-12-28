@@ -5,7 +5,7 @@ import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { currentMonth } from '../../components/MonthNav'
 import { schedulesApi } from '../../services/schedules'
-import type { Branch } from '../../types/branch'
+import type { Branch, BranchInput } from '../../types/branch'
 import type { ScheduleSummary } from '../../types/schedule'
 import { monthName, pad } from '../../utils/dates'
 import { StatusPill } from './BranchSchedules'
@@ -78,21 +78,24 @@ export default function BranchesPage() {
 export function BranchForm({ initial, submitLabel, onSubmit, onCancel }: {
   initial?: Branch
   submitLabel: string
-  onSubmit: (input: { name: string; address: string | null }) => Promise<void>
+  onSubmit: (input: BranchInput) => Promise<void>
   onCancel: () => void
 }) {
   const [name, setName] = useState(initial?.name ?? '')
   const [address, setAddress] = useState(initial?.address ?? '')
+  const [minStaff, setMinStaff] = useState(String(initial?.minStaff ?? 2))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return setError('Indicá el nombre de la sucursal.')
+    const min = Number(minStaff)
+    if (!Number.isInteger(min) || min < 1 || min > 50) return setError('El mínimo de personas va de 1 a 50.')
     setBusy(true)
     setError(null)
     try {
-      await onSubmit({ name: name.trim(), address: address.trim() || null })
+      await onSubmit({ name: name.trim(), address: address.trim() || null, minStaff: min })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo conectar con el servidor.')
       setBusy(false)
@@ -105,6 +108,12 @@ export function BranchForm({ initial, submitLabel, onSubmit, onCancel }: {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nombre" name="name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
         <Field label="Dirección (opcional)" name="address" value={address} maxLength={255} onChange={(e) => setAddress(e.target.value)} />
+        <div>
+          <Field label="Mínimo de personas a la vez" name="minStaff" type="number" min={1} max={50} value={minStaff} onChange={(e) => setMinStaff(e.target.value)} />
+          <p className="mt-1 text-sm text-slate-600">
+            {Number(minStaff) === 1 ? 'Está bien que haya una sola persona: no se avisa.' : 'Las alertas avisan cuando en algún horario hay menos.'}
+          </p>
+        </div>
       </div>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : submitLabel}</Button>
