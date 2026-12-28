@@ -18,6 +18,7 @@ const GROUP_TEXT: Record<string, (n: number) => string> = {
   VACANT_SHIFT: (n) => `${n} turnos vacantes sin cubrir`,
   WEEKLY_HOURS: (n) => `${n} avisos de horas semanales de más`,
   ALONE: (n) => `${n} franjas con una sola persona trabajando`,
+  UNDERSTAFFED: (n) => `${n} franjas con menos gente que el mínimo`,
   SHORT_REST: (n) => `${n} avisos de poco descanso entre turnos`,
   TOO_MANY_DAYS: (n) => `${n} avisos de días seguidos sin franco`,
   VACATION_SHIFT: (n) => `${n} turnos asignados durante vacaciones`,

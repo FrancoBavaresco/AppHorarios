@@ -11,6 +11,7 @@ export const ISSUE_KINDS: Record<string, IssueKind> = {
   VACATION_SHIFT: { label: 'Turno en vacaciones', tag: 'bg-vacation text-vacation-text ring-vacation-bar/40', dot: 'bg-vacation-bar', bar: 'border-l-vacation-bar' },
   ABSENCE_SHIFT: { label: 'Turno de un ausente', tag: 'bg-absence text-absence-text ring-absence-bar/40', dot: 'bg-absence-bar', bar: 'border-l-absence-bar' },
   ALONE: { label: 'Una sola persona', tag: 'bg-violet-50 text-violet-700 ring-violet-200', dot: 'bg-violet-500', bar: 'border-l-violet-500' },
+  UNDERSTAFFED: { label: 'Falta gente', tag: 'bg-violet-50 text-violet-700 ring-violet-200', dot: 'bg-violet-500', bar: 'border-l-violet-500' },
   TOO_MANY_DAYS: { label: 'Falta de franco', tag: 'bg-orange-50 text-orange-700 ring-orange-200', dot: 'bg-orange-500', bar: 'border-l-orange-500' },
   SHORT_REST: { label: 'Poco descanso', tag: 'bg-teal-50 text-teal-700 ring-teal-200', dot: 'bg-teal-500', bar: 'border-l-teal-500' },
   WEEKLY_HOURS: { label: 'Horas de más', tag: 'bg-sky-50 text-sky-700 ring-sky-200', dot: 'bg-sky-500', bar: 'border-l-sky-500' },

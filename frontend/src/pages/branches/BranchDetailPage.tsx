@@ -72,7 +72,7 @@ export default function BranchDetailPage() {
               <h1 className="text-2xl font-bold">{branch.name}</h1>
               {!branch.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Inactiva</span>}
             </div>
-            <p className="text-sm text-slate-500">{branch.address ?? 'Sin dirección'} · {branch.employees} empleados</p>
+            <p className="text-sm text-slate-500">{branch.address ?? 'Sin dirección'} · {branch.employees} empleados · mínimo {branch.minStaff} {branch.minStaff === 1 ? 'persona' : 'personas a la vez'}</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setEditing(true)}

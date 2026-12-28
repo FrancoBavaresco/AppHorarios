@@ -193,8 +193,8 @@ public class ScheduleIssuesService {
                                 + " está ausente el " + x.getWorkDate().format(DAY) + " y tiene un turno (" + x.timeLabel(zone) + ").",
                         x.getMembership().getId(), x.getWorkDate())));
 
-        // Franjas en las que una sola persona está trabajando en la sucursal
-        out.addAll(alone(s, own, zone));
+        // Franjas con menos gente que el mínimo de la sucursal, desde hoy
+        out.addAll(understaffed(s, own, zone, now));
 
         // Días sin nadie trabajando en la sucursal, desde hoy: los que ya pasaron no se pueden cubrir y solo tapan el resto
         Set<LocalDate> covered = own.stream().filter(x -> !x.isDayOff() && !x.isVacant()).map(Shift::getWorkDate).collect(Collectors.toSet());
@@ -218,11 +218,14 @@ public class ScheduleIssuesService {
     private record Piece(Instant from, Instant to, Membership who) {}
 
     /**
-     * Momentos en los que hay una sola persona trabajando en la sucursal (p. ej. «abre sola de 9 a 13»).
-     * Recorre las entradas y salidas de todos los turnos asignados del calendario y avisa cada franja con
-     * exactamente una persona presente. Las vacantes no cuentan: todavía no hay nadie asignado.
+     * Franjas en las que hay alguien trabajando pero menos personas que el mínimo de la sucursal
+     * ({@code branches.min_staff}). Con una sola avisa {@code ALONE} (p. ej. «abre sola de 9 a 13»); con dos o más,
+     * {@code UNDERSTAFFED}. Recorre las entradas y salidas de todos los turnos asignados del calendario. Las vacantes
+     * no cuentan: todavía no hay nadie asignado. Los días que ya pasaron no se avisan: no se pueden corregir.
      */
-    static List<Issue> alone(Schedule s, List<Shift> own, ZoneId zone) {
+    static List<Issue> understaffed(Schedule s, List<Shift> own, ZoneId zone, LocalDate today) {
+        int min = s.getBranch().getMinStaff();
+        if (min <= 1) return List.of();
         List<Piece> pieces = new ArrayList<>();
         for (Shift x : own) {
             if (x.isVacant() || x.isDayOff()) continue;
@@ -236,35 +239,40 @@ public class ScheduleIssuesService {
         }
         List<Issue> out = new ArrayList<>();
         Map<Membership, Integer> present = new HashMap<>();
-        Membership soloWho = null;
-        Instant soloFrom = null;
+        Object current = null; // la persona que está sola, o cuántas hay
+        Instant since = null;
         for (var e : events.entrySet()) {
             for (var change : e.getValue()) present.merge(change.getKey(), change.getValue(), Integer::sum);
             present.values().removeIf(n -> n <= 0);
-            Membership now = present.size() == 1 ? present.keySet().iterator().next() : null;
-            if (soloWho != null && !soloWho.equals(now)) {
-                report(out, s, zone, soloWho, soloFrom, e.getKey());
-                soloWho = null;
+            Object now = present.isEmpty() || present.size() >= min ? null
+                    : present.size() == 1 ? present.keySet().iterator().next() : (Object) present.size();
+            if (current != null && !current.equals(now)) {
+                report(out, s, zone, today, min, current, since, e.getKey());
+                current = null;
             }
-            if (now != null && soloWho == null) {
-                soloWho = now;
-                soloFrom = e.getKey();
+            if (now != null && current == null) {
+                current = now;
+                since = e.getKey();
             }
         }
         return out;
     }
 
-    private static void report(List<Issue> out, Schedule s, ZoneId zone, Membership who, Instant from, Instant to) {
+    private static void report(List<Issue> out, Schedule s, ZoneId zone, LocalDate today, int min, Object present,
+                               Instant from, Instant to) {
         if (!to.isAfter(from)) return;
         ZonedDateTime a = from.atZone(zone), b = to.atZone(zone);
         LocalDate day = a.toLocalDate();
-        if (!s.contains(day)) return;
-        String name = who.getUser().getFirstName() + " " + who.getUser().getLastName();
+        if (!s.contains(day) || day.isBefore(today)) return;
         String until = b.toLocalTime().format(HM) + (b.toLocalDate().isAfter(day) ? " del día siguiente" : "");
-        out.add(new Issue(Severity.WARNING, "ALONE",
-                name + " trabaja sin compañeros el " + WEEKDAYS[day.getDayOfWeek().getValue() - 1] + " " + day.format(DAY)
-                        + " de " + a.toLocalTime().format(HM) + " a " + until + " (es la única persona en la sucursal).",
-                who.getId(), day));
+        String when = "el " + WEEKDAYS[day.getDayOfWeek().getValue() - 1] + " " + day.format(DAY) + " de " + a.toLocalTime().format(HM) + " a " + until;
+        if (present instanceof Membership who) {
+            String name = who.getUser().getFirstName() + " " + who.getUser().getLastName();
+            out.add(new Issue(Severity.WARNING, "ALONE", name + " trabaja sin compañeros " + when
+                    + (min == 2 ? " (es la única persona en la sucursal)." : " (tienen que ser " + min + ")."), who.getId(), day));
+        } else {
+            out.add(new Issue(Severity.WARNING, "UNDERSTAFFED", "Hay " + present + " personas " + when + " (tienen que ser " + min + ").", null, day));
+        }
     }
 
     private static String hours(Duration d) {
