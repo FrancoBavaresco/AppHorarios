@@ -5,6 +5,7 @@ import com.shiftmanager.common.validation.ValidTimeZone;
 import com.shiftmanager.employee.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -56,6 +57,9 @@ public final class AuthDtos {
             @NotBlank @Size(max = 200) String currentPassword,
             @NotBlank @MaxBytes(72) @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres")
             String newPassword) {}
+
+    /** Pasar el rol de dueño: a qué encargado, confirmando con la contraseña propia. */
+    public record TransferOwnershipRequest(@NotNull Long membershipId, @NotBlank @Size(max = 200) String password) {}
 
     public record CompanyOption(Long companyId, String name, Role role) {}
 

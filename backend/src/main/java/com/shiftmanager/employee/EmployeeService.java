@@ -151,6 +151,7 @@ public class EmployeeService {
 
     @Transactional
     public EmployeeResponse update(CurrentUser cu, Long id, UpdateEmployeeRequest req) {
+        memberships.lock(id); // en fila con el traspaso del rol de dueño
         Membership m = find(cu, id);
         checkCanAdminister(cu, m);
         User user = m.getUser();
@@ -195,6 +196,7 @@ public class EmployeeService {
 
     @Transactional
     public EmployeeResponse deactivate(CurrentUser cu, Long id) {
+        memberships.lock(id);
         Membership m = find(cu, id);
         if (m.getId().equals(cu.membershipId())) throw new ConflictException("No podés darte de baja a vos mismo.");
         if (!m.isActive()) throw new ConflictException("El empleado ya está dado de baja.");
@@ -229,9 +231,9 @@ public class EmployeeService {
         return link;
     }
 
-    /** El rol de dueño no se da ni se quita desde acá; el de encargado solo lo da el dueño. */
+    /** El rol de dueño no se da ni se quita desde acá (ver AccountService.transferOwnership); el de encargado solo lo da el dueño. */
     private static void checkCanGrant(CurrentUser cu, Role role) {
-        if (role == Role.OWNER) throw new ForbiddenException("El rol de dueño no se puede asignar.");
+        if (role == Role.OWNER) throw new ForbiddenException("El rol de dueño no se asigna acá: lo pasa el dueño desde «Empresa».");
         if (role == Role.MANAGER && !cu.isOwner()) {
             throw new ForbiddenException("Solo el dueño de la empresa puede dar el rol de encargado.");
         }

@@ -311,6 +311,45 @@ class AuditFixesIntegrationTest {
         call(post("/api/account/password"), now, change.formatted("nueva-clave-1", "nueva-clave-2")).andExpect(status().isTooManyRequests());
     }
 
+    @Test
+    void theOwnerHandsOverTheRoleWithTheirPassword() throws Exception {
+        Person mario = hire("Mario", "MANAGER"), otro = hire("Otro", "MANAGER"), ana = hire("Ana", "EMPLOYEE");
+        String path = "/api/account/transfer-ownership", request = "{\"membershipId\":%d,\"password\":\"%s\"}";
+        // Solo el dueño, con su contraseña y a un encargado activo de su empresa que ya aceptó
+        call(post(path), mario.token(), request.formatted(mario.id(), PASSWORD)).andExpect(status().isForbidden());
+        call(post(path), owner, request.formatted(mario.id(), "otra-cosa-1")).andExpect(status().isBadRequest());
+        call(post(path), owner, request.formatted(ana.id(), "secreta123")).andExpect(status().isConflict());
+        call(post(path), owner, request.formatted(999_999_999L, "secreta123")).andExpect(status().isNotFound());
+        long invited = body(call(post("/api/employees"), owner, """
+            {"firstName":"Sin","lastName":"Aceptar","email":"sin-%s@test.com","role":"MANAGER"}""".formatted(s)).andExpect(status().isCreated()))
+                .get("employee").get("id").asLong();
+        call(post(path), owner, request.formatted(invited, "secreta123")).andExpect(status().isConflict());
+        String mine = body(register("ajena-" + s + "@test.com", "secreta123").andExpect(status().isCreated())).get("accessToken").asString();
+        call(post(path), mine, request.formatted(mario.id(), "secreta123")).andExpect(status().isNotFound());
+        call(get("/api/me"), owner, null).andExpect(jsonPath("$.role").value("OWNER"));
+
+        // Dos pedidos a la vez: vale uno solo y queda un único dueño
+        var targets = new java.util.concurrent.ConcurrentLinkedQueue<>(List.of(mario.id(), otro.id()));
+        assertThat(together(2, () -> call(post(path), owner, request.formatted(targets.poll(), "secreta123"))))
+                .containsExactlyInAnyOrder(200, 403);
+        assertThat(db.queryForObject("""
+            select count(*) from memberships where role = 'OWNER'
+              and company_id = (select company_id from memberships where id = ?)""", Integer.class, mario.id())).isEqualTo(1);
+
+        boolean won = body(call(get("/api/me"), mario.token(), null)).get("role").asString().equals("OWNER");
+        Person boss = won ? mario : otro, manager = won ? otro : mario;
+        // La sesión abierta del anterior ya es de encargado; el nuevo administra encargados, incluido el anterior
+        JsonNode before = body(call(get("/api/me"), owner, null).andExpect(jsonPath("$.role").value("MANAGER")));
+        call(post("/api/employees/" + manager.id() + "/deactivate"), owner, null).andExpect(status().isForbidden());
+        call(post("/api/employees/" + manager.id() + "/deactivate"), boss.token(), null).andExpect(status().isOk());
+        call(get("/api/employees/" + boss.id() + "/history"), boss.token(), null).andExpect(jsonPath("$[0].action").value("OWNERSHIP_TRANSFERRED"));
+        call(get("/api/notifications"), boss.token(), null).andExpect(jsonPath("$[0].type").value("OWNERSHIP_TRANSFERRED"));
+        call(get("/api/notifications"), owner, null).andExpect(jsonPath("$[0].type").value("OWNERSHIP_TRANSFERRED"));
+        long former = db.queryForObject("select id from memberships where user_id = ?", Long.class, before.get("userId").asLong());
+        call(post("/api/employees/" + former + "/deactivate"), boss.token(), null).andExpect(status().isOk());
+        call(get("/api/me"), owner, null).andExpect(status().isUnauthorized());
+    }
+
     /** Días hasta que vence y si es de las que se mantienen. */
     private long days(JsonNode session, boolean remembered) throws Exception {
         String[] parts = session.get("accessToken").asString().split("\\.");
