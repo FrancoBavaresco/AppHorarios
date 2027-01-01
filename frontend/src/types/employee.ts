@@ -29,6 +29,10 @@ export interface Employee extends WorkData {
   namesEditable: boolean
   branchId: number | null
   branchName: string | null
+  /** Pidió que se borren sus datos. */
+  erasureRequestedAt: string | null
+  /** Ya se borraron: la ficha queda sin nombre y no se modifica. */
+  erased: boolean
 }
 
 export interface InvitationLink {

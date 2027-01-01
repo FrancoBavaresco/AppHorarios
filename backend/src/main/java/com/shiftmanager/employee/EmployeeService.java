@@ -271,7 +271,8 @@ public class EmployeeService {
     }
 
     /** Las cuentas de encargados solo las administra el dueño; la del dueño no la modifica nadie más. */
-    private static void checkCanAdminister(CurrentUser cu, Membership m) {
+    static void checkCanAdminister(CurrentUser cu, Membership m) {
+        if (m.isErased()) throw new ConflictException("Los datos de esta persona ya se borraron. Si vuelve a trabajar, cargala de nuevo.");
         if (m.getRole() == Role.OWNER && !m.getId().equals(cu.membershipId())) {
             throw new ForbiddenException("La cuenta del dueño de la empresa no se puede modificar.");
         }
@@ -396,7 +397,8 @@ public class EmployeeService {
                 p == null ? null : p.getWeeklyHours(), p == null ? null : p.getNotes(),
                 m.getCreatedAt(), namesEditable,
                 a == null ? null : a.getBranch().getId(), a == null ? null : a.getBranch().getName(),
-                p != null && p.isFloater(), p == null ? StaffType.REGULAR : p.getStaffType());
+                p != null && p.isFloater(), p == null ? StaffType.REGULAR : p.getStaffType(),
+                m.getErasureRequestedAt(), m.isErased());
     }
 
     private static void apply(EmployeeProfile p, WorkData w) {

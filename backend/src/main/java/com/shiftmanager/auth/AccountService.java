@@ -60,7 +60,7 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AccountResponse get(CurrentUser cu) {
         Membership m = own(cu);
-        return response(m.getUser(), profiles.findByMembershipId(m.getId()).orElse(null));
+        return response(m, profiles.findByMembershipId(m.getId()).orElse(null));
     }
 
     @Transactional
@@ -82,7 +82,7 @@ public class AccountService {
         }
         // Mismo registro que cuando lo edita el encargado: aparece en el historial de la ficha
         if (!changes.isEmpty()) audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_UPDATED", "Membership", m.getId(), changes);
-        return response(user, profile);
+        return response(m, profile);
     }
 
     /** Corrige un correo mal escrito. Uno ya confirmado no se cambia desde la app: con él se recupera la cuenta. */
@@ -163,6 +163,35 @@ public class AccountService {
         return auth.switchCompany(cu, cu.companyId(), remember);
     }
 
+    /** El borrado lo hace la empresa (PersonalDataService), que puede tener que conservar registros laborales: acá solo se pide. */
+    @Transactional
+    public AccountResponse requestErasure(CurrentUser cu, ErasureRequest req) {
+        memberships.lock(cu.membershipId());
+        Membership m = own(cu);
+        if (m.getRole() == Role.OWNER) throw new ConflictException("Sos el dueño de la empresa: primero pasale el rol a un encargado desde «Empresa».");
+        checkPassword(m.getUser(), req.password());
+        if (m.getErasureRequestedAt() != null) throw new ConflictException("Ya lo pediste: falta que te respondan.");
+        m.setErasureRequestedAt(Instant.now());
+        audit.record(cu.companyId(), cu.userId(), "ERASURE_REQUESTED", "Membership", m.getId(), null);
+        // A un encargado solo lo administra el dueño
+        List<Long> who = memberships.findActiveManagers(cu.companyId()).stream()
+                .filter(x -> !x.getId().equals(m.getId()) && (m.getRole() == Role.EMPLOYEE || x.getRole() == Role.OWNER))
+                .map(x -> x.getUser().getId()).toList();
+        notifications.notify(cu.companyId(), who, NotificationType.ERASURE_REQUESTED, name(m.getUser()) + " pidió que se borren sus datos",
+                "Abrí su ficha para ver qué hacer.", "Membership", m.getId());
+        return get(cu);
+    }
+
+    @Transactional
+    public AccountResponse cancelErasure(CurrentUser cu) {
+        Membership m = own(cu);
+        if (m.getErasureRequestedAt() != null) {
+            m.setErasureRequestedAt(null);
+            audit.record(cu.companyId(), cu.userId(), "ERASURE_CANCELLED", "Membership", m.getId(), null);
+        }
+        return get(cu);
+    }
+
     private void checkPassword(User user, String password) {
         if (!user.hasPassword()) {
             throw new ConflictException("Tu cuenta todavía no tiene contraseña: salí y volvé a entrar con Google para elegirla.");
@@ -181,8 +210,9 @@ public class AccountService {
                 .orElseThrow(() -> new ForbiddenException("Membresía inactiva."));
     }
 
-    private static AccountResponse response(User u, EmployeeProfile p) {
+    private static AccountResponse response(Membership m, EmployeeProfile p) {
+        User u = m.getUser();
         return new AccountResponse(u.getEmail(), u.getFirstName(), u.getLastName(), p == null ? null : p.getPhone(), u.hasPassword(),
-                emailEditable(u));
+                emailEditable(u), m.getErasureRequestedAt());
     }
 }

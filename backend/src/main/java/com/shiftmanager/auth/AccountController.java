@@ -65,8 +65,19 @@ public class AccountController {
         return withPassword(http, cu -> account.transferOwnership(cu, req, currentUser.remembered()));
     }
 
+    /** Le pide al encargado o al dueño que borre los datos propios en esta empresa. */
+    @PostMapping("/erasure-request")
+    public AccountResponse requestErasure(@Valid @RequestBody ErasureRequest req, HttpServletRequest http) {
+        return withPassword(http, cu -> account.requestErasure(cu, req));
+    }
+
+    @DeleteMapping("/erasure-request")
+    public AccountResponse cancelErasure() {
+        return account.cancelErasure(currentUser.get());
+    }
+
     /** Con una sesión ajena abierta se podría probar suerte con la contraseña actual: mismo freno que el login. */
-    private TokenResponse withPassword(HttpServletRequest http, Function<CurrentUser, TokenResponse> action) {
+    private <T> T withPassword(HttpServletRequest http, Function<CurrentUser, T> action) {
         CurrentUser cu = currentUser.get();
         try {
             return throttle.attempt(cu.email(), http, () -> action.apply(cu));

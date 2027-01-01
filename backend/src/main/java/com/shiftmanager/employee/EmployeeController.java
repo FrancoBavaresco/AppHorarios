@@ -16,8 +16,10 @@ import java.util.List;
 public class EmployeeController {
     private final EmployeeService service;
     private final CurrentUserProvider currentUser;
+    private final PersonalDataService personalData;
 
-    public EmployeeController(EmployeeService service, CurrentUserProvider currentUser) {
+    public EmployeeController(EmployeeService service, CurrentUserProvider currentUser, PersonalDataService personalData) {
+        this.personalData = personalData;
         this.service = service;
         this.currentUser = currentUser;
     }
@@ -51,6 +53,12 @@ public class EmployeeController {
     @PostMapping("/{id}/activate")
     public EmployeeResponse activate(@PathVariable Long id) {
         return service.activate(currentUser.get(), id);
+    }
+
+    /** Borra los datos personales de alguien dado de baja. No se puede deshacer. */
+    @PostMapping("/{id}/erase")
+    public EmployeeResponse erase(@PathVariable Long id) {
+        return personalData.erase(currentUser.get(), id);
     }
 
     @PostMapping("/{id}/invitation")
