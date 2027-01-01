@@ -11,6 +11,7 @@ import com.shiftmanager.common.error.InvalidRequestException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.CurrentUser;
 import com.shiftmanager.employee.EmployeeDeactivated;
+import com.shiftmanager.employee.EmployeePromoted;
 import com.shiftmanager.employee.Membership;
 import com.shiftmanager.employee.MembershipRepository;
 import com.shiftmanager.notification.NotificationService;
@@ -49,10 +50,13 @@ public class AbsenceService {
     private final NotificationService notifications;
     private final ApplicationEventPublisher events;
     private final com.shiftmanager.vacation.VacationRequestRepository vacations;
+    private final com.shiftmanager.overtime.OvertimeRepository overtime;
 
     public AbsenceService(AbsenceRepository absences, MembershipRepository memberships, BranchService branches, ShiftRepository shifts,
                           UserRepository users, SchedulingSupport support, AuditService audit, NotificationService notifications,
-                          ApplicationEventPublisher events, com.shiftmanager.vacation.VacationRequestRepository vacations) {
+                          ApplicationEventPublisher events, com.shiftmanager.vacation.VacationRequestRepository vacations,
+                          com.shiftmanager.overtime.OvertimeRepository overtime) {
+        this.overtime = overtime;
         this.vacations = vacations;
         this.absences = absences;
         this.memberships = memberships;
@@ -122,6 +126,7 @@ public class AbsenceService {
         if (m.getRole().manages()) throw new ConflictException("Los encargados no tienen horario: no se les registran ausencias.");
         checkNoShow(cu, req.kind(), req.endsOn());
         checkRange(m, req.startsOn(), req.endsOn(), null);
+        ensureNoOvertime(m, req.kind(), req.startsOn(), req.endsOn());
         overVacation(cu, m, req.startsOn(), req.endsOn(), req.overVacation());
         Absence a = absences.save(new Absence(m, branches.branchOn(m.getId(), req.startsOn()), req.kind(), req.startsOn(), req.endsOn(),
                 blankToNull(req.note()), Status.CONFIRMED, cu.userId()));
@@ -138,6 +143,10 @@ public class AbsenceService {
         if (a.getStatus() != Status.CONFIRMED) throw new ConflictException("Solo se corrigen ausencias confirmadas.");
         checkNoShow(cu, req.kind(), req.endsOn());
         checkRange(a.getMembership(), req.startsOn(), req.endsOn(), id);
+        // Corregir solo la nota no tiene que chocar con algo que ya estaba
+        if (a.getKind() != req.kind() || !a.getStartsOn().equals(req.startsOn()) || !a.getEndsOn().equals(req.endsOn())) {
+            ensureNoOvertime(a.getMembership(), req.kind(), req.startsOn(), req.endsOn());
+        }
         overVacation(cu, a.getMembership(), req.startsOn(), req.endsOn(), req.overVacation());
         String before = when(a);
         a.update(branches.branchOn(a.getMembership().getId(), req.startsOn()), req.kind(), req.startsOn(), req.endsOn(), blankToNull(req.note()));
@@ -158,7 +167,10 @@ public class AbsenceService {
         Absence a = find(cu, id);
         if (a.getStatus() != Status.REPORTED) throw new ConflictException("El aviso ya fue resuelto.");
         if (confirm && !a.getMembership().isActive()) throw new ConflictException("La persona está dada de baja.");
-        if (confirm) overVacation(cu, a.getMembership(), a.getStartsOn(), a.getEndsOn(), overVacation);
+        if (confirm) {
+            ensureNoOvertime(a.getMembership(), a.getKind(), a.getStartsOn(), a.getEndsOn());
+            overVacation(cu, a.getMembership(), a.getStartsOn(), a.getEndsOn(), overVacation);
+        }
         a.review(confirm, cu.userId(), blankToNull(comment));
         int freed = confirm && freeShifts ? free(cu, a) : 0;
         Map<String, Object> d = withFreed(details(a), freed);
@@ -185,13 +197,22 @@ public class AbsenceService {
     /** Baja de una persona: lo que no empezó se anula y lo que está en curso termina el día anterior. */
     @EventListener
     public void onEmployeeDeactivated(EmployeeDeactivated e) {
-        CurrentUser cu = e.by();
+        closeOpen(e.by(), e.membershipId(), "Baja de la persona");
+    }
+
+    /** Pasa a encargado: los encargados no tienen horario, así que no les corresponden ausencias. */
+    @EventListener
+    public void onEmployeePromoted(EmployeePromoted e) {
+        closeOpen(e.by(), e.membershipId(), "Pasó a ser encargado");
+    }
+
+    private void closeOpen(CurrentUser cu, Long membershipId, String reason) {
         LocalDate today = today(cu);
-        for (Absence a : absences.findOpenForMember(e.membershipId(), today, today.plusYears(10))) {
+        for (Absence a : absences.findOpenForMember(membershipId, today, today.plusYears(10))) {
             boolean ongoing = a.getStatus() == Status.CONFIRMED && a.getStartsOn().isBefore(today);
             if (ongoing) a.endOn(today.minusDays(1)); else a.cancel(cu.userId());
             Map<String, Object> d = details(a);
-            d.put("reason", "Baja de la persona");
+            d.put("reason", reason);
             audit.record(cu.companyId(), cu.userId(), ongoing ? "ABSENCE_UPDATED" : "ABSENCE_CANCELLED", ENTITY, a.getId(), d);
         }
     }
@@ -222,6 +243,21 @@ public class AbsenceService {
                     + ". Si registrás la ausencia, los días que coinciden dejan de contar como vacaciones; el resto se mantiene.", "ON_VACATION");
         }
         events.publishEvent(new AbsenceOverVacation(cu, m.getId(), from, to));
+    }
+
+    /**
+     * Horas extras aprobadas esos días: contarían como trabajadas estando ausente. Las que ya hizo el primer día valen
+     * (trabajó y después se fue), salvo que se registre que faltó sin avisar.
+     */
+    private void ensureNoOvertime(Membership m, Kind kind, LocalDate from, LocalDate to) {
+        memberships.lock(m.getId());
+        Instant now = Instant.now();
+        overtime.findApproved(m.getId(), from, to).stream()
+                .filter(o -> kind == Kind.NO_SHOW || !o.getWorkDate().equals(from) || o.getEndsAt().isAfter(now))
+                .findFirst().ifPresent(o -> {
+                    throw new ConflictException(name(m) + " tiene horas extras aprobadas el " + o.getWorkDate().format(D)
+                            + ". Anulalas antes, en «Horas».");
+                });
     }
 
     private void checkNoShow(CurrentUser cu, Kind kind, LocalDate to) {

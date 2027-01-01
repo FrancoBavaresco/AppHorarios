@@ -43,13 +43,16 @@ public class ShiftService {
     private final com.shiftmanager.vacation.VacationRequestRepository vacations;
     private final com.shiftmanager.absence.AbsenceRepository absences;
     private final com.shiftmanager.overtime.OvertimeRepository overtime;
+    private final com.shiftmanager.statistics.WorkRecordRepository workRecords;
 
     public ShiftService(ShiftRepository shifts, MembershipRepository memberships, ShiftTypeService shiftTypes,
                         SchedulingSupport support, AuditService audit, NotificationService notifications,
                         BranchService branches, org.springframework.context.ApplicationEventPublisher events,
                         com.shiftmanager.vacation.VacationRequestRepository vacations,
                         com.shiftmanager.absence.AbsenceRepository absences,
-                        com.shiftmanager.overtime.OvertimeRepository overtime) {
+                        com.shiftmanager.overtime.OvertimeRepository overtime,
+                        com.shiftmanager.statistics.WorkRecordRepository workRecords) {
+        this.workRecords = workRecords;
         this.overtime = overtime;
         this.absences = absences;
         this.vacations = vacations;
@@ -378,6 +381,12 @@ public class ShiftService {
         boolean dayOff = req.dayOff() || (type != null && type.isDayOff());
         if (m == null && dayOff) throw new InvalidRequestException("Un franco necesita un empleado asignado.");
         Long excludeId = shift.getId();
+        // Las horas registradas son de quien lo trabajó, ese día: no pasan con el turno a otra persona ni a otra fecha
+        boolean moved = excludeId != null && (!Objects.equals(m, shift.getMembership()) || !date.equals(shift.getWorkDate())
+                || dayOff != shift.isDayOff());
+        if (moved && workRecords.existsByShiftId(excludeId)) {
+            throw new ConflictException("Ese turno ya tiene horas registradas: quitalas antes en «Horas» para cambiar la persona o el día.");
+        }
         String who = m == null ? null : m.getUser().getFirstName() + " " + m.getUser().getLastName();
 
         Instant start = null, end = null, breakStart = null, breakEnd = null;
