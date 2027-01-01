@@ -48,5 +48,12 @@ public interface OvertimeRepository extends JpaRepository<OvertimeEntry, Long> {
             """)
     boolean overlapsApproved(Long membershipId, Instant start, Instant end);
 
+    /** Aprobadas de la persona en esos días: no se aprueban vacaciones ni se confirma una ausencia encima. */
+    @Query(FETCH + """
+            where m.id = :membershipId and o.workDate between :from and :to
+              and o.status = com.shiftmanager.overtime.OvertimeEntry.Status.APPROVED
+            order by o.startsAt""")
+    List<OvertimeEntry> findApproved(Long membershipId, LocalDate from, LocalDate to);
+
     long countByCompanyIdAndStatus(Long companyId, OvertimeEntry.Status status);
 }

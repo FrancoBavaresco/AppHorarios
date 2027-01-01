@@ -51,11 +51,14 @@ public class VacationService {
     private final JdbcTemplate db;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final com.shiftmanager.absence.AbsenceRepository absences;
+    private final com.shiftmanager.overtime.OvertimeRepository overtime;
 
     public VacationService(VacationPeriodRepository periods, VacationRequestRepository requests, MembershipRepository memberships,
                            BranchService branchService, BranchRepository branches, ShiftRepository shifts, UserRepository users,
                            SchedulingSupport support, AuditService audit, NotificationService notifications, JdbcTemplate db,
-                           org.springframework.context.ApplicationEventPublisher events, com.shiftmanager.absence.AbsenceRepository absences) {
+                           org.springframework.context.ApplicationEventPublisher events, com.shiftmanager.absence.AbsenceRepository absences,
+                           com.shiftmanager.overtime.OvertimeRepository overtime) {
+        this.overtime = overtime;
         this.absences = absences;
         this.events = events;
         this.periods = periods;
@@ -212,6 +215,10 @@ public class VacationService {
                 throw new ConflictException(name(r.getMembership()) + " tiene una ausencia confirmada del " + a.getStartsOn().format(D) + " al "
                         + a.getEndsOn().format(D) + ", dentro de esas vacaciones. Corregila antes, en «Ausencias», o rechazá el pedido.");
             });
+            overtime.findApproved(r.getMembership().getId(), r.getStartsOn(), r.getEndsOn()).stream().findFirst().ifPresent(o -> {
+                throw new ConflictException(name(r.getMembership()) + " tiene horas extras aprobadas el " + o.getWorkDate().format(D)
+                        + ", dentro de esas vacaciones. Anulalas antes, en «Horas», o rechazá el pedido.");
+            });
             ensureRoom(r.getBranch(), r.getStartsOn(), r.getEndsOn(), r.getId());
         }
         r.review(approve, cu.userId(), blankToNull(comment));
@@ -280,11 +287,24 @@ public class VacationService {
     /** Baja de una persona: sus pedidos dejan de ocupar lugar; si ya estaba de vacaciones, terminan el día anterior. */
     @org.springframework.context.event.EventListener
     public void onEmployeeDeactivated(com.shiftmanager.employee.EmployeeDeactivated e) {
-        CurrentUser cu = e.by();
+        closeOpen(e.by(), e.membershipId(), "Baja de la persona", false);
+    }
+
+    /** Pasa a encargado: los encargados no piden vacaciones desde acá, así que dejan de ocupar lugar igual que en la baja. */
+    @org.springframework.context.event.EventListener
+    public void onEmployeePromoted(com.shiftmanager.employee.EmployeePromoted e) {
+        closeOpen(e.by(), e.membershipId(), "Pasó a ser encargado", true);
+    }
+
+    private void closeOpen(CurrentUser cu, Long membershipId, String reason, boolean tell) {
         LocalDate today = today(cu);
-        for (VacationRequest r : requests.findOpenForMember(e.membershipId(), today, today.plusYears(10))) {
+        for (VacationRequest r : requests.findOpenForMember(membershipId, today, today.plusYears(10))) {
             Map<String, Object> d = details(r);
-            d.put("reason", "Baja de la persona");
+            d.put("reason", reason);
+            if (tell) {
+                notifications.notify(cu.companyId(), List.of(r.getMembership().getUser().getId()), NotificationType.VACATION_CANCELLED,
+                        "Tus vacaciones ya no figuran en la app", summary(r) + ". Ahora sos encargado: coordinalas con el dueño", ENTITY, r.getId());
+            }
             if (r.getStatus() == Status.APPROVED && r.getStartsOn().isBefore(today)) {
                 r.endOn(today.minusDays(1));
                 d.put("to", r.getEndsOn().toString());
