@@ -28,7 +28,9 @@ public final class BranchDtos {
     /** plan null = quitar el horario (los turnos dejan de tener límite). */
     public record OpeningHoursRequest(@NotEmpty @Size(max = 200) List<@NotNull Long> branchIds, @Valid OpeningPlan plan) {}
 
-    public record OpeningTemplateRequest(@NotBlank @Size(max = 80) String name, @NotNull @Valid OpeningPlan plan) {}
+    /** branchIds (opcional): sucursales que toman este horario en el mismo guardado. */
+    public record OpeningTemplateRequest(@NotBlank @Size(max = 80) String name, @NotNull @Valid OpeningPlan plan,
+                                         @Size(max = 200) List<@NotNull Long> branchIds) {}
 
     public record OpeningTemplateResponse(Long id, String name, OpeningPlan plan, String summary) {
         static OpeningTemplateResponse from(OpeningTemplate t) {

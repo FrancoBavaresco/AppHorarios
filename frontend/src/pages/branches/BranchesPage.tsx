@@ -55,7 +55,7 @@ export default function BranchesPage() {
               <p className="mt-1 text-sm text-slate-500">{b.address ?? 'Sin dirección'}</p>
               {b.active && (
                 <p className="text-sm text-slate-500">
-                  {b.openingHours ? `Hoy ${hoursLabel(openingOn(b.openingHours, todayIso()).hours)}`
+                  {b.openingHours ? <>Hoy {hoursLabel(openingOn(b.openingHours, todayIso()).hours)} · <Link to={`/branches/${b.id}?tab=hours`} aria-label={`Cambiar el horario de ${b.name}`} className="relative link">Cambiar</Link></>
                     : <Link to={`/branches/${b.id}?tab=hours`} className="relative link">Definir horario de apertura</Link>}
                 </p>
               )}

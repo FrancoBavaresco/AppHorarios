@@ -52,6 +52,7 @@ public class OpeningHoursService {
         req.plan().check();
         OpeningTemplate t = templates.save(new OpeningTemplate(cu.companyId(), req.name(), req.plan()));
         record(cu, "OPENING_TEMPLATE_CREATED", t);
+        applyTo(cu, req);
         return OpeningTemplateResponse.from(t);
     }
 
@@ -62,7 +63,12 @@ public class OpeningHoursService {
         req.plan().check();
         t.update(req.name(), req.plan());
         record(cu, "OPENING_TEMPLATE_UPDATED", t);
+        applyTo(cu, req);
         return OpeningTemplateResponse.from(t);
+    }
+
+    private void applyTo(CurrentUser cu, OpeningTemplateRequest req) {
+        if (req.branchIds() != null && !req.branchIds().isEmpty()) apply(cu, new OpeningHoursRequest(req.branchIds(), req.plan()));
     }
 
     /** Se borra de verdad: las sucursales guardan su propia copia y no dependen del predefinido. */
