@@ -47,10 +47,16 @@ public class OvertimeService {
     private final SchedulingSupport support;
     private final AuditService audit;
     private final NotificationService notifications;
+    private final com.shiftmanager.vacation.VacationRequestRepository vacations;
+    private final com.shiftmanager.absence.AbsenceRepository absences;
 
     public OvertimeService(OvertimeRepository repo, MembershipRepository memberships, ShiftRepository shifts,
                            UserRepository users, BranchService branches, SchedulingSupport support,
-                           AuditService audit, NotificationService notifications) {
+                           AuditService audit, NotificationService notifications,
+                           com.shiftmanager.vacation.VacationRequestRepository vacations,
+                           com.shiftmanager.absence.AbsenceRepository absences) {
+        this.vacations = vacations;
+        this.absences = absences;
         this.repo = repo;
         this.memberships = memberships;
         this.shifts = shifts;
@@ -113,7 +119,7 @@ public class OvertimeService {
         OvertimeEntry o = find(cu, id);
         checkNotOwn(cu, o.getMembership().getId());
         if (o.getStatus() != Status.PENDING) throw new ConflictException("La solicitud ya fue resuelta.");
-        if (approve) ensureFree(o.getMembership(), o.getStartsAt(), o.getEndsAt(), o.getId());
+        if (approve) ensureFree(o.getMembership(), o.getWorkDate(), o.getStartsAt(), o.getEndsAt(), o.getId());
         o.review(approve ? Status.APPROVED : Status.REJECTED, cu.userId(), blankToNull(comment), Instant.now());
         Map<String, Object> d = details(o);
         if (o.getReviewComment() != null) d.put("comment", o.getReviewComment());
@@ -153,7 +159,7 @@ public class OvertimeService {
             throw new InvalidRequestException("La fecha debe estar entre los últimos 3 meses y el próximo mes.");
         }
         LocalRange r = LocalRange.of(req.workDate(), req.startTime(), req.endTime(), zone);
-        ensureFree(m, r.start(), r.end(), null);
+        ensureFree(m, req.workDate(), r.start(), r.end(), null);
         Branch branch = req.branchId() != null ? branches.find(cu.companyId(), req.branchId())
                 : branches.branchOn(m.getId(), req.workDate());
         return new OvertimeEntry(m, branch, req.workDate(), r.start(), r.end(), blankToNull(req.reason()), source, cu.userId());
@@ -170,8 +176,14 @@ public class OvertimeService {
         }
     }
 
-    private void ensureFree(Membership m, Instant start, Instant end, Long excludeId) {
+    private void ensureFree(Membership m, LocalDate date, Instant start, Instant end, Long excludeId) {
         memberships.lock(m.getId());
+        if (!vacations.findApproved(List.of(m.getId()), date, date).isEmpty()) {
+            throw new ConflictException(name(m) + " está de vacaciones ese día.");
+        }
+        if (!absences.findConfirmed(List.of(m.getId()), date, date).isEmpty()) {
+            throw new ConflictException(name(m) + " tiene una ausencia confirmada ese día.");
+        }
         if (shifts.overlaps(m.getId(), start, end, null)) {
             throw new ConflictException("Las horas extras se superponen con un turno de " + name(m) + ".");
         }

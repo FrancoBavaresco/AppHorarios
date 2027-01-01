@@ -40,5 +40,13 @@ public interface OvertimeRepository extends JpaRepository<OvertimeEntry, Long> {
             """)
     boolean overlaps(Long membershipId, Instant start, Instant end, Long excludeId);
 
+    /** Horas extras aprobadas de la persona que se superponen con [start, end): no se le puede poner un turno encima. */
+    @Query("""
+            select count(o) > 0 from OvertimeEntry o
+            where o.membership.id = :membershipId and o.startsAt < :end and o.endsAt > :start
+              and o.status = com.shiftmanager.overtime.OvertimeEntry.Status.APPROVED
+            """)
+    boolean overlapsApproved(Long membershipId, Instant start, Instant end);
+
     long countByCompanyIdAndStatus(Long companyId, OvertimeEntry.Status status);
 }

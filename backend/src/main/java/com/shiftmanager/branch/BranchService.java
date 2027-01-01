@@ -26,9 +26,12 @@ public class BranchService {
     private final BranchAssignmentRepository assignments;
     private final AuditService audit;
     private final SpecialHoursRepository specials;
+    private final com.shiftmanager.company.CompanyRepository companies;
+    private static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public BranchService(BranchRepository branches, BranchAssignmentRepository assignments, AuditService audit,
-                         SpecialHoursRepository specials) {
+                         SpecialHoursRepository specials, com.shiftmanager.company.CompanyRepository companies) {
+        this.companies = companies;
         this.specials = specials;
         this.branches = branches;
         this.assignments = assignments;
@@ -95,6 +98,9 @@ public class BranchService {
             if (assignments.countActiveCurrent(id) > 0) {
                 throw new ConflictException("Trasladá a su personal antes de desactivar la sucursal.");
             }
+            if (assignments.countActiveFrom(id, today(cu.companyId())) > 0) {
+                throw new ConflictException("Todavía hay personal en esta sucursal: su traslado está programado para más adelante.");
+            }
             if (branches.findByCompanyIdAndActiveTrueOrderByNameAsc(cu.companyId()).size() <= 1) {
                 throw new ConflictException("La empresa debe tener al menos una sucursal activa.");
             }
@@ -146,14 +152,23 @@ public class BranchService {
     public BranchAssignment transfer(CurrentUser cu, Membership m, Long branchId, LocalDate start) {
         Branch target = find(cu.companyId(), branchId);
         if (!target.isActive()) throw new ConflictException("La sucursal está desactivada.");
+        LocalDate today = today(cu.companyId());
+        if (start.isAfter(today.plusYears(1))) {
+            throw new InvalidRequestException("El traslado puede programarse hasta un año adelante: revisá la fecha.");
+        }
         var current = assignments.findCurrent(m.getId()).orElse(null);
         String who = m.getUser().getFirstName() + " " + m.getUser().getLastName();
         if (current != null) {
+            boolean scheduled = current.getStartDate().isAfter(today);
+            String cancelFirst = " ya tiene un traslado a " + current.getBranch().getName() + " programado para el "
+                    + current.getStartDate().format(DAY) + ". Para cambiarlo, cancelalo antes en su ficha, en «Sucursales».";
             if (current.getBranch().getId().equals(target.getId())) {
+                if (scheduled) throw new ConflictException(who + cancelFirst);
                 throw new ConflictException(who + " ya pertenece a " + target.getName() + ".");
             }
             if (!start.isAfter(current.getStartDate())) {
-                throw new InvalidRequestException("El traslado debe ser posterior al " + current.getStartDate() + ".");
+                throw new InvalidRequestException(scheduled ? who + cancelFirst
+                        : "El traslado debe ser posterior al " + current.getStartDate().format(DAY) + ", cuando entró a " + current.getBranch().getName() + ".");
             }
             current.close(start.minusDays(1));
             assignments.flush(); // libera el índice único de la asignación vigente
@@ -171,5 +186,34 @@ public class BranchService {
             audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_TRANSFERRED_OUT", ENTITY, current.getBranch().getId(), details);
         }
         return next;
+    }
+
+    /** Cancela el último traslado si no empezó, o si empezó hoy (recién cargado por error): vuelve a regir la asignación anterior. */
+    @Transactional
+    public void cancelTransfer(CurrentUser cu, Membership m) {
+        List<BranchAssignment> history = assignments.findHistory(m.getId());
+        if (history.size() < 2) throw new ConflictException("No hay ningún traslado para cancelar.");
+        BranchAssignment last = history.get(0), previous = history.get(1);
+        if (last.getStartDate().isBefore(today(cu.companyId()))) {
+            throw new ConflictException("Ese traslado ya empezó: para revertirlo, cargá un traslado nuevo.");
+        }
+        if (!previous.getBranch().isActive()) {
+            throw new ConflictException("Reactivá " + previous.getBranch().getName() + " antes de cancelar el traslado.");
+        }
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("employee", m.getUser().getFirstName() + " " + m.getUser().getLastName());
+        details.put("from", previous.getBranch().getName());
+        details.put("to", last.getBranch().getName());
+        details.put("startDate", last.getStartDate().toString());
+        assignments.delete(last); // no llegó a regir; queda en el historial
+        assignments.flush(); // libera el índice único de la asignación vigente
+        previous.reopen();
+        audit.record(cu.companyId(), cu.userId(), "TRANSFER_CANCELLED", "Membership", m.getId(), details);
+        audit.record(cu.companyId(), cu.userId(), "TRANSFER_CANCELLED", ENTITY, last.getBranch().getId(), details);
+        audit.record(cu.companyId(), cu.userId(), "TRANSFER_CANCELLED", ENTITY, previous.getBranch().getId(), details);
+    }
+
+    private LocalDate today(Long companyId) {
+        return LocalDate.now(java.time.ZoneId.of(companies.findById(companyId).orElseThrow().getTimeZone()));
     }
 }

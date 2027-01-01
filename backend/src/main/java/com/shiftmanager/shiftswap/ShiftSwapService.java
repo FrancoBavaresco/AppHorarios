@@ -43,11 +43,16 @@ public class ShiftSwapService {
 
     private final com.shiftmanager.vacation.VacationRequestRepository vacations;
     private final com.shiftmanager.absence.AbsenceRepository absences;
+    private final com.shiftmanager.overtime.OvertimeRepository overtime;
+    private final com.shiftmanager.branch.BranchService branches;
 
     public ShiftSwapService(ShiftSwapRepository swaps, ShiftRepository shifts, ScheduleRepository schedules,
                             MembershipRepository memberships, UserRepository users, SchedulingSupport support,
                             AuditService audit, NotificationService notifications, com.shiftmanager.vacation.VacationRequestRepository vacations,
-                            com.shiftmanager.absence.AbsenceRepository absences) {
+                            com.shiftmanager.absence.AbsenceRepository absences,
+                            com.shiftmanager.overtime.OvertimeRepository overtime, com.shiftmanager.branch.BranchService branches) {
+        this.overtime = overtime;
+        this.branches = branches;
         this.absences = absences;
         this.vacations = vacations;
         this.swaps = swaps;
@@ -88,6 +93,7 @@ public class ShiftSwapService {
         if (theirs.isVacant() || theirs.getMembership().getId().equals(cu.membershipId())) {
             throw new InvalidRequestException("Elegí un turno de otro compañero.");
         }
+        ensureVisible(cu, theirs);
         if (mine.isDayOff() && theirs.isDayOff()) throw new InvalidRequestException("No tiene sentido intercambiar dos francos.");
         ensureSwappable(mine, "Tu turno");
         ensureSwappable(theirs, "El turno de tu compañero");
@@ -220,6 +226,26 @@ public class ShiftSwapService {
         if (sameDay.stream().anyMatch(Shift::isDayOff)) throw new ConflictException(name + " tiene franco ese día.");
         if (shifts.overlapsExcluding(who.getId(), incoming.getStartsAt(), incoming.getEndsAt(), exclude)) {
             throw new ConflictException(name + " tiene otro turno que se superpone con ese horario.");
+        }
+        if (overtime.overlapsApproved(who.getId(), incoming.getStartsAt(), incoming.getEndsAt())) {
+            throw new ConflictException(name + " tiene horas extras aprobadas en ese horario.");
+        }
+    }
+
+    /**
+     * Solo se pide el turno de alguien cuya planilla se puede ver en «Compañeros» (ver CalendarService.view): la sucursal
+     * propia o una donde se tienen turnos publicados cerca de esa fecha. Si no, la respuesta mostraría horarios ajenos.
+     */
+    private void ensureVisible(CurrentUser cu, Shift theirs) {
+        LocalDate day = theirs.getWorkDate();
+        Long branch = schedules.findById(theirs.getScheduleId()).orElseThrow().getBranch().getId();
+        LocalDate today = LocalDate.now(support.zone(cu.companyId()));
+        for (LocalDate on : List.of(today, day.withDayOfMonth(1), day)) {
+            var own = branches.branchOn(cu.membershipId(), on);
+            if (own != null && own.getId().equals(branch)) return;
+        }
+        if (shifts.findForCalendar(cu.companyId(), day.minusDays(31), day.plusDays(31), true, branch, cu.membershipId()).isEmpty()) {
+            throw new com.shiftmanager.common.error.ForbiddenException("Solo podés intercambiar turnos con compañeros de tu sucursal o de una donde tengas turnos.");
         }
     }
 

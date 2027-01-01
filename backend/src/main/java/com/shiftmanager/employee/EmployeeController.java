@@ -63,6 +63,12 @@ public class EmployeeController {
         return service.transfer(currentUser.get(), id, req);
     }
 
+    /** Cancela el traslado que todavía no empezó (o el cargado hoy por error). */
+    @DeleteMapping("/{id}/transfer")
+    public EmployeeResponse cancelTransfer(@PathVariable Long id) {
+        return service.cancelTransfer(currentUser.get(), id);
+    }
+
     @GetMapping("/{id}/branches")
     public List<com.shiftmanager.branch.BranchDtos.AssignmentResponse> branches(@PathVariable Long id) {
         return service.branchHistory(currentUser.get(), id);

@@ -162,6 +162,17 @@ class Phase5StatisticsIntegrationTest {
                 .andExpect(jsonPath("$.hours").value(3.0));
         assertThat(types(beto)).contains("OVERTIME_RECORDED");
 
+        // Al revés tampoco se pisan: ni un turno nuevo ni estirar el que ya estaba sobre horas extras aprobadas
+        String put = "{\"membershipId\":%d,\"workDate\":\"%s\",\"startTime\":\"%s\",\"endTime\":\"%s\",\"notes\":\"%s\"}";
+        call(put("/api/schedules/" + schedule + "/shifts/" + betoDay3), mgr, put.formatted(betoId, d(3), "14:00", "23:00", ""))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("horas extras aprobadas")));
+        call(put("/api/schedules/" + schedule + "/shifts/" + betoDay3), mgr, put.formatted(betoId, d(3), "14:00", "22:00", "Trae llaves"))
+                .andExpect(status().isOk());
+        // Un día de ausencia confirmada no admite horas extras
+        call(post("/api/absences"), mgr, "{\"membershipId\":%d,\"kind\":\"SICK\",\"startsOn\":\"%s\",\"endsOn\":\"%s\"}".formatted(betoId, d(7), d(7)))
+                .andExpect(status().isCreated());
+        overtime(mgr, "/entries", betoId, d(7), "10:00", "12:00", "").andExpect(status().isConflict());
+
         call(get("/api/overtime/mine"), ana, null).andExpect(jsonPath("$.length()").value(2));
         call(get("/api/overtime?status=PENDING"), mgr, null).andExpect(jsonPath("$.length()").value(0));
         call(get("/api/overtime?membershipId=" + betoId), mgr, null).andExpect(jsonPath("$.length()").value(2));
