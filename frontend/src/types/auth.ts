@@ -19,6 +19,8 @@ export interface Me {
   companyName: string
   role: Role
   companies: CompanyOption[]
+  /** Falta confirmar el correo. */
+  verifyEmail: boolean
 }
 
 export interface TokenResponse {

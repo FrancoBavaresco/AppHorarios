@@ -9,6 +9,11 @@ public class TooManyAttemptsException extends RuntimeException {
         this.retryAfterSeconds = retryAfterSeconds;
     }
 
+    public TooManyAttemptsException(String message, long retryAfterSeconds) {
+        super(message);
+        this.retryAfterSeconds = retryAfterSeconds;
+    }
+
     public long retryAfterSeconds() {
         return retryAfterSeconds;
     }

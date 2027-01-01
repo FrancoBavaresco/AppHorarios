@@ -56,7 +56,7 @@ export function InfoNote({ children, action, onAction }: { children: ReactNode; 
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800">
       <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white">i</span>
-      <p className="min-w-0 flex-1">{children}</p>
+      <p className="min-w-0 flex-1 basis-48">{children}</p>
       {action && onAction && (
         <button type="button" onClick={onAction} className="shrink-0 font-semibold text-sky-700 underline-offset-2 hover:underline">{action} →</button>
       )}

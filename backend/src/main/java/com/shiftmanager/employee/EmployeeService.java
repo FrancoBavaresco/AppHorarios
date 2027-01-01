@@ -48,13 +48,15 @@ public class EmployeeService {
     private final BranchService branches;
     private final BranchAssignmentRepository assignments;
     private final ApplicationEventPublisher events;
+    private final com.shiftmanager.notification.MailQuota quota;
     private final Mailer mailer;
 
     public EmployeeService(MembershipRepository memberships, EmployeeProfileRepository profiles,
                            InvitationRepository invitations, UserRepository users, CompanyRepository companies,
                            AuditService audit, AppProperties props,
                            BranchService branches, BranchAssignmentRepository assignments,
-                           ApplicationEventPublisher events, Mailer mailer) {
+                           ApplicationEventPublisher events, Mailer mailer, com.shiftmanager.notification.MailQuota quota) {
+        this.quota = quota;
         this.events = events;
         this.mailer = mailer;
         this.memberships = memberships;
@@ -271,34 +273,54 @@ public class EmployeeService {
     // ------------------------------------------------------------------ helpers
 
     /**
-     * Soporte de la plataforma: reemite las invitaciones vencidas sin aceptar y las manda por correo.
-     * El enlace no se devuelve (quien lo pide no debe verlo); lo audita quien llama.
+     * Soporte de la plataforma: reemite las invitaciones vencidas sin aceptar y las manda por correo (las que se puede:
+     * mismos topes). El enlace no se devuelve (quien lo pide no debe verlo); lo audita quien llama.
      */
     @Transactional
     public int resendExpiredInvitations(Long companyId, Long actorUserId) {
         List<Membership> pending = invitations.findExpiredPending(companyId, Instant.now());
-        pending.forEach(m -> issueInvitation(m, actorUserId, "Tu encargado"));
-        return pending.size();
+        int sent = 0;
+        for (Membership m : pending) {
+            if (checkMail(m) != null) continue; // sin correo no serviría: nadie vería el enlace nuevo
+            issueInvitation(m, actorUserId, "Tu encargado", null);
+            sent++;
+        }
+        return sent;
     }
 
     private InvitationLink issueInvitation(CurrentUser cu, Membership m) {
         String inviter = users.findById(cu.userId()).map(x -> x.getFirstName() + " " + x.getLastName()).orElse("Tu encargado");
-        return issueInvitation(m, cu.userId(), inviter);
+        return issueInvitation(m, cu.userId(), inviter, checkMail(m));
     }
 
-    private InvitationLink issueInvitation(Membership m, Long actorUserId, String inviter) {
+    /** ¿Puede salir por correo? (null = sí, y queda contada en los topes del día). */
+    private NotEmailed checkMail(Membership m) {
+        if (!mailer.enabled()) return NotEmailed.MAIL_OFF;
+        Long companyId = m.getCompany().getId();
+        if (!memberships.ownerEmailVerified(companyId)) return NotEmailed.OWNER_UNVERIFIED;
+        return quota.take(com.shiftmanager.notification.MailQuota.Kind.INVITATION, companyId, m.getUser().getEmail())
+                ? null : NotEmailed.DAILY_LIMIT;
+    }
+
+    private InvitationLink issueInvitation(Membership m, Long actorUserId, String inviter, NotEmailed notEmailed) {
         Instant now = Instant.now();
         invitations.findOpenByMembership(m.getId()).forEach(i -> i.revoke(now));
         String token = InvitationTokens.newToken();
         Instant expires = now.plus(props.invitationTtlDays(), ChronoUnit.DAYS);
-        invitations.save(new Invitation(m, InvitationTokens.hash(token), expires, actorUserId));
+        Invitation inv = new Invitation(m, InvitationTokens.hash(token), expires, actorUserId);
         String base = props.frontendUrl().replaceAll("/+$", "");
         String url = base + "/invite/" + token;
-        // El enlace se muestra siempre (para compartirlo a mano); si hay correo, además se envía al terminar la transacción
-        User u = m.getUser();
-        events.publishEvent(new InvitationIssued(u.getEmail(), u.getFirstName(), m.getCompany().getName(), inviter, url, expires,
-                java.time.ZoneId.of(m.getCompany().getTimeZone())));
-        return new InvitationLink(url, expires, mailer.enabled());
+        // El enlace se muestra siempre (para compartirlo a mano); si se puede, además sale por correo al terminar la
+        // transacción, con un token propio que quien invita no ve
+        if (notEmailed == null) {
+            String mailToken = InvitationTokens.newToken();
+            inv.setMailTokenHash(InvitationTokens.hash(mailToken));
+            User u = m.getUser();
+            events.publishEvent(new InvitationIssued(u.getEmail(), u.getFirstName(), m.getCompany().getName(), inviter,
+                    base + "/invite/" + mailToken, expires, java.time.ZoneId.of(m.getCompany().getTimeZone())));
+        }
+        invitations.save(inv);
+        return new InvitationLink(url, expires, notEmailed == null, notEmailed);
     }
 
     private Membership find(CurrentUser cu, Long id) {

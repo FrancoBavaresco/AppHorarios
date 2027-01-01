@@ -10,6 +10,7 @@ import LoginPage from './pages/auth/LoginPage'
 import AcceptInvitationPage from './pages/auth/AcceptInvitationPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
+import VerifyEmailPage from './pages/auth/VerifyEmailPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import JoinPage from './pages/auth/JoinPage'
 import DashboardPage from './pages/dashboard/DashboardPage'
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="/invite/:token" element={<AcceptInvitationPage />} />
           <Route path="/forgot" element={<ForgotPasswordPage />} />
           <Route path="/reset/:token" element={<ResetPasswordPage />} />
+          <Route path="/verify/:token" element={<VerifyEmailPage />} />
           <Route path="/join/:code" element={<JoinPage />} />
           <Route path="/admin/*" element={<Suspense fallback={<p className="p-6 text-slate-500">Cargando…</p>}><AdminPage /></Suspense>} />
           <Route element={<RequireAuth><AppLayout /></RequireAuth>}>

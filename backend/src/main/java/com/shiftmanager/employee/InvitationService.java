@@ -20,8 +20,11 @@ public class InvitationService {
     private final PasswordEncoder encoder;
     private final AuthService auth;
     private final AuditService audit;
+    private final com.shiftmanager.auth.EmailVerificationService verification;
 
-    public InvitationService(InvitationRepository invitations, PasswordEncoder encoder, AuthService auth, AuditService audit) {
+    public InvitationService(InvitationRepository invitations, PasswordEncoder encoder, AuthService auth, AuditService audit,
+                             com.shiftmanager.auth.EmailVerificationService verification) {
+        this.verification = verification;
         this.invitations = invitations;
         this.encoder = encoder;
         this.auth = auth;
@@ -65,6 +68,9 @@ public class InvitationService {
         Instant now = Instant.now();
         m.accept(now);
         inv.accept(now);
+        // Con el enlace que llegó por correo queda confirmado; con el que se compartió a mano, hay que confirmarlo
+        if (inv.isMailToken(InvitationTokens.hash(token))) user.verifyEmail(now);
+        else verification.send(user);
         audit.record(inv.getCompanyId(), user.getId(), "INVITATION_ACCEPTED", EmployeeService.ENTITY, m.getId(), null);
         return auth.issueFor(m);
     }
