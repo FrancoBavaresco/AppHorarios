@@ -1,12 +1,15 @@
 package com.shiftmanager.branch;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public final class BranchDtos {
     private BranchDtos() {}
@@ -15,7 +18,25 @@ public final class BranchDtos {
     public record BranchRequest(@NotBlank @Size(max = 100) String name, @Size(max = 255) String address,
                                 @Min(1) @Max(50) Integer minStaff) {}
 
-    public record BranchResponse(Long id, String name, String address, boolean active, long employees, int minStaff) {}
+    public record BranchResponse(Long id, String name, String address, boolean active, long employees, int minStaff,
+                                 OpeningPlan openingHours) {
+        static BranchResponse from(Branch b, long employees) {
+            return new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(), employees, b.getMinStaff(), b.getOpeningHours());
+        }
+    }
+
+    /** plan null = quitar el horario (los turnos dejan de tener límite). */
+    public record OpeningHoursRequest(@NotEmpty @Size(max = 200) List<@NotNull Long> branchIds, @Valid OpeningPlan plan) {}
+
+    /** branchIds (opcional): sucursales que toman este horario en el mismo guardado. */
+    public record OpeningTemplateRequest(@NotBlank @Size(max = 80) String name, @NotNull @Valid OpeningPlan plan,
+                                         @Size(max = 200) List<@NotNull Long> branchIds) {}
+
+    public record OpeningTemplateResponse(Long id, String name, OpeningPlan plan, String summary) {
+        static OpeningTemplateResponse from(OpeningTemplate t) {
+            return new OpeningTemplateResponse(t.getId(), t.getName(), t.getPlan(), t.getPlan().summary());
+        }
+    }
 
     public record TransferRequest(@NotNull Long branchId, @NotNull LocalDate startDate) {}
 

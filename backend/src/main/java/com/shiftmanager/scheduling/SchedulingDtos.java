@@ -70,7 +70,11 @@ public final class SchedulingDtos {
                                  /** Vacaciones aprobadas de las personas de la planilla que tocan el mes. */
                                  List<com.shiftmanager.vacation.VacationDtos.VacationRange> vacations,
                                  /** Faltas y licencias confirmadas que tocan el mes. */
-                                 List<com.shiftmanager.absence.AbsenceDtos.AbsenceRange> absences) {}
+                                 List<com.shiftmanager.absence.AbsenceDtos.AbsenceRange> absences,
+                                 /** Horario de apertura de la sucursal (null = sin definir). */
+                                 com.shiftmanager.branch.OpeningPlan openingHours,
+                                 /** Horarios anteriores: los días pasados se muestran y corrigen con el que regía. */
+                                 List<com.shiftmanager.branch.OpeningPlan.Past> openingHistory) {}
 
     // ---------------------------------------------------------------- turnos
 

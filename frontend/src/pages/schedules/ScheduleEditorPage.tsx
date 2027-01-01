@@ -8,6 +8,8 @@ import {
   type Clip, type Row, type Selection,
 } from '../../components/schedule/gridEditing'
 import AbsenceDialog from '../../components/absence/AbsenceDialog'
+import { BranchHoursDialog } from '../../components/branch/PlanEditor'
+import { periodSummary } from '../../utils/openingHours'
 import ShiftDialog from '../../components/schedule/ShiftDialog'
 import { indexChanges, when } from '../../components/schedule/shiftChanges'
 import { IssueFilter, IssueList } from '../../components/schedule/IssueList'
@@ -69,6 +71,7 @@ export default function ScheduleEditorPage() {
   const [pasteMode, setPasteMode] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [hoursOpen, setHoursOpen] = useState(false)
   const [help, setHelp] = useState(false)
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {})
   // Personal que rota agregado a mano: tiene fila aunque todavía no tenga turnos (se conserva al recargar)
@@ -274,6 +277,11 @@ export default function ScheduleEditorPage() {
         )}
       </div>
 
+      <p className="text-sm text-slate-600">
+        {data.openingHours || data.openingHistory?.length ? <>Local abierto: {periodSummary(data, gridDays.filter((d) => d >= first && d <= last))}.</> : 'Sin horario de apertura: se puede cargar cualquier turno.'}
+        {' '}<button type="button" onClick={() => setHoursOpen(true)} className="link">{data.openingHours ? 'Cambiar' : 'Definirlo'}</button>
+      </p>
+
       {message && <Notice ok={message.ok}>{message.text}</Notice>}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -336,7 +344,7 @@ export default function ScheduleEditorPage() {
             </div>
           )}
           <ScheduleGrid days={gridDays} employees={data.employees}
-                        shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere} vacations={data.vacations} absences={data.absences}
+                        shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere} vacations={data.vacations} absences={data.absences} opening={data}
                         editing={{ selection: sel, copied, onPointer, onOpen: open }} changes={changeIndex} />
           <GridToolbar selectionLabel={selectionLabel} single={single} clipLabel={clip?.label ?? null} templates={templates}
                        multi={multi} pasteMode={pasteMode} busy={busy} note={note}
@@ -345,6 +353,10 @@ export default function ScheduleEditorPage() {
                        onToggleMulti={() => setMulti(!multi)} onTogglePasteMode={() => setPasteMode(!pasteMode)}
                        onClearClip={clearClip} onHelp={() => setHelp(true)} />
         </>
+      )}
+      {hoursOpen && (
+        <BranchHoursDialog branchId={schedule.branchId} branchName={schedule.branchName} initial={data.openingHours ?? null} onClose={() => setHoursOpen(false)}
+                           onSaved={async () => { await reload(); setHoursOpen(false); setMessage({ ok: true, text: 'Horario del local guardado. Si algún turno quedó afuera, está marcado en las alertas.' }) }} />
       )}
       {help && <ShortcutsHelp onClose={() => setHelp(false)} />}
 
@@ -411,7 +423,7 @@ export default function ScheduleEditorPage() {
       </Card>
 
       {dialog?.kind === 'shift' && (
-        <ShiftDialog employees={data.employees} candidates={data.candidates} shiftTypes={data.shiftTypes} shift={dialog.shift} published={published}
+        <ShiftDialog employees={data.employees} candidates={data.candidates} shiftTypes={data.shiftTypes} shift={dialog.shift} published={published} opening={data}
                      initial={{ membershipId: dialog.membershipId, workDate: dialog.workDate }}
                      onSave={(input) => saveShift(input, dialog.shift)}
                      onDelete={dialog.shift ? async () => { await schedulesApi.deleteShift(id, dialog.shift!.id); await reload() } : undefined}

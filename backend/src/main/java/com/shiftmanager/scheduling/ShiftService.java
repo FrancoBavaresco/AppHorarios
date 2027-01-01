@@ -381,6 +381,15 @@ public class ShiftService {
                 start = ZonedDateTime.of(date, st, zone).toInstant();
                 end = ZonedDateTime.of(endDate, et, zone).toInstant();
             }
+            // Dentro del horario de apertura. Un turno que ya estaba puede conservar sus horas (p. ej. para cambiar la persona)
+            boolean sameTimes = excludeId != null && date.equals(shift.getWorkDate()) && start.equals(shift.getStartsAt())
+                    && end.equals(shift.getEndsAt()) && Objects.equals(breakStart, shift.getBreakStartsAt())
+                    && Objects.equals(breakEnd, shift.getBreakEndsAt());
+            var opening = s.getBranch().openingOn(date); // el que regía ese día: lo ya trabajado se puede corregir
+            if (!sameTimes && !SchedulingSupport.withinOpening(opening, zone, start, breakStart, breakEnd, end)) {
+                throw new ConflictException("Queda fuera del horario del local: el " + date.format(DAY) + " "
+                        + s.getBranch().getName() + " " + opening.describe(date) + ".");
+            }
             // La superposición se mide con el turno completo: la pausa no se usa para otro turno.
             if (m != null && shifts.overlaps(m.getId(), start, end, excludeId)) {
                 throw new ConflictException(who + " ya tiene un turno que se superpone con ese horario.");

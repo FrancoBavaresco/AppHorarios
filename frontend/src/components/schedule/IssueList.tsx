@@ -50,6 +50,7 @@ export function IssueItem({ issue: i, showDate = false }: { issue: Issue; showDa
 const REPEATED: Record<string, (first: Issue, days: number, total: number) => string> = {
   ALONE: (i, n) => `${i.message.split(' trabaja sin compañeros')[0]} trabaja sin compañeros ${plural(n)}`,
   UNDERSTAFFED: (_, n) => `Hay menos gente que el mínimo ${plural(n)}`,
+  OUT_OF_HOURS: (i, _days, total) => `${total} ${i.membershipId == null ? 'turnos vacantes' : `turnos de ${i.message.match(/^El turno de (.+) del \d\d\/\d\d \(/)?.[1] ?? 'una persona'}`} quedan fuera del horario del local`,
   VACANT_SHIFT: (_, _days, total) => `Hay ${total} turnos vacantes sin cubrir`,
   NO_COVERAGE: (_, n) => `Hay ${plural(n)} sin personal asignado`,
 }

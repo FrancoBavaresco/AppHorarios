@@ -14,6 +14,16 @@ import java.util.Locale;
 /** Utilidades compartidas del módulo: búsqueda acotada a la empresa activa y zona horaria. */
 @Component
 public class SchedulingSupport {
+    /** ¿Cada tramo entra en el horario de apertura? (la pausa de un cortado puede caer con el local cerrado). Sin horario definido, sí. */
+    static boolean withinOpening(com.shiftmanager.branch.OpeningPlan plan, java.time.ZoneId zone, java.time.Instant start,
+                                 java.time.Instant breakStart, java.time.Instant breakEnd, java.time.Instant end) {
+        if (plan == null) return true;
+        var a = start.atZone(zone).toLocalDateTime();
+        var b = end.atZone(zone).toLocalDateTime();
+        return breakStart == null ? plan.allows(a, b)
+                : plan.allows(a, breakStart.atZone(zone).toLocalDateTime()) && plan.allows(breakEnd.atZone(zone).toLocalDateTime(), b);
+    }
+
     static final String AUDIT_ENTITY = "Schedule";
     private static final Locale ES = Locale.of("es");
 
