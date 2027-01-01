@@ -32,6 +32,13 @@ public interface BranchAssignmentRepository extends JpaRepository<BranchAssignme
             """)
     List<BranchAssignment> findByBranchDuring(Long branchId, LocalDate from, LocalDate to);
 
+    /** Personal activo que trabaja en la sucursal desde esa fecha, aunque ya tenga programado irse. */
+    @Query("""
+            select count(distinct a.membership.id) from BranchAssignment a
+            where a.branch.id = :branchId and a.membership.active = true and (a.endDate is null or a.endDate >= :date)
+            """)
+    long countActiveFrom(Long branchId, LocalDate date);
+
     @Query("select count(a) from BranchAssignment a where a.branch.id = :branchId and a.endDate is null and a.membership.active = true")
     long countActiveCurrent(Long branchId);
 }

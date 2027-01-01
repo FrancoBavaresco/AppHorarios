@@ -249,6 +249,42 @@ class BranchesIntegrationTest {
                 .andExpect(jsonPath("$[?(@.action=='EMPLOYEE_TRANSFERRED')]").exists());
     }
 
+    /** Un traslado con la fecha mal puesta se cancela mientras no empezó; la sucursal no se desactiva con gente todavía adentro. */
+    @Test
+    void scheduledTransferCanBeCancelled() throws Exception {
+        var today = java.time.LocalDate.now(java.time.ZoneId.of("America/Argentina/Buenos_Aires"));
+        String path = "/api/employees/" + beto + "/transfer", body = "{\"branchId\":%d,\"startDate\":\"%s\"}";
+        call(delete(path), mgr, null).andExpect(status().isConflict()); // nada para cancelar
+        call(post(path), mgr, body.formatted(main, "2099-01-01")).andExpect(status().isBadRequest());
+        call(post(path), mgr, body.formatted(main, today.plusDays(40))).andExpect(status().isOk());
+        call(post("/api/branches/" + centro + "/deactivate"), mgr, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("programado")));
+        call(post(path), mgr, body.formatted(centro, today.plusDays(1))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("cancelalo")));
+
+        call(delete(path), anaToken, null).andExpect(status().isForbidden());
+        call(delete(path), mgr, null).andExpect(status().isOk()).andExpect(jsonPath("$.branchName").value("Centro"));
+        call(get("/api/employees/" + beto + "/branches"), mgr, null).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].endDate").doesNotExist());
+        call(get("/api/employees/" + beto + "/history"), mgr, null).andExpect(jsonPath("$[?(@.action=='TRANSFER_CANCELLED')]").exists());
+        call(post(path), mgr, body.formatted(main, today.plusDays(1))).andExpect(status().isOk());
+    }
+
+    /** Un intercambio no sirve para ver horarios de una sucursal cuya planilla no se puede ver. */
+    @Test
+    void swapsOnlyWithBranchesTheEmployeeCanSee() throws Exception {
+        long sMain = schedule(main, 2027, 4), sCentro = schedule(centro, 2027, 4);
+        long mine = body(shift(sMain, ana, "2027-04-05", morning)).get("id").asLong();
+        long theirs = body(shift(sCentro, beto, "2027-04-06", morning)).get("id").asLong();
+        call(post("/api/schedules/" + sMain + "/publish"), mgr, "{}").andExpect(status().isOk());
+        call(post("/api/schedules/" + sCentro + "/publish"), mgr, "{}").andExpect(status().isOk());
+        String swap = "{\"requesterShiftId\":%d,\"targetShiftId\":%d}".formatted(mine, theirs);
+        call(post("/api/swaps"), anaToken, swap).andExpect(status().isForbidden());
+        // Con un turno propio en Centro esa planilla se ve, y se puede pedir
+        shift(sCentro, ana, "2027-04-20", morning).andExpect(status().isCreated());
+        call(post("/api/swaps"), anaToken, swap).andExpect(status().isCreated());
+    }
+
     @Test
     void copyingFromAnotherBranchCreatesVacantShifts() throws Exception {
         long sMain = schedule(main, 2027, 4), sCentro = schedule(centro, 2027, 4);

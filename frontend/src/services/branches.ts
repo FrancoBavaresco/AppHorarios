@@ -24,4 +24,6 @@ export const branchesApi = {
   assignments: (membershipId: number) => api<BranchAssignment[]>(`/employees/${membershipId}/branches`),
   transfer: (membershipId: number, branchId: number, startDate: string) =>
     api<unknown>(`/employees/${membershipId}/transfer`, { method: 'POST', body: json({ branchId, startDate }) }),
+  /** Cancela el traslado que no empezó (o el que se cargó para hoy). */
+  cancelTransfer: (membershipId: number) => api<unknown>(`/employees/${membershipId}/transfer`, { method: 'DELETE' }),
 }

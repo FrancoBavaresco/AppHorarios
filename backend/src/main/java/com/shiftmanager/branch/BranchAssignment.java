@@ -52,6 +52,9 @@ public class BranchAssignment {
         return !startDate.isAfter(to) && (endDate == null || !endDate.isBefore(from));
     }
 
+    /** Vuelve a ser la vigente (se canceló el traslado que la cerraba). */
+    public void reopen() { this.endDate = null; }
+
     public void close(LocalDate endDate) { this.endDate = endDate; }
 
     public Long getId() { return id; }

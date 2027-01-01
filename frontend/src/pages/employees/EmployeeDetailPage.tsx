@@ -8,7 +8,7 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import { confirmAction } from '../../components/confirm'
 import { Alert, Button, Card, Field, Modal, SelectField, STAFF_LABEL, Tabs } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
-import { todayIso } from '../../utils/dates'
+import { addDays, todayIso } from '../../utils/dates'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { employeesApi, type EmployeeInput } from '../../services/employees'
@@ -24,6 +24,7 @@ const actionLabels: Record<string, string> = {
   INVITATION_RESENT: 'Nueva invitación generada',
   INVITATION_ACCEPTED: 'Aceptó la invitación',
   EMPLOYEE_TRANSFERRED: 'Traslado de sucursal',
+  TRANSFER_CANCELLED: 'Traslado cancelado',
   OWNERSHIP_TRANSFERRED: 'Cambio de dueño',
 }
 
@@ -34,7 +35,7 @@ const fieldLabels: Record<string, string> = {
 
 function describe(details: string | null, action: string) {
   if (!details) return null
-  if (action === 'EMPLOYEE_TRANSFERRED') {
+  if (action === 'EMPLOYEE_TRANSFERRED' || action === 'TRANSFER_CANCELLED') {
     try {
       const d = JSON.parse(details) as Record<string, string>
       return `${d.from} → ${d.to} desde el ${formatDate(d.startDate)}`
@@ -86,6 +87,20 @@ export default function EmployeeDetailPage() {
   // El dueño no lo modifica nadie más; a los encargados solo los administra el dueño
   const canAdmin = isSelf || (employee.role === 'EMPLOYEE') || (employee.role === 'MANAGER' && me?.role === 'OWNER')
   const today = todayIso()
+  // Con un traslado programado, hoy sigue en la sucursal anterior
+  const [lastMove, before] = assignments
+  const scheduled = lastMove && lastMove.startDate > today ? lastMove : null
+  const nowIn = scheduled ? assignments.find((a) => a.startDate <= today && (!a.endDate || a.endDate >= today)) : null
+  const canCancelMove = canAdmin && !!before && lastMove.startDate >= today
+
+  async function cancelMove() {
+    if (!(await confirmAction({
+      title: '¿Cancelar el traslado?',
+      text: `${employee && fullName(employee)} sigue en ${before.branchName} y no pasa a ${lastMove.branchName}. Los turnos ya cargados no cambian.`,
+      action: 'Cancelar traslado',
+    }))) return
+    run(() => branchesApi.cancelTransfer(id), 'Traslado cancelado.')
+  }
 
   async function run(action: () => Promise<unknown>, okText: string) {
     setBusy(true)
@@ -196,7 +211,7 @@ export default function EmployeeDetailPage() {
           <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             {([
               ['Correo', employee.email],
-              ['Sucursal', employee.branchName ?? '—'],
+              ['Sucursal', scheduled && nowIn ? `${nowIn.branchName} (desde el ${formatDate(scheduled.startDate)}, ${scheduled.branchName})` : employee.branchName ?? '—'],
               ['Tipo', STAFF_LABEL[employee.staffType] ?? 'Común'],
               ['Código', employee.employeeCode ?? '—'],
               ['Teléfono', employee.phone ?? '—'],
@@ -220,6 +235,7 @@ export default function EmployeeDetailPage() {
                 <span className="text-slate-500">
                   {a.startDate > today ? <span className="font-medium text-sky-700">programado desde el {formatDate(a.startDate)}</span> : <>{formatDate(a.startDate)} – {a.endDate ? formatDate(a.endDate) : <span className="font-medium text-green-700">actual</span>}</>}
                 </span>
+                {i === 0 && canCancelMove && <button type="button" disabled={busy} onClick={cancelMove} className="basis-full text-left font-medium link">Cancelar traslado</button>}
               </li>
             ))}
           </ul>
@@ -283,7 +299,7 @@ function TransferDialog({ current, branches, onTransfer, onClose }: {
         <SelectField label="Nueva sucursal" name="branchId" value={branchId} onChange={(e) => setBranchId(Number(e.target.value))}>
           {options.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </SelectField>
-        <Field label="A partir del" name="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+        <Field label="A partir del" name="startDate" type="date" value={startDate} max={addDays(todayIso(), 365)} onChange={(e) => setStartDate(e.target.value)} />
         <p className="text-sm text-slate-600">Desde esa fecha aparece en los calendarios de la nueva sucursal. Los turnos ya cargados no se mueven.</p>
         <Button onClick={go} disabled={busy || !branchId}>{busy ? 'Guardando…' : 'Trasladar'}</Button>
       </div>

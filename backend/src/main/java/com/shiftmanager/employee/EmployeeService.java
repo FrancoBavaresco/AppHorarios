@@ -260,7 +260,17 @@ public class EmployeeService {
         Membership m = find(cu, id);
         if (!m.isActive()) throw new ConflictException("Reactivá al empleado antes de trasladarlo.");
         checkCanAdminister(cu, m);
+        memberships.lock(m.getId());
         branches.transfer(cu, m, req.branchId(), req.startDate());
+        return get(cu, id);
+    }
+
+    @Transactional
+    public EmployeeResponse cancelTransfer(CurrentUser cu, Long id) {
+        Membership m = find(cu, id);
+        checkCanAdminister(cu, m);
+        memberships.lock(m.getId());
+        branches.cancelTransfer(cu, m);
         return get(cu, id);
     }
 

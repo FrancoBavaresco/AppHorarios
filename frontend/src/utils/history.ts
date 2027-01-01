@@ -36,6 +36,7 @@ export const actionLabels: Record<string, string> = {
   BRANCH_ACTIVATED: 'Sucursal reactivada',
   EMPLOYEE_TRANSFERRED_IN: 'Ingreso por traslado',
   EMPLOYEE_TRANSFERRED_OUT: 'Egreso por traslado',
+  TRANSFER_CANCELLED: 'Traslado cancelado',
 }
 
 export function describeChange(e: AuditEntry) {

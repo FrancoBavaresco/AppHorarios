@@ -42,12 +42,15 @@ public class ShiftService {
 
     private final com.shiftmanager.vacation.VacationRequestRepository vacations;
     private final com.shiftmanager.absence.AbsenceRepository absences;
+    private final com.shiftmanager.overtime.OvertimeRepository overtime;
 
     public ShiftService(ShiftRepository shifts, MembershipRepository memberships, ShiftTypeService shiftTypes,
                         SchedulingSupport support, AuditService audit, NotificationService notifications,
                         BranchService branches, org.springframework.context.ApplicationEventPublisher events,
                         com.shiftmanager.vacation.VacationRequestRepository vacations,
-                        com.shiftmanager.absence.AbsenceRepository absences) {
+                        com.shiftmanager.absence.AbsenceRepository absences,
+                        com.shiftmanager.overtime.OvertimeRepository overtime) {
+        this.overtime = overtime;
         this.absences = absences;
         this.vacations = vacations;
         this.shifts = shifts;
@@ -414,6 +417,11 @@ public class ShiftService {
             // La superposición se mide con el turno completo: la pausa no se usa para otro turno.
             if (m != null && shifts.overlaps(m.getId(), start, end, excludeId)) {
                 throw new ConflictException(who + " ya tiene un turno que se superpone con ese horario.");
+            }
+            // Horas extras aprobadas: contarían dos veces. Un turno que ya estaba así se puede corregir sin cambiar horas ni persona
+            boolean untouched = sameTimes && m != null && m.equals(shift.getMembership());
+            if (m != null && !untouched && overtime.overlapsApproved(m.getId(), start, end)) {
+                throw new ConflictException(who + " tiene horas extras aprobadas en ese horario: anulalas antes, en «Horas».");
             }
         }
         List<Shift> sameDay = m == null ? List.of() : shifts.findOthersOnDate(m.getId(), date, excludeId);
