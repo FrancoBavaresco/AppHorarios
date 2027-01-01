@@ -103,6 +103,11 @@ export default function EmployeeDetailPage() {
 
   async function save(input: EmployeeInput) {
     setFormErrors({})
+    if (employee?.role === 'EMPLOYEE' && input.role === 'MANAGER' && !(await confirmAction({
+      title: `¿Hacer encargado a ${fullName(employee)}?`,
+      text: 'Los encargados no tienen horario: los turnos que todavía no empezaron van a quedar vacantes y sus francos se quitan. Si después vuelve a ser empleado, no se recuperan solos.',
+      action: 'Hacer encargado',
+    }))) return
     try {
       await employeesApi.update(id, input)
       await reload()

@@ -18,6 +18,11 @@ public class VacationRequest extends AuditedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Dos respuestas a la vez: la segunda choca y recibe 409. */
+    @Version
+    @Column(nullable = false)
+    private long version;
+
     @Column(name = "company_id", nullable = false, updatable = false)
     private Long companyId;
 

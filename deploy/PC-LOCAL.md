@@ -48,7 +48,7 @@ tailscale funnel --https=443 off                                  # dejar de pub
 ```
 
 - **Actualizar** a una versión nueva: `git pull` y volver a ejecutar `deploy\iniciar-pc.ps1`.
-- **Copias de seguridad**: quedan en `deploy\backups` (una por día, 14 días). Copiá esa carpeta a Google Drive, OneDrive o un disco externo de vez en cuando: si se rompe el disco, se pierden junto con la app. Restaurar: ver [README.md](README.md#copias-de-seguridad).
+- **Copias de seguridad**: quedan en `deploy\backups` (una por día y otra antes de cada actualización, 14 días) y una segunda en `ShiftManager-copias`, en tu carpeta de usuario; para cambiarla, `BACKUP_EXTRA_DIR` en `deploy\.env`. Copiá una de las dos a un disco externo o a la nube de vez en cuando: si se pierde la PC, se pierden las dos. Restaurar: ver [README.md](README.md#copias-de-seguridad).
 
 ## Cómo funciona
 

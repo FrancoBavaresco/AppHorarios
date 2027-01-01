@@ -169,6 +169,23 @@ function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 
   )
 }
 
+/** Última copia de la base: con más de 36 h (se hace una por día) o un error posterior, hay que revisarla. */
+function BackupStat({ at, errorAt }: { at: string | null; errorAt: string | null }) {
+  const [now] = useState(() => Date.now())
+  const failed = errorAt !== null && (at === null || errorAt > at)
+  const old = at === null || now - Date.parse(at) > 36 * 3600_000
+  return (
+    <div className="rounded-xl border border-slate-200 bg-surface p-4 sm:col-span-4">
+      <p className="text-xs uppercase tracking-wide text-slate-500">Última copia de la base</p>
+      <p className={`mt-1 font-semibold ${failed || old ? 'text-red-600' : ''}`}>
+        {at ? formatDateTime(at) : 'Todavía no hay ninguna registrada'}
+        {failed && ` · falló el ${formatDateTime(errorAt)}`}
+        {!failed && at && old && ' · está atrasada'}
+      </p>
+    </div>
+  )
+}
+
 function Companies({ onLogout }: { onLogout: () => void }) {
   const overview = useAdminData(adminApi.overview, onLogout)
   const list = useAdminData(adminApi.companies, onLogout)
@@ -185,6 +202,7 @@ function Companies({ onLogout }: { onLogout: () => void }) {
           <Stat label="Activas" value={overview.data.activeCompanies} />
           <Stat label="Usuarios" value={overview.data.users} />
           <Stat label="Correo del servidor" value={overview.data.mailEnabled ? 'Activo' : 'Apagado'} tone={overview.data.mailEnabled ? undefined : 'warn'} />
+          <BackupStat at={overview.data.lastBackupAt} errorAt={overview.data.lastBackupErrorAt} />
         </div>
       )}
       {(list.error || overview.error) && <Alert>{list.error ?? overview.error}</Alert>}
