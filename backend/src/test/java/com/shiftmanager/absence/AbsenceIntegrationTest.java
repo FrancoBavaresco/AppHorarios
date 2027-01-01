@@ -172,6 +172,94 @@ class AbsenceIntegrationTest {
         call(get("/api/absences?status=CONFIRMED"), owner, null).andExpect(jsonPath("$.length()").value(0));
     }
 
+    /** Lanza las dos respuestas a la vez y devuelve los códigos, ordenados. */
+    private java.util.List<Integer> atOnce(String a, String b) throws Exception {
+        var go = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var codes = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+            for (String url : java.util.List.of(a, b)) codes.add(pool.submit(() -> {
+                go.await();
+                return call(post(url), owner, "{}").andReturn().getResponse().getStatus();
+            }));
+            go.countDown();
+            return java.util.stream.Stream.of(codes.get(0).get(), codes.get(1).get()).sorted().toList();
+        }
+    }
+
+    @Test
+    void onlyOneOfTwoSimultaneousDecisionsIsSaved() throws Exception {
+        JsonNode luz = hire(owner, "Luz", main), beto = hire(owner, "Beto", main);
+        String luzT = accept(luz), betoT = accept(beto);
+        LocalDate day = today.plusMonths(2).withDayOfMonth(10);
+        long sched = schedule(day);
+        long period = body(call(post("/api/vacations/periods"), owner, "{\"name\":\"P\",\"startsOn\":\"%s\",\"endsOn\":\"%s\"}"
+                .formatted(day, day.plusDays(30)))).get("id").asLong();
+        long[] mine = new long[5], theirs = new long[5];
+        for (int i = 0; i < 5; i++) {
+            mine[i] = body(shift(sched, id(luz), day.plusDays(2 * i)).andExpect(status().isCreated())).get("id").asLong();
+            theirs[i] = body(shift(sched, id(beto), day.plusDays(2 * i + 1)).andExpect(status().isCreated())).get("id").asLong();
+        }
+        publish(sched);
+        for (int i = 0; i < 5; i++) {
+            long a = body(call(post("/api/absences/report"), luzT, absence("", "SICK", today.plusDays(i), today.plusDays(i)))
+                    .andExpect(status().isCreated())).get("id").asLong();
+            assertThat(atOnce("/api/absences/" + a + "/confirm", "/api/absences/" + a + "/reject")).containsExactly(200, 409);
+
+            LocalDate from = day.plusDays(15 + i);
+            long v = body(call(post("/api/vacations"), luzT, "{\"periodId\":%d,\"startsOn\":\"%s\",\"endsOn\":\"%s\"}".formatted(period, from, from))
+                    .andExpect(status().isCreated())).get("id").asLong();
+            assertThat(atOnce("/api/vacations/" + v + "/approve", "/api/vacations/" + v + "/reject")).containsExactly(200, 409);
+
+            long o = body(call(post("/api/overtime"), luzT, "{\"workDate\":\"%s\",\"startTime\":\"20:00\",\"endTime\":\"21:00\"}".formatted(today.minusDays(i + 1))))
+                    .get("id").asLong();
+            assertThat(atOnce("/api/overtime/" + o + "/approve", "/api/overtime/" + o + "/reject")).containsExactly(200, 409);
+
+            long w = body(call(post("/api/swaps"), luzT, "{\"requesterShiftId\":%d,\"targetShiftId\":%d}".formatted(mine[i], theirs[i]))
+                    .andExpect(status().isCreated())).get("id").asLong();
+            call(post("/api/swaps/" + w + "/accept"), betoT, null).andExpect(status().isOk());
+            assertThat(atOnce("/api/swaps/" + w + "/approve", "/api/swaps/" + w + "/decline")).containsExactly(200, 409);
+            // El estado del pedido y los turnos cuentan lo mismo
+            boolean approved = body(call(get("/api/swaps/mine"), luzT, null)).valueStream()
+                    .filter(x -> x.get("id").asLong() == w).findFirst().orElseThrow().get("status").asString().equals("APPROVED");
+            final long shiftId = mine[i];
+            long holder = body(call(get("/api/schedules/" + sched), owner, null)).get("shifts").valueStream()
+                    .filter(x -> x.get("id").asLong() == shiftId).findFirst().orElseThrow().get("membershipId").asLong();
+            assertThat(holder).isEqualTo(approved ? id(beto) : id(luz));
+        }
+    }
+
+    @Test
+    void reassigningTellsEachPersonOnlyTheirOwnNotes() throws Exception {
+        JsonNode luz = hire(owner, "Luz", main), beto = hire(owner, "Beto", main);
+        String luzT = accept(luz), betoT = accept(beto);
+        LocalDate day = today.plusMonths(2).withDayOfMonth(10);
+        long sched = schedule(day);
+        String shift = "{\"membershipId\":%d,\"workDate\":\"%s\",\"startTime\":\"09:00\",\"endTime\":\"17:00\",\"notes\":\"%s\"}";
+        long x = body(call(post("/api/schedules/" + sched + "/shifts"), owner, shift.formatted(id(luz), day, "nota-luz"))
+                .andExpect(status().isCreated())).get("id").asLong();
+        publish(sched);
+        call(put("/api/schedules/" + sched + "/shifts/" + x), owner, shift.formatted(id(beto), day, "nota-beto")).andExpect(status().isOk());
+        assertThat(call(get("/api/notifications"), luzT, null).andReturn().getResponse().getContentAsString())
+                .contains("Se quitó un turno", "nota-luz").doesNotContain("nota-beto", "Beto");
+        assertThat(call(get("/api/notifications"), betoT, null).andReturn().getResponse().getContentAsString())
+                .contains("Se agregó un turno", "nota-beto").doesNotContain("nota-luz", "Luz");
+    }
+
+    @Test
+    void promotingToManagerLeavesTheirFutureShiftsVacant() throws Exception {
+        JsonNode luz = hire(owner, "Luz", main);
+        accept(luz);
+        LocalDate past = today.minusDays(2), day = today.plusMonths(2).withDayOfMonth(10);
+        long old = schedule(past), sched = schedule(day);
+        shift(old, id(luz), past).andExpect(status().isCreated());
+        shift(sched, id(luz), day).andExpect(status().isCreated());
+        publish(sched);
+        call(put("/api/employees/" + id(luz)), owner, "{\"firstName\":\"Luz\",\"lastName\":\"Test\",\"role\":\"MANAGER\"}").andExpect(status().isOk());
+        call(get("/api/schedules/" + sched), owner, null).andExpect(jsonPath("$.shifts.length()").value(1))
+                .andExpect(jsonPath("$.shifts[0].membershipId").isEmpty());
+        call(get("/api/schedules/" + old), owner, null).andExpect(jsonPath("$.shifts[0].membershipId").value(id(luz))); // lo trabajado no se toca
+    }
+
     @Test
     void aMissedPastShiftCountsAsAbsentNotAsUnrecorded() throws Exception {
         JsonNode luz = hire(owner, "Luz", main);

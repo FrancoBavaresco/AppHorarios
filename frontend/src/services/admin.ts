@@ -35,7 +35,7 @@ export interface AdminLoginResponse {
   accessToken: string | null
   expiresAt: string | null
 }
-export interface AdminOverview { companies: number; activeCompanies: number; users: number; activeMemberships: number; mailEnabled: boolean }
+export interface AdminOverview { companies: number; activeCompanies: number; users: number; activeMemberships: number; mailEnabled: boolean; lastBackupAt: string | null; lastBackupErrorAt: string | null }
 export interface CompanyRow {
   id: number; name: string; createdAt: string; timeZone: string; active: boolean; joinEnabled: boolean
   branches: number; employees: number; managers: number; lastActivity: string | null

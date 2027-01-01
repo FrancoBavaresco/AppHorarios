@@ -58,16 +58,16 @@ docker compose -f docker-compose.prod.yml pull backend web
 docker compose -f docker-compose.prod.yml up -d --no-build
 ```
 
-Las migraciones de base se aplican solas al arrancar el backend. Conviene hacer una copia manual antes de actualizar (ver abajo).
+Las migraciones de base se aplican solas al arrancar el backend. Antes de actualizar, hacer una copia (ver abajo); `iniciar-pc.ps1` la hace solo.
 
 ## Copias de seguridad
 
-El servicio `backup` guarda un `pg_dump` cada `BACKUP_INTERVAL_HOURS` horas en `deploy/backups/` y borra las de más de `BACKUP_KEEP_DAYS` días. **Copiá esa carpeta fuera del servidor** (p. ej. con `rsync` o `rclone` desde un cron): una copia en el mismo disco no protege de perder el VPS.
+El servicio `backup` guarda un `pg_dump` cada `BACKUP_INTERVAL_HOURS` horas en `deploy/backups/` y borra las de más de `BACKUP_KEEP_DAYS` días. Si una falla, reintenta cada `BACKUP_RETRY_MINUTES` (5). La fecha de la última buena se ve en el panel de soporte (`/admin`). Con `BACKUP_EXTRA_DIR` guarda además una segunda copia en esa carpeta: conviene que esté en otro disco. **Aun así, llevá copias fuera del servidor** (p. ej. con `rsync` o `rclone` desde un cron).
 
 Copia manual en el momento:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec backup sh -c 'pg_dump -Fc -f /backups/manual-$(date -u +%Y%m%d-%H%M%S).dump'
+docker compose -f docker-compose.prod.yml run --rm --no-deps backup una-vez
 ```
 
 Restaurar una copia (reemplaza los datos actuales; frenar antes el backend):

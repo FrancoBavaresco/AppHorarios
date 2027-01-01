@@ -86,8 +86,14 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_RETRY_MINUTES: ${BACKUP_RETRY_MINUTES:-5}
+      BACKUP_EXTRA: ${BACKUP_EXTRA_DIR:+1}
     volumes:
       - ./backups:/backups
+      # Segunda copia en otro disco (opcional); sin BACKUP_EXTRA_DIR no se usa
+      - type: bind
+        source: ${BACKUP_EXTRA_DIR:-./backups}
+        target: /extra
       - ./backup.sh:/backup.sh:ro
     entrypoint: ["/bin/sh", "/backup.sh"]
 

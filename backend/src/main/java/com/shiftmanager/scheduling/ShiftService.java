@@ -111,7 +111,7 @@ public class ShiftService {
                     c = it.shiftId() == null ? createShift(cu, s, zone, it.shift()) : updateShift(cu, s, zone, it.shiftId(), it.shift());
                 }
                 applied++;
-                if (c.title() != null) c.members().stream().filter(Objects::nonNull).forEach(m -> affected.put(m.getId(), m));
+                c.notices().forEach(n -> affected.put(n.to().getId(), n.to()));
             } catch (ConflictException | InvalidRequestException | NotFoundException e) {
                 skipped++;
                 if (reasons.size() < MAX_REASONS) reasons.add(label(cu, it) + ": " + e.getMessage());
@@ -124,11 +124,17 @@ public class ShiftService {
         return new BatchResult(applied, skipped, reasons);
     }
 
-    /** Cambio aplicado y, si el calendario está publicado, a quién avisar y qué decir (title null = sin aviso). */
-    private record Change(Shift shift, List<Membership> members, String title, String body) {}
+    private record Notice(Membership to, String title, String body) {}
+
+    /** Cambio aplicado y, si el calendario está publicado, qué se le avisa a cada persona (solo lo suyo: las notas son privadas). */
+    private record Change(Shift shift, List<Notice> notices) {
+        static Change of(Shift shift, Membership to, String title, String body) {
+            return new Change(shift, to == null ? List.of() : List.of(new Notice(to, title, body)));
+        }
+    }
 
     private void notify(CurrentUser cu, Schedule s, Change c) {
-        if (c.title() != null) notifyChange(cu, s, c.members(), c.title(), c.body());
+        c.notices().forEach(n -> notifyChange(cu, s, List.of(n.to()), n.title(), n.body()));
     }
 
     private String label(CurrentUser cu, BatchItem it) {
@@ -146,11 +152,11 @@ public class ShiftService {
         Shift shift = new Shift(s, m, cu.userId());
         apply(cu, s, shift, req, zone);
         shifts.save(shift);
-        if (!s.isPublished()) return new Change(shift, List.of(), null, null);
+        if (!s.isPublished()) return new Change(shift, List.of());
         String desc = describe(shift, zone);
         audit.record(cu.companyId(), cu.userId(), "SHIFT_CREATED", SchedulingSupport.AUDIT_ENTITY, s.getId(),
                 Map.of("shiftId", shift.getId(), "after", desc));
-        return new Change(shift, Collections.singletonList(m), "Se agregó un turno a tu horario", desc);
+        return Change.of(shift, m, "Se agregó un turno a tu horario", desc);
     }
 
     private Change updateShift(CurrentUser cu, Schedule s, ZoneId zone, Long shiftId, ShiftRequest req) {
@@ -161,7 +167,7 @@ public class ShiftService {
         apply(cu, s, shift, req, zone);
 
         String afterDesc = describe(shift, zone);
-        if (!s.isPublished() || beforeDesc.equals(afterDesc)) return new Change(shift, List.of(), null, null);
+        if (!s.isPublished() || beforeDesc.equals(afterDesc)) return new Change(shift, List.of());
         shift.markModified();
         events.publishEvent(new ShiftChangedEvent(cu.companyId(), shift.getId(), "el turno fue modificado por un encargado"));
         Map<String, Object> details = new LinkedHashMap<>();
@@ -169,14 +175,20 @@ public class ShiftService {
         details.put("before", beforeDesc);
         details.put("after", afterDesc);
         audit.record(cu.companyId(), cu.userId(), "SHIFT_UPDATED", SchedulingSupport.AUDIT_ENTITY, s.getId(), details);
-        return new Change(shift, Arrays.asList(before, shift.getMembership()), "Se modificó tu turno", beforeDesc + " → " + afterDesc);
+        Membership after = shift.getMembership();
+        if (Objects.equals(before, after)) return Change.of(shift, after, "Se modificó tu turno", beforeDesc + " → " + afterDesc);
+        // Cambió de persona: cada una se entera de lo suyo, sin los datos del turno de la otra
+        List<Notice> notices = new ArrayList<>(2);
+        if (before != null) notices.add(new Notice(before, "Se quitó un turno de tu horario", beforeDesc));
+        if (after != null) notices.add(new Notice(after, "Se agregó un turno a tu horario", afterDesc));
+        return new Change(shift, notices);
     }
 
     private Change removeShift(CurrentUser cu, Schedule s, ZoneId zone, Long shiftId) {
         Shift shift = live(s, shiftId);
         if (s.neverPublished()) {
             shifts.delete(shift);
-            return new Change(shift, List.of(), null, null);
+            return new Change(shift, List.of());
         }
         // Publicado: se conserva el registro para el historial.
         String desc = describe(shift, zone);
@@ -189,7 +201,7 @@ public class ShiftService {
         details.put("membershipId", shift.getMembership() == null ? null : shift.getMembership().getId());
         details.put("date", shift.getWorkDate().toString());
         audit.record(cu.companyId(), cu.userId(), "SHIFT_DELETED", SchedulingSupport.AUDIT_ENTITY, s.getId(), details);
-        return new Change(shift, Collections.singletonList(shift.getMembership()), "Se quitó un turno de tu horario", desc);
+        return Change.of(shift, shift.getMembership(), "Se quitó un turno de tu horario", desc);
     }
 
     /**
@@ -200,6 +212,13 @@ public class ShiftService {
     public void onEmployeeDeactivated(com.shiftmanager.employee.EmployeeDeactivated e) {
         LocalDate today = LocalDate.now(support.zone(e.by().companyId()));
         vacate(e.by(), e.membershipId(), today, today.plusYears(10), "uno de los empleados fue dado de baja");
+    }
+
+    /** Un empleado pasa a encargado: los encargados no tienen horario, así que lo que no empezó queda para cubrir. */
+    @org.springframework.context.event.EventListener
+    public void onEmployeePromoted(com.shiftmanager.employee.EmployeePromoted e) {
+        LocalDate today = LocalDate.now(support.zone(e.by().companyId()));
+        vacate(e.by(), e.membershipId(), today, today.plusYears(10), "uno de los empleados pasó a ser encargado");
     }
 
     /** Vacaciones aprobadas: los turnos de esos días quedan vacantes, con las mismas reglas que la baja. */
