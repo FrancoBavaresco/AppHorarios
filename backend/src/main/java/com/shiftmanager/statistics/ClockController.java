@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 /** Fichaje de la persona autenticada (encargados incluidos): estado, entrada y salida. */
 @RestController
 @RequestMapping("/api/clock")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty("app.clock.enabled") // en pausa: sin esto no existe
 public class ClockController {
     private final ClockService service;
     private final CurrentUserProvider currentUser;

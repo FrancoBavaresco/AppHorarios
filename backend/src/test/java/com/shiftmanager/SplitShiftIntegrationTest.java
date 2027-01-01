@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Horario cortado: dos tramos en un turno, horas sin la pausa, fichaje por tramo y asistencia. */
-@SpringBootTest
+@SpringBootTest(properties = "app.clock.enabled=true")
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, ClockPunchIntegrationTest.ClockConfig.class})
 class SplitShiftIntegrationTest {

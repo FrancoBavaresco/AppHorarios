@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Fichajes: marcación de entrada/salida, importación de CSV y comparación con lo planificado. */
-@SpringBootTest
+@SpringBootTest(properties = "app.clock.enabled=true")
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, ClockPunchIntegrationTest.ClockConfig.class})
 class ClockPunchIntegrationTest {

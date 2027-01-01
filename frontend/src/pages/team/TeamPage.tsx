@@ -110,7 +110,7 @@ export default function TeamPage() {
         <div className="flex rounded-lg border border-slate-300 bg-surface p-0.5" role="tablist" aria-label="Período">
           {(['month', 'week'] as const).map((k) => (
             <button key={k} role="tab" aria-selected={period === k} onClick={() => setPeriod(k)}
-                    className={`rounded-md px-3 py-1.5 ${period === k ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
+                    className={`rounded-md px-3 py-1.5 max-sm:min-h-11 ${period === k ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
               {k === 'month' ? 'Mes' : 'Semana'}
             </button>
           ))}

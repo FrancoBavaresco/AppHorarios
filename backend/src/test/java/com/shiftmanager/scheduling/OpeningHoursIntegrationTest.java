@@ -191,6 +191,26 @@ class OpeningHoursIntegrationTest {
         shift(mgr, b, y + "-12-31", "13:00", "21:00").andExpect(status().isCreated());
     }
 
+    /** Un día cerrado vale también donde nadie definió el horario habitual; los demás días siguen sin límite. */
+    @Test
+    void closedDaysApplyWithoutRegularHours() throws Exception {
+        String mgr = register();
+        long main = body(call(get("/api/branches"), mgr, null)).get(0).get("id").asLong();
+        int y = LocalDate.now().getYear() + 1;
+        long s = schedule(mgr, main, y, 8);
+        call(post("/api/special-hours"), mgr, ("{\"name\":\"Inventario\",\"kind\":\"CLOSED\",\"dates\":[{\"from\":\"08-10\",\"to\":\"08-10\"}],"
+                + "\"week\":[null,null,null,null,null,null,null],\"year\":%d}").formatted(y)).andExpect(status().isCreated());
+        call(post("/api/special-hours"), mgr, "{\"name\":\"Feriado\",\"kind\":\"HOLIDAY\",\"dates\":[{\"from\":\"08-12\",\"to\":\"08-12\"}],\"week\":" + week("09:00", "18:00") + "}")
+                .andExpect(status().isCreated());
+        shift(mgr, s, y + "-08-10", "10:00", "14:00").andExpect(status().isConflict()).andExpect(jsonPath("$.detail")
+                .value("Queda fuera del horario del local: el 10/08 Sucursal principal está cerrada (Inventario)."));
+        shift(mgr, s, y + "-08-09", "22:00", "06:00").andExpect(status().isConflict()).andExpect(jsonPath("$.detail")
+                .value("Queda fuera del horario del local: el 09/08 Sucursal principal está cerrada al día siguiente."));
+        shift(mgr, s, y + "-08-11", "22:00", "06:00").andExpect(status().isCreated());
+        shift(mgr, s, y + "-08-12", "06:00", "23:00").andExpect(status().isCreated()); // el festivo necesita el horario habitual
+        call(get("/api/branches/" + main), mgr, null).andExpect(jsonPath("$.openingHours").value(org.hamcrest.Matchers.nullValue()));
+    }
+
     /** Días cerrados: varios seguidos, de un solo año, y mandan aunque haya un festivo en el medio. */
     @Test
     void closedDays() throws Exception {

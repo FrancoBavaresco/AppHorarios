@@ -52,7 +52,9 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ConflictException.class)
     ProblemDetail conflict(ConflictException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        if (ex.code() != null) pd.setProperty("code", ex.code());
+        return pd;
     }
 
     @ExceptionHandler({ForbiddenException.class, AccessDeniedException.class})

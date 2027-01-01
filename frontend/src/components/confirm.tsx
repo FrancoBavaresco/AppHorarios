@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Modal } from './ui'
 
 interface Question {
@@ -18,10 +18,8 @@ export function confirmAction(q: Question): Promise<boolean> {
 /** Va una sola vez, en la raíz de la app. */
 export function ConfirmHost() {
   const [open, setOpen] = useState<{ q: Question; answer: (ok: boolean) => void } | null>(null)
-  const before = useRef<Element | null>(null)
   useEffect(() => {
     show = (q, answer) => {
-      before.current = document.activeElement
       setOpen((prev) => { prev?.answer(false); return { q, answer } })
     }
     return () => { show = null }
@@ -30,7 +28,6 @@ export function ConfirmHost() {
   const close = (ok: boolean) => {
     open.answer(ok)
     setOpen(null)
-    if (before.current instanceof HTMLElement) before.current.focus()
   }
   return (
     <Modal title={open.q.title} onClose={() => close(false)}>

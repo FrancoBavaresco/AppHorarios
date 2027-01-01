@@ -12,7 +12,7 @@ const elapsed = (fromIso: string, offsetMs: number) => {
 
 /**
  * Fichar entrada y salida queda para una próxima versión: mientras tanto la tarjeta no se muestra.
- * Para activarlo, poner CLOCK_ENABLED en true (el backend ya lo soporta).
+ * Para activarlo, poner CLOCK_ENABLED en true y CLOCK_ENABLED=true en el servidor.
  */
 const CLOCK_ENABLED = false
 

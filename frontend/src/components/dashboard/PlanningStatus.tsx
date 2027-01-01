@@ -18,7 +18,7 @@ function BranchRow({ p }: { p: BranchPlan }) {
   return (
     <li className="rounded-lg border border-slate-200 p-4">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <Link to={`/branches/${p.branchId}`} className="font-medium text-slate-900 hover:link">{p.name}</Link>
+        <Link to={`/branches/${p.branchId}`} className="font-medium text-slate-900 hover:link max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{p.name}</Link>
         <span className="text-sm tabular-nums text-slate-600">
           {p.staff ? `${p.withPublished} de ${p.staff} con horario` : 'Sin personal'}
         </span>

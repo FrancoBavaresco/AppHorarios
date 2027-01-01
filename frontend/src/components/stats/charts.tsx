@@ -59,7 +59,7 @@ export function TrendChart({ data }: { data: MonthPoint[] }) {
         </ResponsiveContainer>
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer text-xs text-slate-500">Ver como tabla</summary>
+        <summary className="cursor-pointer text-xs text-slate-600 max-sm:py-3.5">Ver como tabla</summary>
         <table className="mt-2 w-full text-left text-xs">
           <thead className="text-slate-500"><tr><th className="py-1">Mes</th>{SERIES.map((s) => <th key={s.key} className="py-1 text-right">{s.name}</th>)}</tr></thead>
           <tbody>{data.map((p) => (

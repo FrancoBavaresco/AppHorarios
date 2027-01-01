@@ -60,13 +60,13 @@ public class AbsenceController {
     @PostMapping("/{id}/confirm")
     @PreAuthorize("hasRole('MANAGER')")
     public AbsenceResponse confirm(@PathVariable Long id, @Valid @RequestBody ReviewRequest req) {
-        return service.review(currentUser.get(), id, true, req.comment(), req.freeShifts());
+        return service.review(currentUser.get(), id, true, req.comment(), req.freeShifts(), req.overVacation());
     }
 
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasRole('MANAGER')")
     public AbsenceResponse reject(@PathVariable Long id, @Valid @RequestBody ReviewRequest req) {
-        return service.review(currentUser.get(), id, false, req.comment(), false);
+        return service.review(currentUser.get(), id, false, req.comment(), false, false);
     }
 
     /** Ausencia ya confirmada con turnos encima: los deja vacantes. */

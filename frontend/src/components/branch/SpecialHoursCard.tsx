@@ -39,7 +39,7 @@ export default function SpecialHoursCard() {
   const fresh = (input: SpecialHoursInput) => (list?.some((x) => x.name.toLowerCase() === input.name.toLowerCase())
     ? { ...input, name: '', dates: input.kind === 'SEASON' ? [{ from: '07-01', to: '07-31' }] : [{ from: todayIso().slice(5), to: todayIso().slice(5) }] } : input)
   const where = (x: SpecialHours) => (x.branchIds == null ? 'Todas las sucursales' : branches.filter((b) => x.branchIds!.includes(b.id)).map((b) => b.name).join(', ') || 'Ninguna sucursal activa')
-  const missing = branches.filter((b) => !b.openingHours)
+  const missing = list?.some((x) => x.week.some(Boolean)) ? branches.filter((b) => !b.openingHours) : [] // los cierres rigen siempre
 
   return (
     <Card>
@@ -80,7 +80,7 @@ export default function SpecialHoursCard() {
       )}
       {!!list?.length && missing.length > 0 && (
         <p className="mt-2 border-t border-slate-200 pt-3 text-sm text-amber-800">
-          Todavía no rige donde falta el horario habitual: {missing.map((b, i) => (
+          Las temporadas y los festivos todavía no rigen donde falta el horario habitual (los días cerrados sí): {missing.map((b, i) => (
             <span key={b.id}>{i > 0 && ', '}<Link to={`/branches/${b.id}?tab=hours`} className="link">{b.name}</Link></span>
           ))}.
         </p>

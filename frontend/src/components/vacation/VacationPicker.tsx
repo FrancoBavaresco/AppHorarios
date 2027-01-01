@@ -50,7 +50,7 @@ export default function VacationPicker({ period, occupied, max, value, onChange 
     onChange({ from: value.from, to: d })
   }
 
-  const btn = 'rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-sm disabled:opacity-30'
+  const btn = 'rounded-md border border-slate-300 bg-surface px-2.5 py-1 text-sm disabled:opacity-30 max-sm:min-h-11 max-sm:min-w-11'
   return (
     <div className="select-none">
       <div className="mb-2 flex items-center justify-between">

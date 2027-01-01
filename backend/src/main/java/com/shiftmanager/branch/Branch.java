@@ -78,7 +78,12 @@ public class Branch extends AuditedEntity {
 
     /** El horario propio más las temporadas y festivos de la empresa (a igual duración gana lo propio); null = sin definir. */
     public OpeningPlan effectiveOpening() {
-        if (openingHours == null || specialSeasons.isEmpty()) return openingHours;
+        if (specialSeasons.isEmpty()) return openingHours;
+        if (openingHours == null) {
+            // Sin horario habitual las temporadas y los festivos no rigen, pero un día cerrado sí
+            List<OpeningPlan.Season> closures = specialSeasons.stream().filter(OpeningPlan.Season::closed).toList();
+            return closures.isEmpty() ? null : new OpeningPlan(null, closures);
+        }
         List<OpeningPlan.Season> all = new ArrayList<>(openingHours.seasons());
         all.addAll(specialSeasons);
         return new OpeningPlan(openingHours.week(), all);

@@ -87,8 +87,8 @@ export default function VacationItem({ v, manager, onChange }: { v: Vacation; ma
             <>
               <span className="text-slate-600">{manager ? '¿Anular estas vacaciones? Se le avisa a la persona.' : '¿Cancelar el pedido?'}</span>
               <button type="button" disabled={busy} onClick={() => run(() => vacationsApi.cancel(v.id))}
-                      className="rounded-md bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700 disabled:opacity-50">Sí, {manager ? 'anular' : 'cancelar'}</button>
-              <button type="button" onClick={() => setConfirmCancel(false)} className="px-2 py-1.5 text-slate-600 hover:underline">No</button>
+                      className="rounded-md bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700 max-sm:min-h-11 disabled:opacity-50">Sí, {manager ? 'anular' : 'cancelar'}</button>
+              <button type="button" onClick={() => setConfirmCancel(false)} className="px-2 py-1.5 text-slate-600 hover:underline max-sm:min-h-11 max-sm:min-w-11">No</button>
             </>
           ) : (
             <button type="button" onClick={() => setConfirmCancel(true)} className="font-medium text-red-700 hover:underline">

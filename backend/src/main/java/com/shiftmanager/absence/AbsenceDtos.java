@@ -13,11 +13,11 @@ public final class AbsenceDtos {
     public record ReportRequest(@NotNull Absence.Kind kind, @NotNull LocalDate startsOn, @NotNull LocalDate endsOn,
                                 @Size(max = 500) String note) {}
 
-    /** Registro del encargado. membershipId solo al crear. freeShifts: dejar vacantes los turnos que no empezaron. */
+    /** Registro del encargado. membershipId solo al crear. freeShifts: dejar vacantes los turnos que no empezaron. overVacation: descontar esos días de las vacaciones aprobadas. */
     public record RecordRequest(Long membershipId, @NotNull Absence.Kind kind, @NotNull LocalDate startsOn, @NotNull LocalDate endsOn,
-                                @Size(max = 500) String note, boolean freeShifts) {}
+                                @Size(max = 500) String note, boolean freeShifts, boolean overVacation) {}
 
-    public record ReviewRequest(@Size(max = 500) String comment, boolean freeShifts) {}
+    public record ReviewRequest(@Size(max = 500) String comment, boolean freeShifts, boolean overVacation) {}
 
     /** shiftsInRange: turnos sin empezar que la persona todavía tiene esos días (solo para el encargado). */
     public record AbsenceResponse(Long id, Long membershipId, String employeeName, Long branchId, String branchName, String kind,

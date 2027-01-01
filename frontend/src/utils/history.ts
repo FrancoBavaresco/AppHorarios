@@ -20,6 +20,7 @@ export const actionLabels: Record<string, string> = {
   VACATION_SHIFTS_FREED: 'Turnos liberados por vacaciones',
   VACATION_REJECTED: 'Vacaciones rechazadas',
   VACATION_CANCELLED: 'Vacaciones canceladas',
+  VACATION_SHORTENED: 'Vacaciones acortadas',
   ABSENCE_REPORTED: 'Aviso de ausencia',
   ABSENCE_RECORDED: 'Ausencia registrada',
   ABSENCE_CONFIRMED: 'Ausencia confirmada',
