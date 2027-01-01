@@ -10,6 +10,7 @@ export const ISSUE_KINDS: Record<string, IssueKind> = {
   INACTIVE_EMPLOYEE: { label: 'Empleado de baja', tag: 'bg-red-50 text-red-700 ring-red-200', dot: 'bg-red-500', bar: 'border-l-red-500' },
   VACATION_SHIFT: { label: 'Turno en vacaciones', tag: 'bg-vacation text-vacation-text ring-vacation-bar/40', dot: 'bg-vacation-bar', bar: 'border-l-vacation-bar' },
   ABSENCE_SHIFT: { label: 'Turno de un ausente', tag: 'bg-absence text-absence-text ring-absence-bar/40', dot: 'bg-absence-bar', bar: 'border-l-absence-bar' },
+  OUT_OF_HOURS: { label: 'Fuera de horario', tag: 'bg-amber-50 text-amber-800 ring-amber-200', dot: 'bg-amber-500', bar: 'border-l-amber-500' },
   ALONE: { label: 'Una sola persona', tag: 'bg-violet-50 text-violet-700 ring-violet-200', dot: 'bg-violet-500', bar: 'border-l-violet-500' },
   UNDERSTAFFED: { label: 'Falta gente', tag: 'bg-violet-50 text-violet-700 ring-violet-200', dot: 'bg-violet-500', bar: 'border-l-violet-500' },
   TOO_MANY_DAYS: { label: 'Falta de franco', tag: 'bg-orange-50 text-orange-700 ring-orange-200', dot: 'bg-orange-500', bar: 'border-l-orange-500' },

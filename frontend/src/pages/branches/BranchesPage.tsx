@@ -7,7 +7,8 @@ import { currentMonth } from '../../components/MonthNav'
 import { schedulesApi } from '../../services/schedules'
 import type { Branch, BranchInput } from '../../types/branch'
 import type { ScheduleSummary } from '../../types/schedule'
-import { monthName, pad } from '../../utils/dates'
+import { monthName, pad, todayIso } from '../../utils/dates'
+import { hoursLabel, openingOn } from '../../utils/openingHours'
 import { StatusPill } from './BranchSchedules'
 
 /** Sucursales de la empresa: elegir una para ver sus horarios, personal, estadísticas e historial. */
@@ -52,6 +53,12 @@ export default function BranchesPage() {
                 {!b.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Inactiva</span>}
               </div>
               <p className="mt-1 text-sm text-slate-500">{b.address ?? 'Sin dirección'}</p>
+              {b.active && (
+                <p className="text-sm text-slate-500">
+                  {b.openingHours ? `Hoy ${hoursLabel(openingOn(b.openingHours, todayIso()).hours)}`
+                    : <Link to={`/branches/${b.id}?tab=hours`} className="relative link">Definir horario de apertura</Link>}
+                </p>
+              )}
               <p className="mt-4 text-sm"><span className="text-2xl font-bold text-indigo-600">{b.employees}</span> empleados</p>
               {schedules && (b.active || s) && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-sm">

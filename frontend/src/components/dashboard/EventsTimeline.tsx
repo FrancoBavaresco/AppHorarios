@@ -22,6 +22,7 @@ const GROUP_TEXT: Record<string, (n: number) => string> = {
   SHORT_REST: (n) => `${n} avisos de poco descanso entre turnos`,
   TOO_MANY_DAYS: (n) => `${n} avisos de días seguidos sin franco`,
   VACATION_SHIFT: (n) => `${n} turnos asignados durante vacaciones`,
+  OUT_OF_HOURS: (n) => `${n} turnos fuera del horario del local`,
   ABSENCE_SHIFT: (n) => `${n} turnos de personas ausentes`,
   PROFILE_INCOMPLETE: (n) => `${n} fichas sin horas semanales pactadas`,
 }

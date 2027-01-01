@@ -86,6 +86,8 @@ export interface ScheduleDetail {
   vacations?: import('./vacation').VacationRange[]
   /** Faltas y licencias confirmadas que tocan el mes. */
   absences?: import('./absence').AbsenceRange[]
+  /** Horario de apertura de la sucursal (null = sin definir). */
+  openingHours?: import('./branch').OpeningPlan | null
 }
 
 export interface ShiftInput {

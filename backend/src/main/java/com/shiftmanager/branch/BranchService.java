@@ -37,15 +37,14 @@ public class BranchService {
     @Transactional(readOnly = true)
     public List<BranchResponse> list(CurrentUser cu) {
         return branches.findByCompanyIdOrderByActiveDescNameAsc(cu.companyId()).stream()
-                .map(b -> new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(),
-                        assignments.countActiveCurrent(b.getId()), b.getMinStaff()))
+                .map(b -> BranchResponse.from(b, assignments.countActiveCurrent(b.getId())))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public BranchResponse get(CurrentUser cu, Long id) {
         Branch b = find(cu.companyId(), id);
-        return new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(), assignments.countActiveCurrent(id), b.getMinStaff());
+        return BranchResponse.from(b, assignments.countActiveCurrent(id));
     }
 
     @Transactional

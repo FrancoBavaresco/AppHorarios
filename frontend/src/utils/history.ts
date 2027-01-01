@@ -31,6 +31,7 @@ export const actionLabels: Record<string, string> = {
   COMPANY_LOGO_UPDATED: 'Logo de la empresa cambiado',
   COMPANY_LOGO_REMOVED: 'Logo de la empresa quitado',
   BRANCH_UPDATED: 'Datos de la sucursal modificados',
+  BRANCH_HOURS_UPDATED: 'Horario de apertura cambiado',
   BRANCH_DEACTIVATED: 'Sucursal desactivada',
   BRANCH_ACTIVATED: 'Sucursal reactivada',
   EMPLOYEE_TRANSFERRED_IN: 'Ingreso por traslado',
