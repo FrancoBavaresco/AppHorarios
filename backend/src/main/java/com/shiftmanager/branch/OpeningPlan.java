@@ -18,9 +18,9 @@ import java.util.Objects;
  * Se guarda como JSON en {@code branches.opening_hours} y {@code opening_templates.plan}. Horas locales de la empresa.
  */
 public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> week,
-                          @NotNull @Size(max = 20) List<@NotNull @Valid Season> seasons) {
+                          @NotNull @Size(max = 40) List<@NotNull @Valid Season> seasons) {
     private static final String TIME = "([01]\\d|2[0-3]):[0-5]\\d";
-    private static final String MONTH_DAY = "\\d{2}-\\d{2}";
+    static final String MONTH_DAY = "\\d{2}-\\d{2}";
     private static final String[] DAYS = {"lu", "ma", "mi", "ju", "vi", "sá", "do"};
 
     /** Si el cierre es menor o igual que la apertura, cierra al día siguiente (iguales = abierto las 24 h). */
@@ -41,6 +41,16 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
             return a.isAfter(b) ? !d.isBefore(a) || !d.isAfter(b) : !d.isBefore(a) && !d.isAfter(b);
         }
 
+        void check() {
+            try {
+                monthDay(from);
+                monthDay(to);
+            } catch (DateTimeException e) {
+                throw new InvalidRequestException("Revisá las fechas de «" + name + "».");
+            }
+            if (length() > 1) open(week, "«" + name + "»"); // un solo día puede ser «cerrado»
+        }
+
         int length() {
             int a = monthDay(from).atYear(2000).getDayOfYear(), b = monthDay(to).atYear(2000).getDayOfYear();
             return b >= a ? b - a + 1 : 366 - a + 1 + b;
@@ -53,15 +63,7 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
     /** Lo que Bean Validation no alcanza a ver: fechas que existen y al menos un día abierto en cada semana. */
     public void check() {
         open(week, "El horario habitual");
-        for (Season s : seasons) {
-            try {
-                monthDay(s.from());
-                monthDay(s.to());
-            } catch (DateTimeException e) {
-                throw new InvalidRequestException("Revisá las fechas de la temporada «" + s.name() + "».");
-            }
-            if (s.length() > 1) open(s.week(), "La temporada «" + s.name() + "»"); // un solo día puede ser «cerrado»
-        }
+        seasons.forEach(Season::check);
     }
 
     private static void open(List<Hours> week, String what) {
@@ -113,7 +115,7 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
     public String summary() {
         StringBuilder out = new StringBuilder(summary(week));
         for (Season s : seasons) {
-            out.append(" · ").append(s.name()).append(" (").append(dayMonth(s.from())).append(" al ").append(dayMonth(s.to()))
+            out.append(" · ").append(s.name()).append(" (").append(dayMonth(s.from())).append(s.from().equals(s.to()) ? "" : " al " + dayMonth(s.to()))
                     .append("): ").append(summary(s.week()));
         }
         return out.toString();

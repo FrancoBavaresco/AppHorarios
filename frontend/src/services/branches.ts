@@ -1,4 +1,4 @@
-import type { Branch, BranchAssignment, BranchInput, OpeningPlan, OpeningTemplate } from '../types/branch'
+import type { Branch, BranchAssignment, BranchInput, OpeningPlan, OpeningTemplate, SpecialHours, SpecialHoursInput } from '../types/branch'
 import { api } from './api'
 
 const json = (body: unknown) => JSON.stringify(body)
@@ -12,6 +12,10 @@ export const branchesApi = {
   /** El mismo horario de apertura en una o varias sucursales (null = quitarlo). */
   setOpeningHours: (branchIds: number[], plan: OpeningPlan | null) =>
     api<Branch[]>('/branches/opening-hours', { method: 'PUT', body: json({ branchIds, plan }) }),
+  specialHours: () => api<SpecialHours[]>('/special-hours'),
+  saveSpecialHours: (id: number | null, input: SpecialHoursInput) =>
+    api<SpecialHours>(`/special-hours${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: json(input) }),
+  deleteSpecialHours: (id: number) => api<void>(`/special-hours/${id}`, { method: 'DELETE' }),
   openingTemplates: () => api<OpeningTemplate[]>('/opening-templates'),
   saveOpeningTemplate: (id: number | null, name: string, plan: OpeningPlan, branchIds: number[] = []) =>
     api<OpeningTemplate>(`/opening-templates${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: json({ name, plan, branchIds }) }),

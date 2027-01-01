@@ -16,8 +16,10 @@ import java.util.List;
 public class OpeningHoursController {
     private final OpeningHoursService service;
     private final CurrentUserProvider currentUser;
+    private final SpecialHoursService specials;
 
-    public OpeningHoursController(OpeningHoursService service, CurrentUserProvider currentUser) {
+    public OpeningHoursController(OpeningHoursService service, CurrentUserProvider currentUser, SpecialHoursService specials) {
+        this.specials = specials;
         this.service = service;
         this.currentUser = currentUser;
     }
@@ -25,6 +27,28 @@ public class OpeningHoursController {
     @PutMapping("/branches/opening-hours")
     public List<BranchResponse> apply(@Valid @RequestBody OpeningHoursRequest req) {
         return service.apply(currentUser.get(), req);
+    }
+
+    @GetMapping("/special-hours")
+    public List<SpecialHoursResponse> specials() {
+        return specials.list(currentUser.get());
+    }
+
+    @PostMapping("/special-hours")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SpecialHoursResponse createSpecial(@Valid @RequestBody SpecialHoursRequest req) {
+        return specials.create(currentUser.get(), req);
+    }
+
+    @PutMapping("/special-hours/{id}")
+    public SpecialHoursResponse updateSpecial(@PathVariable Long id, @Valid @RequestBody SpecialHoursRequest req) {
+        return specials.update(currentUser.get(), id, req);
+    }
+
+    @DeleteMapping("/special-hours/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteSpecial(@PathVariable Long id) {
+        specials.delete(currentUser.get(), id);
     }
 
     @GetMapping("/opening-templates")

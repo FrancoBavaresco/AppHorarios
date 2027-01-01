@@ -40,6 +40,11 @@ public class Branch extends AuditedEntity {
     @Column(name = "opening_hours", columnDefinition = "jsonb")
     private OpeningPlan openingHours;
 
+    /** Temporadas y festivos de la empresa que rigen acá (copia que mantiene SpecialHoursService). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "special_seasons", nullable = false, columnDefinition = "jsonb")
+    private List<OpeningPlan.Season> specialSeasons = List.of();
+
     /** Horarios anteriores, del más viejo al más nuevo. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "opening_history", nullable = false, columnDefinition = "jsonb")
@@ -68,22 +73,43 @@ public class Branch extends AuditedEntity {
     public OpeningPlan getOpeningHours() { return openingHours; }
     public List<OpeningPlan.Past> getOpeningHistory() { return openingHistory; }
 
+    public List<OpeningPlan.Season> getSpecialSeasons() { return specialSeasons; }
+    void setSpecialSeasons(List<OpeningPlan.Season> seasons) { this.specialSeasons = seasons; }
+
+    /** El horario propio más las temporadas y festivos de la empresa (a igual duración gana lo propio); null = sin definir. */
+    public OpeningPlan effectiveOpening() {
+        if (openingHours == null || specialSeasons.isEmpty()) return openingHours;
+        List<OpeningPlan.Season> all = new ArrayList<>(openingHours.seasons());
+        all.addAll(specialSeasons);
+        return new OpeningPlan(openingHours.week(), all);
+    }
+
     /** Horario que regía (o va a regir) ese día; null = sin definir. */
     public OpeningPlan openingOn(LocalDate date) {
         for (OpeningPlan.Past p : openingHistory) if (!LocalDate.parse(p.until()).isBefore(date)) return p.plan();
-        return openingHours;
+        return effectiveOpening();
     }
 
     /** Cambia el horario desde hoy: los días pasados conservan el anterior (varios cambios el mismo día cuentan como uno). */
     public void changeOpeningHours(OpeningPlan next, LocalDate today) {
+        remember(today);
+        openingHours = next;
+    }
+
+    public void changeSpecialSeasons(List<OpeningPlan.Season> next, LocalDate today) {
+        remember(today);
+        specialSeasons = next;
+    }
+
+    private void remember(LocalDate today) {
         String yesterday = today.minusDays(1).toString();
         if (openingHistory.isEmpty() || openingHistory.getLast().until().compareTo(yesterday) < 0) {
             List<OpeningPlan.Past> history = new ArrayList<>(openingHistory);
-            history.add(new OpeningPlan.Past(yesterday, openingHours));
+            history.add(new OpeningPlan.Past(yesterday, effectiveOpening()));
             openingHistory = history;
         }
-        openingHours = next;
     }
+
     public int getMaxOnVacation() { return maxOnVacation; }
     public void setMaxOnVacation(int maxOnVacation) { this.maxOnVacation = maxOnVacation; }
 }
