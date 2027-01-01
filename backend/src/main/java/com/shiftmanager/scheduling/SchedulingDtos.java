@@ -74,7 +74,9 @@ public final class SchedulingDtos {
                                  /** Horario de apertura de la sucursal (null = sin definir). */
                                  com.shiftmanager.branch.OpeningPlan openingHours,
                                  /** Horarios anteriores: los días pasados se muestran y corrigen con el que regía. */
-                                 List<com.shiftmanager.branch.OpeningPlan.Past> openingHistory) {}
+                                 List<com.shiftmanager.branch.OpeningPlan.Past> openingHistory,
+                                 /** Temporadas y festivos de la empresa que rigen en la sucursal. */
+                                 List<com.shiftmanager.branch.OpeningPlan.Season> specialSeasons) {}
 
     // ---------------------------------------------------------------- turnos
 

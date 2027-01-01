@@ -136,7 +136,8 @@ public class ScheduleService {
                 ids.isEmpty() ? List.of() : absences.findConfirmed(ids, first, last).stream()
                         .map(a -> new com.shiftmanager.absence.AbsenceDtos.AbsenceRange(a.getMembership().getId(), a.getStartsOn(), a.getEndsOn(), a.getKind().name()))
                         .toList(),
-                s.getBranch().getOpeningHours(), s.getBranch().getOpeningHistory());
+                s.getBranch().getOpeningHours(), s.getBranch().getOpeningHistory(),
+                s.getBranch().getSpecialSeasons());
     }
 
     private record Plan(List<PlanEmployee> rows, List<PlanEmployee> candidates) {}

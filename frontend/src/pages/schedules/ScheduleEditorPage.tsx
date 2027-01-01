@@ -355,7 +355,7 @@ export default function ScheduleEditorPage() {
         </>
       )}
       {hoursOpen && (
-        <BranchHoursDialog branchId={schedule.branchId} branchName={schedule.branchName} initial={data.openingHours ?? null} onClose={() => setHoursOpen(false)}
+        <BranchHoursDialog branchId={schedule.branchId} branchName={schedule.branchName} initial={data.openingHours ?? null} specials={data.specialSeasons} onClose={() => setHoursOpen(false)}
                            onSaved={async () => { await reload(); setHoursOpen(false); setMessage({ ok: true, text: 'Horario del local guardado. Si algún turno quedó afuera, está marcado en las alertas.' }) }} />
       )}
       {help && <ShortcutsHelp onClose={() => setHelp(false)} />}

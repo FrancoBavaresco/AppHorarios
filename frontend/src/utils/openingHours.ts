@@ -15,12 +15,16 @@ export function openingOn(plan: OpeningPlan, date: string) {
 }
 
 /** Horario de una sucursal en el tiempo: el actual y los anteriores. */
-export interface Opening { openingHours?: OpeningPlan | null; openingHistory?: PastOpening[] }
+export interface Opening { openingHours?: OpeningPlan | null; openingHistory?: PastOpening[]; specialSeasons?: OpeningSeason[] }
+
+/** El horario propio más las temporadas y festivos de la empresa (a igual duración gana lo propio). */
+export const withSpecials = (plan: OpeningPlan, specials: OpeningSeason[] = []): OpeningPlan =>
+  (specials.length ? { ...plan, seasons: [...plan.seasons, ...specials] } : plan)
 
 /** Lo que regía ese día (los días pasados conservan el horario con el que se trabajó); null = sin horario definido. */
 export function openingAt(o: Opening, date: string) {
   const past = o.openingHistory?.find((p) => p.until >= date)
-  const plan = past ? past.plan : o.openingHours
+  const plan = past ? past.plan : o.openingHours && withSpecials(o.openingHours, o.specialSeasons)
   return plan ? openingOn(plan, date) : null
 }
 
@@ -40,19 +44,24 @@ export function weekSummary(week: OpeningWeek): string {
 
 /** Horario del local en esos días: un renglón por temporada que aparece, con sus fechas si hay más de una. */
 export function periodSummary(opening: Opening, days: string[]): string {
-  const runs: { text: string; from: string; to: string }[] = []
+  const runs: { text: string; day: string; from: string; to: string }[] = []
   for (const d of days) {
     const o = openingAt(opening, d)
     const text = o ? `${weekSummary(o.week)}${o.season ? ` (${o.season})` : ''}` : 'sin horario definido'
     const last = runs[runs.length - 1]
     if (last && last.text === text) last.to = d
-    else runs.push({ text, from: d, to: d })
+    else runs.push({ text, day: o ? `${hoursLabel(o.hours)}${o.season ? ` (${o.season})` : ''}` : text, from: d, to: d })
   }
   return runs.map((r) => {
     const when = runs.length === 1 ? '' : r.from === r.to ? `${shortDate(r.from)}: ` : `${shortDate(r.from)} al ${shortDate(r.to)}: `
-    return when + r.text
+    return when + (runs.length > 1 && r.from === r.to ? r.day : r.text)
   }).join(' · ')
 }
+
+const mdLabel = (md: string) => `${md.slice(3)}/${md.slice(0, 2)}`
+/** «24/12 y 31/12» o «21/12 al 20/03». */
+export const datesLabel = (dates: { from: string; to: string }[]) =>
+  dates.map((d) => (d.from === d.to ? mdLabel(d.from) : `${mdLabel(d.from)} al ${mdLabel(d.to)}`)).join(', ').replace(/, ([^,]*)$/, ' y $1')
 
 export const monthDay = (month: number, day: number) => `${pad(month)}-${pad(day)}`
 /** Sin año: febrero llega al 29. */

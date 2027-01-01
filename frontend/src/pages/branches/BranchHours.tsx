@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { confirmAction } from '../../components/confirm'
-import { control, DEFAULT_PLAN, errorText, PlanEditor, planProblem, samePlan, secondaryButton, TemplateDialog } from '../../components/branch/PlanEditor'
+import { control, DEFAULT_PLAN, errorText, PlanEditor, planProblem, samePlan, secondaryButton, SpecialsNote, TemplateDialog } from '../../components/branch/PlanEditor'
 import { Icon } from '../../components/dashboard/icons'
 import { Button, Card, Modal, Notice } from '../../components/ui'
 import { branchesApi } from '../../services/branches'
@@ -91,7 +91,8 @@ export default function BranchHours({ branch, onSaved }: { branch: Branch; onSav
         </div>
       )}
 
-      <PlanEditor id="branch" plan={plan} onChange={setPlan} />
+      <PlanEditor id="branch" plan={plan} specials={branch.specialSeasons} onChange={setPlan} />
+      <SpecialsNote specials={branch.specialSeasons} />
 
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
         <Button type="button" onClick={submit} disabled={busy || !dirty}>{busy ? 'Guardando…' : 'Guardar horario'}</Button>

@@ -194,7 +194,7 @@ public class ScheduleIssuesService {
                         x.getMembership().getId(), x.getWorkDate())));
 
         // Turnos desde hoy fuera del horario de apertura (estaban cargados cuando se definió o cambió el horario)
-        var opening = s.getBranch().getOpeningHours();
+        var opening = s.getBranch().effectiveOpening();
         if (opening != null) {
             own.stream().filter(x -> !x.isDayOff() && !x.getWorkDate().isBefore(now))
                     .filter(x -> !SchedulingSupport.withinOpening(opening, zone, x.getStartsAt(), x.getBreakStartsAt(), x.getBreakEndsAt(), x.getEndsAt()))

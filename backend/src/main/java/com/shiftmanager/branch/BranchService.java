@@ -25,8 +25,11 @@ public class BranchService {
     private final BranchRepository branches;
     private final BranchAssignmentRepository assignments;
     private final AuditService audit;
+    private final SpecialHoursRepository specials;
 
-    public BranchService(BranchRepository branches, BranchAssignmentRepository assignments, AuditService audit) {
+    public BranchService(BranchRepository branches, BranchAssignmentRepository assignments, AuditService audit,
+                         SpecialHoursRepository specials) {
+        this.specials = specials;
         this.branches = branches;
         this.assignments = assignments;
         this.audit = audit;
@@ -60,6 +63,7 @@ public class BranchService {
         Branch b = new Branch(cu.companyId(), req.name(), req.address());
         if (req.minStaff() != null) b.setMinStaff(req.minStaff());
         branches.save(b);
+        b.setSpecialSeasons(SpecialHours.seasonsOf(specials.findByCompanyIdOrderByIdAsc(cu.companyId()), b.getId()));
         audit.record(cu.companyId(), cu.userId(), "BRANCH_CREATED", ENTITY, b.getId(), Map.of("name", b.getName()));
         return get(cu, b.getId());
     }

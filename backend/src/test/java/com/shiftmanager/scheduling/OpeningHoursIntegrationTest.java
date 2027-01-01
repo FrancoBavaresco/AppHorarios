@@ -147,6 +147,50 @@ class OpeningHoursIntegrationTest {
         shift(mgr, now, today.toString(), "14:00", "22:00").andExpect(status().isCreated());
     }
 
+    /** «24 y 31 de diciembre de 9 a 18»: se crea una vez y rige en las sucursales elegidas, encima del horario de cada una. */
+    @Test
+    void companySeasonsAndHolidays() throws Exception {
+        String mgr = register(), other = register();
+        long main = body(call(get("/api/branches"), mgr, null)).get(0).get("id").asLong();
+        long norte = body(call(post("/api/branches"), mgr, "{\"name\":\"Norte\"}")).get("id").asLong();
+        call(put("/api/branches/opening-hours"), mgr, apply(PLAN, main, norte)).andExpect(status().isOk());
+        int y = LocalDate.now().getYear() + 1;
+        long a = schedule(mgr, main, y, 12), b = schedule(mgr, norte, y, 12);
+
+        String body = "{\"name\":\"Fiestas\",\"kind\":\"HOLIDAY\",\"dates\":[{\"from\":\"12-24\",\"to\":\"12-24\"},{\"from\":\"12-31\",\"to\":\"12-31\"}],\"week\":%s,\"branchIds\":%s}";
+        long id = body(call(post("/api/special-hours"), mgr, body.formatted(week("09:00", "18:00"), "null")).andExpect(status().isCreated())).get("id").asLong();
+
+        for (long s : List.of(a, b)) {
+            shift(mgr, s, y + "-12-24", "10:00", "18:00").andExpect(status().isCreated());
+            shift(mgr, s, y + "-12-31", "13:00", "21:00").andExpect(status().isConflict());
+            shift(mgr, s, y + "-12-25", "17:00", "01:00").andExpect(status().isCreated()); // sigue el verano
+        }
+        // El horario propio no se toca: el festivo va aparte
+        call(get("/api/branches/" + main), mgr, null).andExpect(jsonPath("$.openingHours.seasons.length()").value(1))
+                .andExpect(jsonPath("$.specialSeasons.length()").value(2));
+        call(get("/api/schedules/" + a), mgr, null).andExpect(jsonPath("$.specialSeasons[1].from").value("12-31"));
+        // Una sucursal nueva también lo toma
+        call(post("/api/branches"), mgr, "{\"name\":\"Sur\"}").andExpect(jsonPath("$.specialSeasons.length()").value(2));
+
+        // Solo en una sucursal; al borrarlo vuelve el horario de siempre
+        call(put("/api/special-hours/" + id), mgr, body.formatted(week("09:00", "18:00"), "[" + norte + "]")).andExpect(status().isOk());
+        shift(mgr, a, y + "-12-31", "13:00", "21:00").andExpect(status().isCreated());
+        shift(mgr, b, y + "-12-31", "13:00", "21:00").andExpect(status().isConflict());
+        // Cerrado ese día
+        call(put("/api/special-hours/" + id), mgr, body.formatted("[null,null,null,null,null,null,null]", "null")).andExpect(status().isOk());
+        shift(mgr, b, y + "-12-31", "10:00", "12:00").andExpect(status().isConflict());
+
+        call(post("/api/special-hours"), mgr, body.formatted(week("09:00", "18:00"), "null")).andExpect(status().isConflict()); // mismo nombre
+        call(post("/api/special-hours"), other, body.formatted(week("09:00", "18:00"), "[" + main + "]")).andExpect(status().isNotFound());
+        call(put("/api/special-hours/" + id), other, body.formatted(week("09:00", "18:00"), "null")).andExpect(status().isNotFound());
+        call(delete("/api/special-hours/" + id), other, null).andExpect(status().isNotFound());
+        call(post("/api/special-hours"), other, body.formatted(week("09:00", "18:00"), "null").replace("HOLIDAY", "SEASON")).andExpect(status().isBadRequest());
+        call(get("/api/special-hours"), other, null).andExpect(jsonPath("$.length()").value(0));
+
+        call(delete("/api/special-hours/" + id), mgr, null).andExpect(status().isNoContent());
+        shift(mgr, b, y + "-12-31", "13:00", "21:00").andExpect(status().isCreated());
+    }
+
     @Test
     void templatesAndPermissions() throws Exception {
         String mgr = register(), other = register();

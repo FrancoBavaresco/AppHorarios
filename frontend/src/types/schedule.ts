@@ -90,6 +90,8 @@ export interface ScheduleDetail {
   openingHours?: import('./branch').OpeningPlan | null
   /** Horarios anteriores, del más viejo al más nuevo. */
   openingHistory?: import('./branch').PastOpening[]
+  /** Temporadas y festivos de la empresa que rigen en la sucursal. */
+  specialSeasons?: import('./branch').OpeningSeason[]
 }
 
 export interface ShiftInput {
