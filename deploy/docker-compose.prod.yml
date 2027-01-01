@@ -2,10 +2,19 @@
 # Solo Caddy (web) publica puertos; la base y el backend quedan en la red interna de Docker.
 name: shiftmanager
 
+# Registros: 3 archivos de 10 MB por contenedor (sin tope, Docker los deja crecer hasta llenar el disco)
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    mem_limit: ${DB_MEMORY:-512m}
+    logging: *logs
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-shiftmanager}
       POSTGRES_USER: ${POSTGRES_USER:-shiftmanager}
@@ -22,6 +31,9 @@ services:
     build: ../backend
     image: ${BACKEND_IMAGE:-shiftmanager-backend}:${TAG:-latest}
     restart: unless-stopped
+    # Java usa hasta el 60 % para sus datos (backend/Dockerfile); el resto es del propio Java
+    mem_limit: ${BACKEND_MEMORY:-1g}
+    logging: *logs
     depends_on:
       db:
         condition: service_healthy
@@ -62,6 +74,8 @@ services:
     build: ../frontend
     image: ${WEB_IMAGE:-shiftmanager-web}:${TAG:-latest}
     restart: unless-stopped
+    mem_limit: 256m
+    logging: *logs
     depends_on:
       backend:
         condition: service_healthy
@@ -82,6 +96,8 @@ services:
   backup:
     image: postgres:17-alpine
     restart: unless-stopped
+    mem_limit: 256m
+    logging: *logs
     depends_on:
       backend:
         condition: service_healthy
