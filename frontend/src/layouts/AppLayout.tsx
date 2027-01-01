@@ -11,32 +11,61 @@ import { useInstall } from '../utils/install'
 import { useAuth } from '../hooks/useAuth'
 import { usePageTitle } from '../hooks/usePageTitle'
 
-const linkCls = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-2.5 py-3 text-[15px] lg:py-2 font-semibold whitespace-nowrap lg:px-1 lg:text-[13px] xl:px-1.5 xl:text-sm 2xl:text-[15px] ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
+const itemCls = (active: boolean) =>
+  `rounded-md px-2.5 py-3 text-[15px] font-semibold whitespace-nowrap md:px-3 md:py-2 ${active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`
+const linkCls = ({ isActive }: { isActive: boolean }) => itemCls(isActive)
 
-interface MenuGroup { title: string; items: [string, string][] }
+/** Ruta, nombre y, para el desplegable, qué se hace ahí. */
+type MenuItem = [to: string, label: string, hint?: string]
+/** `direct`: sus páginas van sueltas en la barra; los demás grupos se abren al tocarlos. */
+interface MenuGroup { title: string; direct?: boolean; items: MenuItem[] }
 
-/** Menú por grupos: en pantallas grandes, una fila con separadores; en chicas, un panel desplegable con títulos. */
+/** Menú por grupos: en pantallas grandes, pocas entradas con desplegable; en chicas, un panel con títulos. */
 const MANAGER_MENU: MenuGroup[] = [
-  { title: 'General', items: [['/', 'Inicio']] },
-  { title: 'Planificación', items: [['/schedules', 'Horarios'], ['/templates', 'Plantillas'], ['/branches', 'Sucursales'], ['/alerts', 'Alertas']] },
-  { title: 'Personal', items: [['/employees', 'Empleados'], ['/team', 'Planilla del personal']] },
-  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/absences', 'Ausencias'], ['/swaps', 'Intercambios']] },
-  { title: 'Control', items: [['/hours', 'Horas'], ['/statistics', 'Estadísticas']] },
-  { title: 'Configuración', items: [['/settings', 'Empresa']] },
+  { title: 'General', direct: true, items: [['/', 'Inicio'], ['/schedules', 'Horarios']] },
+  { title: 'Personal', items: [['/employees', 'Empleados', 'Sumar, editar o dar de baja'], ['/team', 'Planilla del personal', 'Quién trabaja cada día']] },
+  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones', 'Pedidos, períodos y cupo'], ['/absences', 'Ausencias', 'Faltas y licencias'], ['/swaps', 'Intercambios', 'Cambios de turno entre compañeros']] },
+  { title: 'Control', items: [['/alerts', 'Alertas', 'Lo que hay que revisar en los turnos'], ['/hours', 'Horas', 'Trabajadas y extras'], ['/statistics', 'Estadísticas', 'Totales del mes e informes']] },
+  { title: 'Configuración', items: [['/branches', 'Sucursales', 'Locales, apertura y cierre'], ['/templates', 'Plantillas', 'Turnos tipo, festivos y días cerrados'], ['/settings', 'Empresa', 'Datos y apariencia']] },
 ]
 const EMPLOYEE_MENU: MenuGroup[] = [
-  { title: 'General', items: [['/', 'Inicio'], ['/my-schedule', 'Mi horario']] },
-  { title: 'Personal', items: [['/team', 'Compañeros']] },
-  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones'], ['/absences', 'Ausencias'], ['/swaps', 'Intercambios']] },
-  { title: 'Control', items: [['/hours', 'Horas'], ['/statistics', 'Estadísticas']] },
+  { title: 'General', direct: true, items: [['/', 'Inicio'], ['/my-schedule', 'Mi horario'], ['/team', 'Compañeros']] },
+  { title: 'Solicitudes', items: [['/vacations', 'Vacaciones', 'Pedí tus días'], ['/absences', 'Ausencias', 'Avisá que no podés ir'], ['/swaps', 'Intercambios', 'Cambiá un turno con un compañero']] },
+  { title: 'Mis horas', items: [['/hours', 'Horas', 'Extras y registradas'], ['/statistics', 'Estadísticas', 'Tu resumen del mes']] },
 ]
+
+const isAt = (to: string, path: string) => to === '/' ? path === '/' : path === to || path.startsWith(to + '/')
+
+/** Grupo del menú en pantallas grandes: se abre al tocarlo y se cierra al elegir, al salir o con Escape. */
+function MenuDropdown({ group, path }: { group: MenuGroup; path: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+         onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+              className={`flex items-center gap-1 ${itemCls(group.items.some(([to]) => isAt(to, path)))}`}>
+        {group.title}<Icon name="chevronRight" className={`h-4 w-4 transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-40 mt-1 w-60 rounded-xl lg:w-72 border border-slate-200 bg-surface p-1.5 shadow-xl">
+          {group.items.map(([to, label, hint]) => (
+            <NavLink key={to} to={to} onClick={() => setOpen(false)}
+                     className={({ isActive }) => `block rounded-lg px-3 py-2 ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-900 hover:bg-slate-100'}`}>
+              <span className="block text-[15px] font-semibold">{label}</span>
+              {hint && <span className="block text-sm text-slate-600">{hint}</span>}
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** Sección actual para el botón del menú en pantallas chicas (la ruta más larga que coincide). */
 function currentLabel(groups: MenuGroup[], path: string) {
   if (path === '/account') return 'Mi cuenta'
   const all = groups.flatMap((g) => g.items)
-  const hit = all.filter(([to]) => to === '/' ? path === '/' : path === to || path.startsWith(to + '/'))
+  const hit = all.filter(([to]) => isAt(to, path))
     .sort((a, b) => b[0].length - a[0].length)[0]
   return hit?.[1] ?? 'Menú'
 }
@@ -106,15 +135,12 @@ export default function AppLayout() {
         </div>
         <div className="border-b border-slate-300 bg-surface">
           <nav aria-label="Principal" className="mx-auto max-w-6xl px-4 py-1 sm:py-2">
-            <div className="hidden flex-wrap items-center gap-y-1 lg:flex">
-              {menu.map((g, i) => (
-                <div key={g.title} role="group" aria-label={g.title} className="flex items-center gap-0.5">
-                  {i > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-slate-300" />}
-                  {g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={linkCls}>{label}</NavLink>)}
-                </div>
-              ))}
+            <div className="hidden items-center gap-1 md:flex">
+              {menu.map((g) => g.direct
+                ? g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={linkCls}>{label}</NavLink>)
+                : <MenuDropdown key={g.title} group={g} path={pathname} />)}
             </div>
-            <div className="lg:hidden">
+            <div className="md:hidden">
               <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-controls="mobile-menu"
                       className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-[15px] font-semibold text-slate-900 hover:bg-slate-100">
                 <Icon name={menuOpen ? 'close' : 'menu'} className="h-5 w-5 text-slate-600" />
@@ -123,7 +149,7 @@ export default function AppLayout() {
                 <span className="truncate text-indigo-700">{currentLabel(menu, pathname)}</span>
               </button>
               {menuOpen && (
-                <div id="mobile-menu" className="grid grid-cols-2 gap-4 pt-2 pb-3 md:grid-cols-3">
+                <div id="mobile-menu" className="grid grid-cols-2 gap-4 pt-2 pb-3">
                   {menu.map((g) => (
                     <div key={g.title} role="group" aria-label={g.title}>
                       <p className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{g.title}</p>

@@ -16,7 +16,6 @@ const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`)
 /** Indicadores RF-08. Programadas y registradas siempre separadas: no son lo mismo. */
 export default function StatTiles({ s, expectedHours, pendingOvertime }: { s: StatsSummary; expectedHours?: number | null; pendingOvertime?: string }) {
   return (
-    <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label="Horas programadas" value={s.scheduledHours} unit="h"
               hint={`${s.scheduledHoursToDate} h hasta hoy${expectedHours != null ? ` · esperadas ${expectedHours} h` : ''}`} />
@@ -33,13 +32,18 @@ export default function StatTiles({ s, expectedHours, pendingOvertime }: { s: St
         </div>
         <Tile label="Horas extras" value={s.overtimeHours} unit="h" hint={pendingOvertime ?? 'Aprobadas'} />
       </div>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-xl border border-slate-200 bg-surface px-4 py-3 text-sm sm:grid-cols-4">
-        <div className="flex justify-between"><dt className="text-slate-500">Turnos</dt><dd className="font-semibold tabular-nums">{s.shifts}</dd></div>
-        <div className="flex justify-between"><dt className="text-slate-500">Días programados</dt><dd className="font-semibold tabular-nums">{s.scheduledDays}</dd></div>
-        <div className="flex justify-between"><dt className="text-slate-500">Días trabajados</dt><dd className="font-semibold tabular-nums">{s.workedDays}</dd></div>
-        <div className="flex justify-between"><dt className="text-slate-500">Francos</dt><dd className="font-semibold tabular-nums">{s.daysOff}</dd></div>
-        {s.absentShifts > 0 && <div className="flex justify-between"><dt className="text-slate-500">Turnos ausente</dt><dd className="font-semibold tabular-nums">{s.absentShifts}</dd></div>}
-      </dl>
-    </div>
+  )
+}
+
+/** Cantidades del mes: turnos, días y francos. */
+export function StatCounts({ s }: { s: StatsSummary }) {
+  const rows: [string, number][] = [['Turnos', s.shifts], ['Días programados', s.scheduledDays], ['Días trabajados', s.workedDays], ['Francos', s.daysOff]]
+  if (s.absentShifts > 0) rows.push(['Turnos ausente', s.absentShifts])
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-xl border border-slate-200 bg-surface px-4 py-3 text-sm sm:grid-cols-4">
+      {rows.map(([label, n]) => (
+        <div key={label} className="flex justify-between"><dt className="text-slate-600">{label}</dt><dd className="font-semibold tabular-nums">{n}</dd></div>
+      ))}
+    </dl>
   )
 }
