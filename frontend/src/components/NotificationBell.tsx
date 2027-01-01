@@ -50,6 +50,7 @@ export default function NotificationBell({ onDark = false }: { onDark?: boolean 
     else if (n.entityType === 'Absence') navigate('/absences')
     else if (n.entityType === 'Schedule' && n.entityId) navigate(manages(me?.role) ? `/schedules/${n.entityId}` : '/my-schedule')
     else if (n.entityType === 'Shift') navigate(manages(me?.role) ? '/schedules' : '/my-schedule')
+    else if (n.entityType === 'Membership' && n.entityId && manages(me?.role)) navigate(`/employees/${n.entityId}`)
     else if (n.entityType === 'JoinRequest') navigate(manages(me?.role) ? '/employees' : '/')
   }
 

@@ -21,6 +21,8 @@ export const employeesApi = {
     api<Employee>(`/employees/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
   deactivate: (id: number) => api<Employee>(`/employees/${id}/deactivate`, { method: 'POST' }),
   activate: (id: number) => api<Employee>(`/employees/${id}/activate`, { method: 'POST' }),
+  /** Borra los datos personales de alguien dado de baja. No se puede deshacer. */
+  erase: (id: number) => api<Employee>(`/employees/${id}/erase`, { method: 'POST' }),
   resendInvitation: (id: number) => api<InvitationLink>(`/employees/${id}/invitation`, { method: 'POST' }),
   /** Corrige el correo de quien todavía no aceptó: anula el enlace anterior y da uno nuevo. */
   changeInvitedEmail: (id: number, email: string) => api<InvitationLink>(`/employees/${id}/email`, { method: 'PUT', body: JSON.stringify({ email }) }),

@@ -40,6 +40,8 @@ app:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
   # URL publica del frontend, usada para armar los enlaces de invitacion
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  # Correo que se muestra en la página de privacidad para consultas (vacío = no se muestra)
+  privacy-contact: ${PRIVACY_CONTACT:}
   invitation-ttl-days: ${INVITATION_TTL_DAYS:7}
   security:
     # Intentos fallidos de ingreso antes de bloquear por un rato. Por IP: 0 = apagado (detrás de un túnel

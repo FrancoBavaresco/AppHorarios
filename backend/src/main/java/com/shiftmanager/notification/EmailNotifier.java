@@ -102,6 +102,7 @@ public class EmailNotifier {
             case "Schedule", "Shift" -> "/my-schedule";
             case "ShiftSwap" -> "/swaps";
             case "Overtime" -> "/hours";
+            case "Membership" -> "/employees";
             default -> "/";
         };
     }

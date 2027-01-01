@@ -104,7 +104,8 @@ export default function EmployeesPage() {
                     <tr key={e.id} className="hover:bg-slate-50">
                       <td className="px-4 py-3">
                         <Link to={`/employees/${e.id}`} className="font-medium link">{fullName(e)}</Link>
-                        <div className="text-xs text-slate-500">{e.email}</div>
+                        <div className="text-xs text-slate-500">{e.erased ? 'Datos borrados' : e.email}</div>
+                        {e.erasureRequestedAt && !e.erased && <div className="text-xs font-medium text-sky-700">Pidió que se borren sus datos</div>}
                       </td>
                       <td className="px-4 py-3">{e.branchName ?? '—'}</td>
                       <td className="px-4 py-3">{e.staffType === 'REGULAR' ? <span className="text-slate-400">Común</span> : <StaffTag type={e.staffType} />}{e.employeeCode && <span className="ml-1 text-xs text-slate-500">#{e.employeeCode}</span>}</td>
@@ -123,6 +124,7 @@ export default function EmployeesPage() {
                       <div className="min-w-0">
                         <p className="truncate font-medium">{fullName(e)} <StaffTag type={e.staffType} small /></p>
                         <p className="truncate text-xs text-slate-500">{[e.branchName, roleLabel(e.role)].filter(Boolean).join(' · ')}</p>
+                        {e.erasureRequestedAt && !e.erased && <p className="text-xs font-medium text-sky-700">Pidió que se borren sus datos</p>}
                       </div>
                       <StatusBadge status={e.status} />
                     </Link>
