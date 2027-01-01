@@ -35,10 +35,19 @@ public class AccountService {
     private final AuthService auth;
     private final AuditService audit;
     private final NotificationService notifications;
+    private final UserRepository users;
+    private final EmailVerificationService verification;
+    private final com.shiftmanager.audit.AuditLogRepository log;
+    /** Cada corrección manda un correo a una dirección sin confirmar. */
+    private static final int EMAIL_CHANGES_PER_DAY = 3;
 
     public AccountService(MembershipRepository memberships, EmployeeProfileRepository profiles, PasswordResetRepository resets,
                           PasswordEncoder encoder, AuthService auth, AuditService audit,
-                          NotificationService notifications) {
+                          NotificationService notifications, UserRepository users, EmailVerificationService verification,
+                          com.shiftmanager.audit.AuditLogRepository log) {
+        this.users = users;
+        this.verification = verification;
+        this.log = log;
         this.memberships = memberships;
         this.profiles = profiles;
         this.resets = resets;
@@ -75,6 +84,34 @@ public class AccountService {
         if (!changes.isEmpty()) audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_UPDATED", "Membership", m.getId(), changes);
         return response(user, profile);
     }
+
+    /** Corrige un correo mal escrito. Uno ya confirmado no se cambia desde la app: con él se recupera la cuenta. */
+    @Transactional
+    public TokenResponse changeEmail(CurrentUser cu, ChangeEmailRequest req, boolean remember) {
+        Membership m = own(cu);
+        User user = m.getUser();
+        checkPassword(user, req.password());
+        if (!emailEditable(user)) throw new ConflictException("Tu correo ya está confirmado: no se puede cambiar.");
+        String before = user.getEmail(), email = req.email().trim().toLowerCase();
+        if (email.equals(before)) throw new InvalidRequestException("Ese ya es tu correo.");
+        if (log.countByActorUserIdAndActionAndCreatedAtAfter(user.getId(), "EMAIL_CHANGED", Instant.now().minus(java.time.Duration.ofDays(1))) >= EMAIL_CHANGES_PER_DAY) {
+            throw new ConflictException("Ya cambiaste el correo varias veces hoy. Probá mañana.");
+        }
+        // La invitación de otra empresa se mandó al correo anterior: cambiarlo la pasaría a otra persona
+        if (!memberships.findInvitedByUser(user.getId()).isEmpty()) {
+            throw new ConflictException("Tenés una invitación pendiente de otra empresa a este correo: aceptala antes de cambiarlo.");
+        }
+        if (users.findByEmail(email).isPresent()) throw new ConflictException("Ese correo ya está en uso.");
+        user.correctEmail(email);
+        Instant now = Instant.now();
+        resets.findOpenByUser(user.getId()).forEach(r -> r.revoke(now)); // los enlaces fueron al correo anterior
+        audit.record(null, user.getId(), "EMAIL_CHANGED", "User", user.getId(), null);
+        audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_UPDATED", "Membership", m.getId(), Map.of("email", before + " → " + email));
+        verification.send(user, cu.companyId());
+        return auth.switchCompany(cu, cu.companyId(), remember);
+    }
+
+    private static boolean emailEditable(User u) { return !u.isEmailVerified() && u.getGoogleSubject() == null; }
 
     /** Cierra las demás sesiones, anula los enlaces de restablecer pendientes y devuelve una sesión nueva para seguir acá. */
     @Transactional
@@ -145,6 +182,7 @@ public class AccountService {
     }
 
     private static AccountResponse response(User u, EmployeeProfile p) {
-        return new AccountResponse(u.getEmail(), u.getFirstName(), u.getLastName(), p == null ? null : p.getPhone(), u.hasPassword());
+        return new AccountResponse(u.getEmail(), u.getFirstName(), u.getLastName(), p == null ? null : p.getPhone(), u.hasPassword(),
+                emailEditable(u));
     }
 }

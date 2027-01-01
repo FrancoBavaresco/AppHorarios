@@ -51,7 +51,15 @@ public class Mailer {
         executor.submit(() -> send(m));
     }
 
-    private void send(Mail m) {
+    /** Arma y manda en el mismo hilo, de a uno y en orden (para contar contra un tope sin demorar la respuesta). */
+    void runAsync(Runnable job) {
+        if (!enabled()) return;
+        executor.submit(() -> {
+            try { job.run(); } catch (RuntimeException e) { log.warn("No se pudieron preparar los correos de un aviso", e); }
+        });
+    }
+
+    void send(Mail m) {
         try {
             MimeMessage msg = sender.createMimeMessage();
             MimeMessageHelper h = new MimeMessageHelper(msg, true, "UTF-8");

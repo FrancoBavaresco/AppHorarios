@@ -54,6 +54,9 @@ public final class EmployeeDtos {
     /** Por qué la invitación no salió por correo: sin correo en el servidor, el dueño no confirmó el suyo, o tope del día. */
     public enum NotEmailed { MAIL_OFF, OWNER_UNVERIFIED, DAILY_LIMIT }
 
+    /** Corregir el correo de alguien que todavía no aceptó la invitación. */
+    public record InviteEmailRequest(@NotBlank @Email @Size(max = 254) String email) {}
+
     public record InvitationLink(String inviteUrl, Instant expiresAt, boolean emailed, NotEmailed notEmailed) {}
 
     public record CreateEmployeeResponse(EmployeeResponse employee, InvitationLink invitation) {}

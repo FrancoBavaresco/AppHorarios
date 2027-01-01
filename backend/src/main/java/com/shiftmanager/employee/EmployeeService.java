@@ -11,6 +11,7 @@ import com.shiftmanager.branch.BranchDtos.TransferRequest;
 import com.shiftmanager.branch.BranchService;
 import com.shiftmanager.common.error.ConflictException;
 import com.shiftmanager.common.error.ForbiddenException;
+import com.shiftmanager.common.error.InvalidRequestException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.AppProperties;
 import com.shiftmanager.common.security.CurrentUser;
@@ -232,6 +233,32 @@ public class EmployeeService {
         if (m.isAccepted()) throw new ConflictException("Esta persona ya aceptó la invitación.");
         InvitationLink link = issueInvitation(cu, m);
         audit.record(cu.companyId(), cu.userId(), "INVITATION_RESENT", ENTITY, id, null);
+        return link;
+    }
+
+    /** Correo mal escrito al invitar: se corrige sin perder la ficha ni los turnos ya cargados, y sale una invitación nueva. */
+    @Transactional
+    public InvitationLink changeInvitedEmail(CurrentUser cu, Long id, String newEmail) {
+        memberships.lock(id);
+        Membership m = find(cu, id);
+        if (!m.isActive()) throw new ConflictException("Reactivá al empleado antes de invitarlo.");
+        checkCanAdminister(cu, m);
+        if (m.isAccepted()) throw new ConflictException("Esta persona ya aceptó la invitación: su correo lo administra su cuenta.");
+        User old = m.getUser();
+        String before = old.getEmail(), email = newEmail.trim().toLowerCase();
+        if (email.equals(before)) throw new InvalidRequestException("Ese ya es su correo.");
+        User target = users.findByEmail(email).orElse(null);
+        if (target != null && memberships.existsByCompanyIdAndUserId(cu.companyId(), target.getId())) {
+            throw new ConflictException("Ya hay una persona de la empresa con ese correo.");
+        }
+        if (target == null && !old.hasAccount() && !old.isEmailVerified() && namesEditable(old)) {
+            old.correctEmail(email); // solo existe por esta invitación
+        } else {
+            // El correo anterior es la cuenta de otra persona (o el nuevo ya tiene cuenta): la ficha pasa al usuario correcto
+            m.reassign(target != null ? target : users.save(new User(email, null, old.getFirstName(), old.getLastName())));
+        }
+        InvitationLink link = issueInvitation(cu, m);
+        audit.record(cu.companyId(), cu.userId(), "EMPLOYEE_UPDATED", ENTITY, id, Map.of("email", before + " → " + email));
         return link;
     }
 

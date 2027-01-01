@@ -22,6 +22,8 @@ export const employeesApi = {
   deactivate: (id: number) => api<Employee>(`/employees/${id}/deactivate`, { method: 'POST' }),
   activate: (id: number) => api<Employee>(`/employees/${id}/activate`, { method: 'POST' }),
   resendInvitation: (id: number) => api<InvitationLink>(`/employees/${id}/invitation`, { method: 'POST' }),
+  /** Corrige el correo de quien todavía no aceptó: anula el enlace anterior y da uno nuevo. */
+  changeInvitedEmail: (id: number, email: string) => api<InvitationLink>(`/employees/${id}/email`, { method: 'PUT', body: JSON.stringify({ email }) }),
   history: (id: number) => api<HistoryEntry[]>(`/employees/${id}/history`),
 }
 

@@ -46,6 +46,12 @@ public class AccountController {
         return new VerificationSent(verification.resend(currentUser.get()));
     }
 
+    /** Corrige el correo propio, solo mientras no esté confirmado. */
+    @PostMapping("/email")
+    public TokenResponse changeEmail(@Valid @RequestBody ChangeEmailRequest req, HttpServletRequest http) {
+        return withPassword(http, cu -> account.changeEmail(cu, req, currentUser.remembered()));
+    }
+
     /** Devuelve una sesión nueva: las anteriores, incluida la de este dispositivo, dejan de valer. */
     @PostMapping("/password")
     public TokenResponse changePassword(@Valid @RequestBody ChangePasswordRequest req, HttpServletRequest http) {

@@ -43,6 +43,11 @@ public class Membership extends AuditedEntity {
     public Company getCompany() { return company; }
     public User getUser() { return user; }
     public Role getRole() { return role; }
+    /** Solo mientras es una invitación sin aceptar: se había cargado con el correo de otra persona. */
+    public void reassign(User user) {
+        if (isAccepted()) throw new IllegalStateException("La invitación ya fue aceptada");
+        this.user = user;
+    }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public boolean isAccepted() { return acceptedAt != null; }

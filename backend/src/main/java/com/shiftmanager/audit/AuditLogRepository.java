@@ -8,6 +8,8 @@ import java.util.Collection;
 import java.util.List;
 
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
+    long countByActorUserIdAndActionAndCreatedAtAfter(Long actorUserId, String action, java.time.Instant since);
+
     List<AuditLog> findByCompanyIdOrderByCreatedAtDescIdDesc(Long companyId);
 
     List<AuditLog> findByCompanyIdAndEntityTypeAndEntityIdOrderByCreatedAtDescIdDesc(Long companyId, String entityType, Long entityId);

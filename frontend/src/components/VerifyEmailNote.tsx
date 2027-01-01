@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { api, ApiError } from '../services/api'
 import { InfoNote } from './ui'
@@ -24,7 +25,8 @@ export default function VerifyEmailNote() {
       <InfoNote action={result ? undefined : 'Mandar otro enlace'} onAction={resend}>
         {result ?? <>
           Confirmá tu correo con el enlace que te mandamos a <strong className="break-all">{me.email}</strong>.{' '}
-          {me.role === 'OWNER' ? 'Hasta entonces, las invitaciones a tu personal no salen por correo.' : 'Hasta entonces, los avisos no te llegan por correo.'}
+          {me.role === 'OWNER' ? 'Hasta entonces, las invitaciones a tu personal no salen por correo.' : 'Hasta entonces, los avisos no te llegan por correo.'}{' '}
+          ¿Está mal escrito? <Link to="/account" className="link">Corregilo</Link>.
         </>}
       </InfoNote>
     </div>
