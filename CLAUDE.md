@@ -12,6 +12,7 @@ SaaS multiempresa de gestión de horarios laborales. Fuente de verdad funcional:
 - Backend: `cd backend && ./mvnw spring-boot:run` (puerto 8080)
 - Tests backend: `cd backend && ./mvnw test` (usa Testcontainers: requiere Docker)
 - Frontend: `cd frontend && npm install && npm run dev` (puerto 5173, proxy `/api` → 8080)
+- Pantallas: `npm run build` y `npm run test:screens` en `frontend/`, con el backend en 8080 (`e2e/`, Playwright con el Edge/Chrome instalado; crea su propia empresa). Abre cada ruta con cada rol, en computadora y celular, y falla ante errores de consola, pedidos 4xx/5xx, bloqueos de la CSP o contenido que se sale del ancho. Una ruta nueva en `App.tsx` ⇒ agregarla en `e2e/screens.spec.ts` (una prueba lo exige). La vista previa de Vite usa la CSP del `Caddyfile`.
 
 ## Flujo de Git (repo: github.com/FrancoBavaresco/AppHorarios)
 - `main` = producción. Solo recibe merges desde `dev` cuando el usuario lo aprueba.
