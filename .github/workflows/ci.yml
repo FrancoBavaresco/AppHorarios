@@ -1,4 +1,4 @@
-# Integración continua: tests del backend y build del frontend en cada push y pull request.
+# Integración continua: tests del backend, build del frontend y pruebas de pantallas en cada push y pull request.
 # En main, además, publica las imágenes de producción en GitHub Container Registry (ghcr.io).
 name: CI
 
@@ -46,11 +46,62 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run build
+
+  # Abre cada pantalla con cada rol en un navegador (frontend/e2e)
+  screens:
+    name: Pantallas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: shiftmanager
+          POSTGRES_USER: shiftmanager
+          POSTGRES_PASSWORD: shiftmanager
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U shiftmanager" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend
+        working-directory: backend
+        env:
+          HOLIDAYS_FETCH: "false"
+        run: |
+          ./mvnw -B -q package -DskipTests
+          nohup java -jar target/shift-manager-*.jar > /tmp/backend.log 2>&1 &
+      - name: Frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Esperar al backend
+        run: curl -sf --retry 40 --retry-delay 2 --retry-all-errors http://localhost:8080/api/auth/config > /dev/null || { cat /tmp/backend.log; exit 1; }
+      # Usa el Chrome que ya trae el runner
+      - run: npm run test:screens
+        working-directory: frontend
+      # Capturas de lo que falló (solo datos de prueba)
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pantallas
+          path: frontend/playwright-report
+          retention-days: 7
 
   images:
     name: Imágenes Docker
-    needs: [backend, frontend]
+    needs: [backend, frontend, screens]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
