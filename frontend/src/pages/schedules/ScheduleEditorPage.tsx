@@ -277,10 +277,8 @@ export default function ScheduleEditorPage() {
         )}
       </div>
 
-      <p className="text-sm text-slate-600">
-        {data.openingHours || data.openingHistory?.length ? <>Local abierto: {periodSummary(data, gridDays.filter((d) => d >= first && d <= last))}.</> : 'Sin horario de apertura: se puede cargar cualquier turno.'}
-        {' '}<button type="button" onClick={() => setHoursOpen(true)} className="link">{data.openingHours ? 'Cambiar' : 'Definirlo'}</button>
-      </p>
+      <OpeningLine summary={data.openingHours || data.openingHistory?.length ? periodSummary(data, gridDays.filter((d) => d >= first && d <= last)) : null}
+                   defined={!!data.openingHours} onChange={() => setHoursOpen(true)} />
 
       {message && <Notice ok={message.ok}>{message.text}</Notice>}
 
@@ -360,7 +358,9 @@ export default function ScheduleEditorPage() {
       )}
       {help && <ShortcutsHelp onClose={() => setHelp(false)} />}
 
-      <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+      <details className="text-sm text-slate-600">
+        <summary className="w-fit cursor-pointer font-medium link">¿Qué significan los colores?</summary>
+        <div className="mt-2 flex flex-wrap gap-3">
         {data.shiftTypes.filter((t) => t.active).map((t) => (
           <span key={t.id} className="flex items-center gap-1">
             <span className="h-3 w-3 rounded" style={{ backgroundColor: t.color }} />{t.name}
@@ -368,7 +368,8 @@ export default function ScheduleEditorPage() {
         ))}
         <Link to="/templates" className="font-medium link">Editar plantillas</Link>
         <span>⁺ termina al día siguiente · <span className="inline-flex gap-0.5 align-middle"><span className="h-2 w-2 rounded-full bg-violet-500" /><span className="h-2 w-2 rounded-full bg-orange-500" /><span className="h-2 w-2 rounded-full bg-sky-500" /></span> alertas (el color indica la causa) · <span className="inline-block h-3 w-3 rounded-sm border-t-4 border-emerald-500 bg-emerald-100 align-middle" /> feriado · <span className="inline-block h-3 w-3 rounded-sm border-l-4 border-vacation-bar bg-vacation align-middle" /> vacaciones · <span className="inline-block h-3 w-4 rounded border border-dashed border-slate-400 align-middle" /> en otra sucursal</span>
-      </div>
+        </div>
+      </details>
 
       <Card className="scroll-mt-4 p-0">
         <div id="schedule-tabs" className="flex border-b border-slate-200 text-sm" role="tablist">
@@ -505,5 +506,21 @@ function VersionDialog({ scheduleId, n, data, onClose }: { scheduleId: number; n
                       employees={data.employees.filter((e) => members.has(e.membershipId))} />
       )}
     </Modal>
+  )
+}
+
+/** Horario del local en lo que se ve: un renglón; si cambia en el medio (temporada, festivo, cierre), el detalle se abre aparte. */
+function OpeningLine({ summary, defined, onChange }: { summary: string | null; defined: boolean; onChange: () => void }) {
+  const parts = summary?.split(' · ') ?? []
+  const change = <button type="button" onClick={onChange} className="link">{defined ? 'Cambiar' : 'Definirlo'}</button>
+  if (parts.length < 2) return <p className="text-sm text-slate-600">{summary ? `Local abierto: ${summary}.` : 'Sin horario de apertura: se puede cargar cualquier turno.'} {change}</p>
+  return (
+    <div className="flex flex-wrap items-start gap-x-3 text-sm text-slate-600">
+      <details>
+        <summary className="cursor-pointer">El horario del local cambia en estas fechas: <span className="link">ver</span></summary>
+        <ul className="mt-1 list-disc pl-8">{parts.map((p) => <li key={p}>{p}</li>)}</ul>
+      </details>
+      {change}
+    </div>
   )
 }

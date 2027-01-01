@@ -21,6 +21,7 @@ export default function JoinPanel({ branches, companyName, onApproved }: {
   const [requests, setRequests] = useState<JoinRequestItem[]>([])
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [options, setOptions] = useState(false)
 
   const load = useCallback(() => {
     joinAdminApi.pending().then(setRequests).catch(() => {})
@@ -46,30 +47,41 @@ export default function JoinPanel({ branches, companyName, onApproved }: {
   const message = link ? `Sumate${companyName ? ` a ${companyName}` : ''} en Shift Manager para ver tus turnos: ${link.url}` : ''
 
   return (
-    <Card className="space-y-4">
-      <div>
-        <h2 className="font-semibold">Link para que se sumen</h2>
-        <p className="text-sm text-slate-500">
-          Mandalo por WhatsApp o donde quieras: cada persona se registra (con Google o con correo) y vos aprobás su ingreso.
-        </p>
-      </div>
+    <div className="space-y-4">
       {error && <Alert>{error}</Alert>}
-      {link && (
-        <>
-          <div className={`flex flex-wrap gap-2 ${link.enabled ? '' : 'opacity-50'}`}>
-            <input readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label="Link para sumarse"
-                   className="min-w-0 flex-1 rounded-md border border-slate-300 bg-slate-50 px-2 py-1.5 font-mono text-xs" />
-            <button type="button" onClick={copy} disabled={!link.enabled}
-                    className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed">
-              {copied ? 'Copiado' : 'Copiar link'}
-            </button>
-            <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer"
-               aria-disabled={!link.enabled} onClick={(e) => { if (!link.enabled) e.preventDefault() }}
-               className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">
-              Enviar por WhatsApp
-            </a>
+      {requests.length > 0 && (
+        <Card className="space-y-3">
+          <h2 className="font-semibold">Pedidos para sumarse ({requests.length})</h2>
+          <ul className="divide-y divide-slate-100 rounded-lg border border-amber-200 bg-amber-50/40">
+            {requests.map((r) => (
+              <RequestRow key={r.id} request={r} branches={branches.filter((b) => b.active)}
+                          onDone={() => { load(); onApproved() }} onError={setError} />
+            ))}
+          </ul>
+        </Card>
+      )}
+    <Card className="space-y-4 !p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 basis-56">
+          <h2 className="font-semibold">Que se sumen con un link</h2>
+          <p className="text-sm text-slate-600">{link && !link.enabled ? 'El link está desactivado: activalo en «Opciones».' : 'Cada persona se registra sola y vos aprobás su ingreso.'}</p>
+        </div>
+        {link && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {link.enabled && <>
+              <button type="button" onClick={copy} className="rounded-lg border border-slate-300 bg-surface px-3 py-2 font-medium hover:bg-slate-50 max-sm:min-h-11">{copied ? 'Copiado' : 'Copiar link'}</button>
+              <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer"
+                 className="inline-flex items-center rounded-lg bg-emerald-600 px-3 py-2 font-semibold text-white hover:bg-emerald-500 max-sm:min-h-11">Enviar por WhatsApp</a>
+            </>}
+            <button type="button" onClick={() => setOptions((v) => !v)} aria-expanded={options} className="px-2 py-2 font-medium link">{options ? 'Ocultar' : 'Opciones'}</button>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+        )}
+      </div>
+      {link && options && (
+        <>
+          <input readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label="Link para sumarse"
+                 className="w-full rounded-md border border-slate-300 bg-slate-50 px-2 py-1.5 font-mono text-xs" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
             <label className="flex items-center gap-1.5">
               <input type="checkbox" checked={link.enabled}
                      onChange={(e) => run(async () => setLink(await joinAdminApi.setEnabled(e.target.checked)))} />
@@ -84,19 +96,8 @@ export default function JoinPanel({ branches, companyName, onApproved }: {
           </div>
         </>
       )}
-
-      {requests.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Pedidos para sumarse ({requests.length})</h3>
-          <ul className="divide-y divide-slate-100 rounded-lg border border-amber-200 bg-amber-50/40">
-            {requests.map((r) => (
-              <RequestRow key={r.id} request={r} branches={branches.filter((b) => b.active)}
-                          onDone={() => { load(); onApproved() }} onError={setError} />
-            ))}
-          </ul>
-        </div>
-      )}
     </Card>
+    </div>
   )
 }
 

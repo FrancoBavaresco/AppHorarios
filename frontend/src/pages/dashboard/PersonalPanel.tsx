@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import ShortcutCards from '../../components/dashboard/ShortcutCards'
 import ClockCard from '../../components/hours/ClockCard'
 import { Card, InfoNote } from '../../components/ui'
 import { calendarApi, swapsApi } from '../../services/calendar'
@@ -14,7 +15,7 @@ import type { CalendarShift, CalendarView, Swap } from '../../types/calendar'
 import type { ShiftType } from '../../types/schedule'
 import { addDays, dayPhrase, parseIso, shortDate, timeRange, todayIso } from '../../utils/dates'
 
-/** Panel personal del empleado: saludo con el próximo turno, fichaje, próximos turnos y solicitudes de intercambio. El encargado y el dueño ven su propio inicio (ManagerPanel). */
+/** Panel personal del empleado: saludo con el próximo turno, lo que espera su respuesta, los cuatro turnos que siguen y cards para ir a lo demás. El encargado y el dueño ven su propio inicio (ManagerPanel). */
 export default function PersonalPanel() {
   const today = todayIso()
   const [next, setNext] = useState<CalendarView | null>(null)
@@ -34,20 +35,25 @@ export default function PersonalPanel() {
   // Solo los turnos propios, en orden, sin los que ya terminaron hoy (los francos de hoy siguen)
   const upcoming = (next?.shifts ?? []).filter((s) => s.mine && s.workDate <= addDays(today, 13)
     && (s.dayOff || !s.startTime || !s.endTime || bounds(s).end > now))
-    .sort((a, b) => a.workDate.localeCompare(b.workDate) || (a.startTime ?? '').localeCompare(b.startTime ?? '')).slice(0, 10)
+    .sort((a, b) => a.workDate.localeCompare(b.workDate) || (a.startTime ?? '').localeCompare(b.startTime ?? '')).slice(0, 4)
   const toAnswer = mine.filter((w) => w.canAccept)
-  const waiting = mine.filter((w) => w.canCancel)
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-3"><NextShiftHero view={next} types={types} later={later?.next ?? null} /></div>
+      {toAnswer.length > 0 && (
+        <Link to="/swaps" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 lg:col-span-3">
+          <p className="min-w-0 flex-1 font-semibold">{toAnswer.length === 1 ? 'Un compañero te propone cambiar un turno' : `Te proponen ${toAnswer.length} cambios de turno`}</p>
+          <span className="text-sm font-semibold">Responder →</span>
+        </Link>
+      )}
       <CurrentAbsence />
       <UpcomingVacation />
       {/* Sin ningún turno publicado, la tarjeta de arriba ya lo dice */}
       {!(next && later && upcoming.length === 0 && !later.next) && <Card className="lg:col-span-3">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-semibold">Tus próximos turnos</h2>
-          <Link to="/my-schedule" className="text-sm font-medium link">Ver mi horario</Link>
+          <Link to="/my-schedule" className="text-sm font-medium link">Ver todo mi horario</Link>
         </div>
         {!next ? <p className="text-sm text-slate-500">Cargando…</p> : upcoming.length === 0 ? (
           later?.next ? (
@@ -80,19 +86,16 @@ export default function PersonalPanel() {
         )}
       </Card>}
       <ClockCard />
-      <Card className="lg:col-span-3">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Intercambios</h2>
-          <Link to="/swaps" className="text-sm font-medium link">Ver todos</Link>
-        </div>
-        <ul className="space-y-2 text-sm">
-          <li className="flex justify-between"><span>Te proponen</span>
-            <span className={`font-semibold ${toAnswer.length ? 'text-amber-700' : 'text-slate-400'}`}>{toAnswer.length}</span></li>
-          <li className="flex justify-between"><span>Enviadas pendientes</span>
-            <span className="font-semibold text-slate-600">{waiting.length}</span></li>
-        </ul>
-        <p className="mt-3 text-sm text-slate-600">Para proponer uno, entrá en <Link to="/swaps" className="font-medium link">Intercambios</Link> o tocá un turno en «Mi horario» o «Compañeros».</p>
-      </Card>
+      <div className="lg:col-span-3">
+        <ShortcutCards title="¿Qué querés hacer?" items={[
+          { to: '/my-schedule', icon: 'calendarCheck', title: 'Mi horario', text: 'Tus turnos del mes o de la semana' },
+          { to: '/team', icon: 'users', title: 'Compañeros', text: 'Con quién trabajás cada día' },
+          { to: '/swaps', icon: 'swap', title: 'Cambiar un turno', text: 'Proponele un cambio a un compañero', badge: toAnswer.length },
+          { to: '/vacations', icon: 'sun', title: 'Vacaciones', text: 'Pedí tus días y mirá la respuesta' },
+          { to: '/absences', icon: 'alert', title: 'No puedo ir', text: 'Avisá una falta o una licencia' },
+          { to: '/statistics', icon: 'clock', title: 'Mis horas', text: 'Programadas, registradas y extras' },
+        ]} />
+      </div>
     </div>
   )
 }

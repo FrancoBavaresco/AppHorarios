@@ -55,34 +55,35 @@ export default function PendingCenter({ pending, branchId, branchName, onChanged
   return (
     <Panel title="Solicitudes pendientes"
            subtitle={total === 0 ? 'No hay nada esperando tu respuesta.' : `${total} ${total === 1 ? 'solicitud espera' : 'solicitudes esperan'} tu respuesta.`}>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
-        <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 md:grid-cols-1 md:gap-2" role="tablist" aria-label="Tipos de solicitud">
-          {CATEGORIES.map((c) => {
-            const n = pending[c.key]
-            const active = c.key === selected
-            return (
-              <li key={c.key}>
-                <button type="button" role="tab" aria-selected={active} onClick={() => setSelected(c.key)}
-                        className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-sm md:py-2.5 ${active ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200 hover:bg-slate-50'}`}>
-                  <Icon name={c.icon} className={`h-4.5 w-4.5 ${active ? 'text-indigo-600' : 'text-slate-500'}`} />
-                  <span className={`min-w-0 flex-1 truncate font-medium ${active ? 'text-indigo-700' : 'text-slate-800'}`}>{c.label}</span>
-                  <span className={`min-w-6 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums ${n > 0 ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{n}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-        <div role="tabpanel" className="min-w-0">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-sm text-slate-500">{cat.hint}</p>
-            <Link to={cat.to} className="shrink-0 text-sm font-medium link">{cat.toLabel}</Link>
+      {total === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-slate-600"><Icon name="check" className="h-5 w-5 text-emerald-600" />Estás al día. Cuando alguien pida algo, aparece acá.</p>
+      ) : (
+        <>
+          {/* Solo los tipos que tienen algo; con uno solo no hace falta elegir */}
+          <ul className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Tipos de solicitud">
+            {CATEGORIES.filter((c) => pending[c.key] > 0).map((c) => {
+              const active = c.key === selected
+              return (
+                <li key={c.key}>
+                  <button type="button" role="tab" aria-selected={active} onClick={() => setSelected(c.key)}
+                          className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium max-sm:min-h-11 ${active ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
+                    <Icon name={c.icon} className="h-4.5 w-4.5" />{c.label}
+                    <span className="min-w-6 rounded-full bg-indigo-600 px-1.5 text-center text-xs font-semibold tabular-nums text-white">{pending[c.key]}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <div role="tabpanel" className="min-w-0">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-sm text-slate-600">{cat.hint}</p>
+              <Link to={cat.to} className="shrink-0 text-sm font-medium link">{cat.toLabel}</Link>
+            </div>
+            <PendingList key={`${selected}-${branchId}`} category={selected} branchId={branchId} branchName={branchName}
+                         count={pending[selected]} more={cat.to} onChanged={onChanged} />
           </div>
-          {pending[selected] === 0
-            ? <p className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-500">Nada pendiente en {cat.label.toLowerCase()}.</p>
-            : <PendingList key={`${selected}-${branchId}`} category={selected} branchId={branchId} branchName={branchName}
-                           count={pending[selected]} more={cat.to} onChanged={onChanged} />}
-        </div>
-      </div>
+        </>
+      )}
     </Panel>
   )
 }
@@ -124,9 +125,9 @@ function PendingList({ category, branchId, branchName, count, more, onChanged }:
 
   return (
     <div className="space-y-3">
-      {category === 'absences' && absences!.slice(0, SHOWN).map((a) => <AbsenceItem key={a.id} a={a} manager onChange={changed} />)}
+      {category === 'absences' && <ul className="space-y-3">{absences!.slice(0, SHOWN).map((a) => <AbsenceItem key={a.id} a={a} manager onChange={changed} />)}</ul>}
       {category === 'swaps' && swaps!.slice(0, SHOWN).map((w) => <SwapCard key={w.id} swap={w} onChange={changed} />)}
-      {category === 'vacations' && vacations!.slice(0, SHOWN).map((v) => <VacationItem key={v.id} v={v} manager onChange={changed} />)}
+      {category === 'vacations' && <ul className="space-y-3">{vacations!.slice(0, SHOWN).map((v) => <VacationItem key={v.id} v={v} manager onChange={changed} />)}</ul>}
       {category === 'overtime' && <OvertimeList items={overtime!.slice(0, SHOWN)} showName empty="Nada pendiente." onChange={changed} />}
       {category === 'invitations' && (
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">

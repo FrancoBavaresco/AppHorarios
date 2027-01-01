@@ -6,7 +6,7 @@ import InviteLinkBox from '../../components/InviteLinkBox'
 import { Icon } from '../../components/dashboard/icons'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { confirmAction } from '../../components/confirm'
-import { Alert, Button, Card, Field, Modal, SelectField, STAFF_LABEL } from '../../components/ui'
+import { Alert, Button, Card, Field, Modal, SelectField, STAFF_LABEL, Tabs } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { todayIso } from '../../utils/dates'
 import { ApiError } from '../../services/api'
@@ -67,6 +67,7 @@ export default function EmployeeDetailPage() {
   const [assignments, setAssignments] = useState<BranchAssignment[]>([])
   const [branches, setBranches] = useState<Branch[]>([])
   const [transferring, setTransferring] = useState(false)
+  const [tab, setTab] = useState<'data' | 'branches' | 'history'>('data')
 
   const reload = useCallback(async () => {
     const [e, h, a, b] = await Promise.all([employeesApi.get(id), employeesApi.history(id), branchesApi.assignments(id), branchesApi.list()])
@@ -145,7 +146,7 @@ export default function EmployeeDetailPage() {
         : <Alert>{message.text}</Alert>)}
 
       <div className="flex flex-wrap gap-2">
-        {!editing && canAdmin && <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => setEditing(true)}>Editar</button>}
+        {!editing && canAdmin && <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => { setTab('data'); setEditing(true) }}>Editar</button>}
         {!canAdmin && (
           <p className="self-center text-sm text-slate-500">
             {employee.role === 'OWNER' ? 'Es el dueño de la empresa: su cuenta no se modifica desde acá.' : 'Solo el dueño de la empresa puede modificar o dar de baja a un encargado.'}
@@ -170,7 +171,9 @@ export default function EmployeeDetailPage() {
 
       {invite && <InviteLinkBox link={invite} />}
 
-      <Card>
+      <Tabs label="Ficha" value={tab} onChange={setTab} tabs={[['data', 'Datos'], ['branches', 'Sucursales'], ['history', 'Historial']]} />
+
+      {tab === 'data' && <Card>
         {editing ? (
           <>
             <EmployeeForm
@@ -201,10 +204,9 @@ export default function EmployeeDetailPage() {
             {employee.notes && <div className="sm:col-span-2"><dt className="text-slate-500">Observaciones</dt><dd className="whitespace-pre-line">{employee.notes}</dd></div>}
           </dl>
         )}
-      </Card>
+      </Card>}
 
-      <Card>
-        <h2 className="mb-3 font-semibold">Sucursales</h2>
+      {tab === 'branches' && <Card>
         {assignments.length === 0 ? <p className="text-sm text-slate-500">Sin sucursal asignada.</p> : (
           <ul className="divide-y divide-slate-100 text-sm">
             {assignments.map((a, i) => (
@@ -217,10 +219,9 @@ export default function EmployeeDetailPage() {
             ))}
           </ul>
         )}
-      </Card>
+      </Card>}
 
-      <Card>
-        <h2 className="mb-3 font-semibold">Historial</h2>
+      {tab === 'history' && <Card>
         {history.length === 0 ? <p className="text-sm text-slate-500">Sin movimientos.</p> : (
           <ol className="space-y-3 border-l border-slate-200 pl-4">
             {history.map((h, i) => (
@@ -233,7 +234,7 @@ export default function EmployeeDetailPage() {
             ))}
           </ol>
         )}
-      </Card>
+      </Card>}
 
       {transferring && (
         <TransferDialog current={employee.branchId} branches={branches.filter((b) => b.active)}

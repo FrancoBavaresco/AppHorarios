@@ -105,7 +105,7 @@ function EventRow({ item, showBranch }: { item: Item; showBranch: boolean }) {
   )
 }
 
-const INITIAL = 8
+const INITIAL = 5
 
 /** Próximos eventos y alertas del período, desde hoy, en orden de fecha y con su gravedad. */
 export default function EventsTimeline({ events, today, showBranch }: { events: DashboardEvent[]; today: string; showBranch: boolean }) {
@@ -125,7 +125,7 @@ export default function EventsTimeline({ events, today, showBranch }: { events: 
   }
 
   return (
-    <Panel title="Próximos eventos y alertas" subtitle="Desde hoy hasta el fin del período" link="/alerts" linkLabel="Todas las alertas">
+    <Panel title="Alertas y próximos eventos" subtitle="Desde hoy hasta el fin del período" link="/alerts" linkLabel="Todas las alertas">
       {events.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-slate-500">
           <Icon name="check" className="h-4 w-4 text-emerald-600" />Sin alertas ni eventos para lo que queda del período.
