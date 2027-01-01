@@ -81,6 +81,7 @@ SaaS multiempresa de gestión de horarios laborales. Fuente de verdad funcional:
 - Pedidos que se responden (vacaciones, ausencias, intercambios, horas extras, sumarse) llevan `@Version` (V25): de dos respuestas a la vez se guarda una y la otra recibe 409. Una entidad nueva con ese flujo ⇒ también.
 - Pasar un empleado a encargado publica `EmployeePromoted`: sus turnos sin empezar quedan vacantes (mismo camino que la baja).
 - Avisos de cambios de turno: `ShiftService.Notice` por persona, solo con sus propios datos (las notas son privadas).
+- Topes de los contenedores en `docker-compose.prod.yml`: memoria (`BACKEND_MEMORY` 1g, `DB_MEMORY` 512m; Java usa hasta el 60 %, `backend/Dockerfile`) y registros (3 archivos de 10 MB). Un servicio nuevo ⇒ ponerle los dos.
 - Copias (`deploy/backup.sh`): reintenta si falla, segunda copia en `BACKUP_EXTRA_DIR`, resultado en `backup_status` (V25, lo escribe el script) y visible en `/admin`; `iniciar-pc.ps1` hace una antes de actualizar y frena si no puede (`-SinCopia` para seguir).
 - Envíos simultáneos: antes de validar superposiciones de una persona llamar a `MembershipRepository.lock(id)`; los choques con restricciones únicas responden 409 (`ApiExceptionHandler`).
 - Cambiar la zona horaria de la empresa conserva la hora local de turnos, horas extras y horas cargadas (`CompanyService.keepLocalTimes`); los fichajes no se tocan.
