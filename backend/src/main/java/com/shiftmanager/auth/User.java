@@ -83,6 +83,13 @@ public class User extends AuditedEntity {
         this.emailTokenHash = hash;
         this.emailTokenSentAt = now;
     }
+    /** Corrige un correo mal escrito que nadie confirmó: el enlace mandado al anterior deja de valer. */
+    public void correctEmail(String email) {
+        if (isEmailVerified()) throw new IllegalStateException("El correo ya está confirmado");
+        this.email = email.trim().toLowerCase();
+        this.emailTokenHash = null;
+        this.emailTokenSentAt = null;
+    }
     public boolean isEmailNotifications() { return emailNotifications; }
     public void setEmailNotifications(boolean emailNotifications) { this.emailNotifications = emailNotifications; }
     public void setName(String firstName, String lastName) {

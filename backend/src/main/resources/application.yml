@@ -53,6 +53,8 @@ app:
     # Correos a direcciones sin confirmar, cada 24 h: invitaciones por empresa y total de cada tipo en el servidor
     invites-per-company-day: ${MAIL_INVITES_PER_COMPANY_DAY:50}
     per-kind-day: ${MAIL_PER_KIND_DAY:200}
+    # Avisos de la app copiados por correo a una misma persona, cada 24 h (0 = sin tope)
+    notices-per-person-day: ${MAIL_NOTICES_PER_PERSON_DAY:20}
   admin:
     # Panel de soporte (/admin): correos separados por coma de las cuentas que pueden entrar (con contraseña y
     # código de una app autenticadora). Vacío = panel apagado. Nunca se configura desde la app.

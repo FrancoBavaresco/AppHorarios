@@ -46,7 +46,11 @@ public final class AuthDtos {
     public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 254) String email) {}
 
     /** «Mi cuenta». phone es el de la empresa activa; hasPassword false = cuenta vieja que solo usa Google. */
-    public record AccountResponse(String email, String firstName, String lastName, String phone, boolean hasPassword) {}
+    public record AccountResponse(String email, String firstName, String lastName, String phone, boolean hasPassword,
+                                  boolean emailEditable) {}
+
+    /** Corregir el correo propio mientras no esté confirmado, con la contraseña. */
+    public record ChangeEmailRequest(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Size(max = 200) String password) {}
 
     public record AccountRequest(
             @NotBlank @Size(max = 100) String firstName,

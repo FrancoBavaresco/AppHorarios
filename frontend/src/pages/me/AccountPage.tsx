@@ -5,7 +5,7 @@ import { api, ApiError } from '../../services/api'
 import { notificationsApi } from '../../services/schedules'
 import type { TokenResponse } from '../../types/auth'
 
-interface Account { email: string; firstName: string; lastName: string; phone: string | null; hasPassword: boolean }
+interface Account { email: string; firstName: string; lastName: string; phone: string | null; hasPassword: boolean; emailEditable: boolean }
 type Message = { ok: boolean; text: string } | null
 
 const NO_SERVER = 'No se pudo conectar con el servidor.'
@@ -24,6 +24,7 @@ export default function AccountPage() {
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-bold">Mi cuenta</h1>
       <DataCard account={account} />
+      {account.emailEditable && <FixEmailCard account={account} onChanged={(email) => setAccount({ ...account, email })} />}
       <PasswordCard hasPassword={account.hasPassword} email={account.email} />
       <EmailCard email={account.email} />
     </div>
@@ -71,10 +72,58 @@ function DataCard({ account }: { account: Account }) {
         </div>
         <Field label="Teléfono (opcional)" name="phone" type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} error={errors.phone} />
         <p className="text-sm text-slate-600">
-          Entrás con <span className="font-medium wrap-anywhere">{account.email}</span>. El correo no se puede cambiar.
+          Entrás con <span className="font-medium wrap-anywhere">{account.email}</span>.{!account.emailEditable && ' El correo no se puede cambiar.'}
           {(me?.companies.length ?? 0) > 1 && ' El nombre se cambia en todas tus empresas; el teléfono, solo en esta.'}
         </p>
         <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar datos'}</Button>
+      </form>
+    </Card>
+  )
+}
+
+/** Solo mientras el correo no está confirmado: pudo escribirse mal al registrarse. */
+function FixEmailCard({ account, onChanged }: { account: Account; onChanged: (email: string) => void }) {
+  const { adopt } = useAuth()
+  const [form, setForm] = useState({ email: '', password: '' })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [message, setMessage] = useState<Message>(null)
+  const [busy, setBusy] = useState(false)
+  if (!account.hasPassword) return null
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setMessage(null)
+    const bad: Record<string, string> = {}
+    if (!form.email.trim()) bad.email = 'Escribí tu correo'
+    if (!form.password) bad.password = 'Escribí tu contraseña'
+    setErrors(bad)
+    if (Object.keys(bad).length) return
+    setBusy(true)
+    try {
+      const r = await api<TokenResponse>('/account/email', { method: 'POST', body: JSON.stringify(form) })
+      adopt(r)
+      onChanged(r.me.email)
+      setForm({ email: '', password: '' })
+      setMessage({ ok: true, text: `Listo: desde ahora entrás con ${r.me.email}.${r.me.verifyEmail ? ' Te mandamos un enlace ahí para confirmarlo.' : ''}` })
+    } catch (err) {
+      if (err instanceof ApiError) setErrors(err.fieldErrors)
+      setMessage({ ok: false, text: err instanceof ApiError ? err.message : NO_SERVER })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <h2 className="text-lg font-semibold">Corregir mi correo</h2>
+        {message && <Notice ok={message.ok}>{message.text}</Notice>}
+        <p className="text-sm text-slate-600">Si <span className="font-medium wrap-anywhere">{account.email}</span> está mal escrito, cambialo ahora: una vez confirmado no se puede.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Correo correcto" name="newEmail" type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} error={errors.email} />
+          <Field label="Tu contraseña" name="emailPassword" type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={errors.password} />
+        </div>
+        <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Cambiar correo'}</Button>
       </form>
     </Card>
   )

@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Notificaciones por correo: invitaciones, copia de las notificaciones de la app, preferencia y recordatorios. */
-@SpringBootTest(properties = "app.mail-limits.invites-per-company-day=4")
+@SpringBootTest(properties = {"app.mail-limits.invites-per-company-day=4", "app.mail-limits.notices-per-person-day=5"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, EmailNotificationIntegrationTest.MailConfig.class})
 class EmailNotificationIntegrationTest {
@@ -66,7 +66,7 @@ class EmailNotificationIntegrationTest {
     @Autowired RecordingMailSender mail;
     @Autowired ShiftReminderService reminders;
 
-    String mgr, ana, anaEmail, beto, betoEmail, company;
+    String mgr, mgrEmail, ana, anaEmail, beto, betoEmail, company;
     long anaId, betoId, schedule;
     YearMonth prev = YearMonth.now(ZONE).minusMonths(1);
 
@@ -197,7 +197,7 @@ class EmailNotificationIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         company = "Correo " + UUID.randomUUID().toString().substring(0, 6);
-        String mgrEmail = email("mgr");
+        mgrEmail = email("mgr");
         mgr = register(company, mgrEmail);
         confirm(mgrEmail);
         String[] a = hire("Ana"), b = hire("Beto");
@@ -205,6 +205,81 @@ class EmailNotificationIntegrationTest {
         beto = b[0]; betoId = Long.parseLong(b[1]); betoEmail = b[2];
         schedule = body(call(post("/api/schedules"), mgr, "{\"year\":%d,\"month\":%d}".formatted(prev.getYear(), prev.getMonthValue())))
                 .get("schedule").get("id").asLong();
+    }
+
+    /** Un correo mal escrito se corrige mientras nadie lo confirmó, con la contraseña. */
+    @Test
+    void ownerFixesMistypedEmailBeforeConfirmingIt() throws Exception {
+        String wrong = email("mal"), right = email("bien"), body = "{\"email\":\"%s\",\"password\":\"%s\"}";
+        String who = register("Mal escrito", wrong);
+        String oldLink = token(link(mailsTo(wrong, 1).getFirst(), "verify"));
+        call(get("/api/account"), who, null).andExpect(jsonPath("$.emailEditable").value(true));
+        call(post("/api/account/email"), who, body.formatted(right, "otra-clave")).andExpect(status().isBadRequest());
+        call(post("/api/account/email"), who, body.formatted("no-es-correo", "secreta123")).andExpect(status().isBadRequest());
+        call(post("/api/account/email"), who, body.formatted(anaEmail, "secreta123")).andExpect(status().isConflict());
+
+        JsonNode session = body(call(post("/api/account/email"), who, body.formatted(right, "secreta123")).andExpect(status().isOk()));
+        assertThat(session.get("me").get("email").asString()).isEqualTo(right);
+        call(post("/api/auth/verify-email/" + oldLink), null, null).andExpect(status().isNotFound());
+        call(post("/api/auth/login"), null, body.formatted(wrong, "secreta123")).andExpect(status().isUnauthorized());
+        call(post("/api/auth/login"), null, body.formatted(right, "secreta123")).andExpect(status().isOk());
+        confirm(right);
+        // Confirmado ya no se cambia
+        call(get("/api/account"), who, null).andExpect(jsonPath("$.emailEditable").value(false));
+        call(post("/api/account/email"), who, body.formatted(email("x"), "secreta123")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void emailCorrectionsPerDayAreLimited() throws Exception {
+        String who = register("Cambios", email("c"));
+        for (int i = 0; i < 4; i++) {
+            call(post("/api/account/email"), who, "{\"email\":\"%s\",\"password\":\"secreta123\"}".formatted(email("c" + i)))
+                    .andExpect(i < 3 ? status().isOk() : status().isConflict());
+        }
+    }
+
+    /** El encargado corrige el correo de un invitado; si el anterior era la cuenta de otra persona, esa cuenta no se toca. */
+    @Test
+    void invitedEmployeeEmailCanBeFixed() throws Exception {
+        String wrong = email("zoe-mal"), right = email("zoe");
+        JsonNode c = body(call(post("/api/employees"), mgr, "{\"firstName\":\"Zoe\",\"lastName\":\"T\",\"email\":\"%s\"}".formatted(wrong)));
+        String id = c.get("employee").get("id").asString(), old = token(c.get("invitation").get("inviteUrl").asString());
+        String path = "/api/employees/" + id + "/email", body = "{\"email\":\"%s\"}";
+        call(put(path), ana, body.formatted(right)).andExpect(status().isForbidden());
+        call(put(path), mgr, body.formatted(anaEmail)).andExpect(status().isConflict()); // ya está en la empresa
+        String fresh = token(body(call(put(path), mgr, body.formatted(right)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailed").value(true))).get("inviteUrl").asString());
+        assertThat(mailsTo(right, 1)).hasSize(1);
+        call(get("/api/invitations/" + old), null, null).andExpect(status().is4xxClientError());
+        call(get("/api/employees/" + id), mgr, null).andExpect(jsonPath("$.email").value(right));
+
+        // Había quedado con el correo de una persona ajena que ya tiene cuenta
+        String stranger = email("ajena");
+        String strangerT = register("Ajena", stranger), last = email("zoe2");
+        call(put(path), mgr, body.formatted(stranger)).andExpect(status().isOk());
+        call(get("/api/invitations/" + fresh), null, null).andExpect(status().is4xxClientError());
+        fresh = token(body(call(put(path), mgr, body.formatted(last)).andExpect(status().isOk())).get("inviteUrl").asString());
+        call(get("/api/me"), strangerT, null).andExpect(jsonPath("$.email").value(stranger)).andExpect(jsonPath("$.companies.length()").value(1));
+        call(post("/api/invitations/" + fresh + "/accept"), null, "{\"password\":\"empleado123\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.me.email").value(last));
+        call(put(path), mgr, body.formatted(email("tarde"))).andExpect(status().isConflict()); // ya aceptó
+    }
+
+    /** Repetir una acción no llena la casilla de nadie: pasado el tope, los avisos quedan solo en la app. */
+    @Test
+    void noticesByEmailHaveADailyLimitPerPerson() throws Exception {
+        LocalDate day = LocalDate.now(ZONE).plusDays(5);
+        for (int i = 0; i < 8; i++) {
+            String id = body(call(post("/api/absences/report"), beto, "{\"kind\":\"SICK\",\"startsOn\":\"%s\",\"endsOn\":\"%s\"}".formatted(day, day))
+                    .andExpect(status().isCreated())).get("id").asString();
+            call(post("/api/absences/" + id + "/cancel"), beto, null).andExpect(status().isOk());
+        }
+        List<Sent> got = mailsTo(mgrEmail, 6); // confirmar el correo + 5 avisos
+        Thread.sleep(300);
+        assertThat(mailsTo(mgrEmail, 6)).hasSize(6);
+        assertThat(got.getLast().text()).contains("no te mandamos más avisos por correo");
+        assertThat(got.get(4).text()).doesNotContain("no te mandamos más");
+        assertThat(body(call(get("/api/notifications/unread-count"), mgr, null)).get("count").asInt()).isGreaterThanOrEqualTo(8);
     }
 
     private long shift(long member, int day, String from, String to) throws Exception {

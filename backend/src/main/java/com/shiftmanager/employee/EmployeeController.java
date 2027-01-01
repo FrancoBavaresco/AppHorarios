@@ -58,6 +58,12 @@ public class EmployeeController {
         return service.resendInvitation(currentUser.get(), id);
     }
 
+    /** Corrige el correo de un invitado: anula el enlace anterior y devuelve uno nuevo. */
+    @PutMapping("/{id}/email")
+    public InvitationLink changeInvitedEmail(@PathVariable Long id, @Valid @RequestBody InviteEmailRequest req) {
+        return service.changeInvitedEmail(currentUser.get(), id, req.email());
+    }
+
     @PostMapping("/{id}/transfer")
     public EmployeeResponse transfer(@PathVariable Long id, @Valid @RequestBody com.shiftmanager.branch.BranchDtos.TransferRequest req) {
         return service.transfer(currentUser.get(), id, req);
