@@ -13,8 +13,8 @@ export const branchesApi = {
   setOpeningHours: (branchIds: number[], plan: OpeningPlan | null) =>
     api<Branch[]>('/branches/opening-hours', { method: 'PUT', body: json({ branchIds, plan }) }),
   openingTemplates: () => api<OpeningTemplate[]>('/opening-templates'),
-  saveOpeningTemplate: (id: number | null, name: string, plan: OpeningPlan) =>
-    api<OpeningTemplate>(`/opening-templates${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: json({ name, plan }) }),
+  saveOpeningTemplate: (id: number | null, name: string, plan: OpeningPlan, branchIds: number[] = []) =>
+    api<OpeningTemplate>(`/opening-templates${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: json({ name, plan, branchIds }) }),
   deleteOpeningTemplate: (id: number) => api<void>(`/opening-templates/${id}`, { method: 'DELETE' }),
   /** Historial de sucursales de un empleado (rotaciones). */
   assignments: (membershipId: number) => api<BranchAssignment[]>(`/employees/${membershipId}/branches`),

@@ -124,6 +124,15 @@ class OpeningHoursIntegrationTest {
         call(post("/api/opening-templates"), mgr, t.formatted("común", PLAN)).andExpect(status().isConflict());
         call(put("/api/opening-templates/" + id), mgr, t.formatted("Largo", PLAN)).andExpect(jsonPath("$.name").value("Largo"));
 
+        // Editarlo actualiza en el mismo guardado las sucursales que se piden; con una ajena no cambia nada
+        String until22 = PLAN.replace("01:00", "22:00");
+        String withBranches = "{\"name\":\"Largo\",\"plan\":%s,\"branchIds\":%s}";
+        call(put("/api/opening-templates/" + id), mgr, withBranches.formatted(until22, List.of(main, foreign))).andExpect(status().isNotFound());
+        call(get("/api/opening-templates"), mgr, null).andExpect(jsonPath("$[0].plan.seasons[0].week[0].close").value("01:00"));
+        call(put("/api/opening-templates/" + id), mgr, withBranches.formatted(until22, List.of(main))).andExpect(status().isOk());
+        call(get("/api/branches/" + main), mgr, null).andExpect(jsonPath("$.openingHours.seasons[0].week[0].close").value("22:00"));
+        call(put("/api/branches/opening-hours"), mgr, apply("null", main)).andExpect(status().isOk());
+
         // Otra empresa no lo ve ni lo toca, y nadie cambia sucursales ajenas
         call(get("/api/opening-templates"), other, null).andExpect(jsonPath("$.length()").value(0));
         call(put("/api/opening-templates/" + id), other, t.formatted("X", PLAN)).andExpect(status().isNotFound());
