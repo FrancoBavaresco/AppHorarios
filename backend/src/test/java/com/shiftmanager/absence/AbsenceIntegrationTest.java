@@ -93,7 +93,8 @@ class AbsenceIntegrationTest {
         String luzT = accept(luz), betoT = accept(beto);
         LocalDate day = today.plusMonths(2).withDayOfMonth(10);
         long sched = schedule(day);
-        shift(sched, id(luz), day).andExpect(status().isCreated());
+        call(post("/api/schedules/" + sched + "/shifts"), owner, ("{\"membershipId\":%d,\"workDate\":\"%s\",\"startTime\":\"09:00\",\"endTime\":\"17:00\","
+                + "\"notes\":\"Nota privada\"}").formatted(id(luz), day)).andExpect(status().isCreated());
         shift(sched, id(luz), day.plusDays(3)).andExpect(status().isCreated());
         long betoShift = body(shift(sched, id(beto), day.plusDays(1)).andExpect(status().isCreated())).get("id").asLong();
         publish(sched);
@@ -123,7 +124,10 @@ class AbsenceIntegrationTest {
         JsonNode detail = body(call(get("/api/schedules/" + sched), owner, null).andExpect(jsonPath("$.absences.length()").value(1)));
         int vacant = 0, own = 0;
         for (JsonNode x : detail.get("shifts")) {
-            if (x.get("membershipId").isNull()) vacant++;
+            if (x.get("membershipId").isNull()) {
+                vacant++;
+                assertThat(x.get("notes").isNull()).isTrue(); // la nota era de Luz: no queda para quien lo cubra
+            }
             else if (x.get("membershipId").asLong() == id(luz)) own++;
         }
         assertThat(vacant).isEqualTo(1);

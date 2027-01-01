@@ -50,6 +50,13 @@ public class NotificationService {
         if (!ids.isEmpty()) events.publishEvent(new EmailNotifier.NotificationsCreated(companyId, ids, type, title, body, entityType, entityId));
     }
 
+    /** De estas personas, las que no tienen ya un aviso reciente de este tipo sin leer (para no repetirlo en cada caso). */
+    @Transactional(readOnly = true)
+    public List<Long> withoutUnread(Long companyId, List<Long> userIds, NotificationType type, java.time.Duration recent) {
+        List<Long> warned = repo.findUsersWithUnread(companyId, type.name(), Instant.now().minus(recent));
+        return userIds.stream().filter(id -> !warned.contains(id)).toList();
+    }
+
     @Transactional(readOnly = true)
     public Preferences preferences(CurrentUser cu) {
         return new Preferences(user(cu).isEmailNotifications(), mailer.enabled());

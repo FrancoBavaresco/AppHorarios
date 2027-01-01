@@ -19,8 +19,8 @@ export interface Snapshot {
   notes: string | null
 }
 
-/** Bloque copiado: filas × columnas de celdas, cada una con sus turnos (vacía = sin turnos). */
-export interface Clip { rows: number; cols: number; cells: Snapshot[][][]; label: string }
+/** Bloque copiado: filas × columnas de celdas, cada una con sus turnos (vacía = sin turnos). from = de quién es cada fila. */
+export interface Clip { rows: number; cols: number; cells: Snapshot[][][]; label: string; from?: Row[] }
 
 const CLIP_KEY = 'sm.clipboard'
 
@@ -71,7 +71,7 @@ export function copySelection(sel: Selection, rows: Row[], days: string[], byCel
   }
   const one = cells.length === 1 && cells[0].length === 1 && cells[0][0].length === 1 ? cells[0][0][0] : null
   const label = one ? describe(one, types) : `${cells.length * cells[0].length} celdas · ${count} turno(s)`
-  return { rows: cells.length, cols: cells[0].length, cells, label }
+  return { rows: cells.length, cols: cells[0].length, cells, label, from: rows.slice(b.r0, b.r1 + 1) }
 }
 
 export function describe(s: Snapshot, types: Map<number, ShiftType>) {
@@ -105,6 +105,7 @@ function setCell(row: Row, date: string, existing: Shift[], wanted: Snapshot[]):
 /**
  * Pegar: si se copió una sola celda y hay varias seleccionadas, se repite en todas; si no, el bloque se pega
  * desde la esquina superior izquierda de la selección. Las celdas copiadas vacías no borran nada.
+ * La observación de una persona es privada: solo se pega en su propia fila.
  */
 export function pasteItems(clip: Clip, sel: Selection, rows: Row[], days: string[], byCell: Map<string, Shift[]>): BatchItem[] {
   const b = bounds(sel)
@@ -113,9 +114,12 @@ export function pasteItems(clip: Clip, sel: Selection, rows: Row[], days: string
   const c1 = fill ? b.c1 : Math.min(days.length - 1, b.c0 + clip.cols - 1)
   const items: BatchItem[] = []
   for (let r = b.r0; r <= r1; r++) {
+    const from = clip.from?.[fill ? 0 : r - b.r0]
+    const keepNotes = from === null || (from !== undefined && from === rows[r])
     for (let c = b.c0; c <= c1; c++) {
-      const src = fill ? clip.cells[0][0] : clip.cells[r - b.r0][c - b.c0]
-      if (!src.length) continue
+      const cell = fill ? clip.cells[0][0] : clip.cells[r - b.r0][c - b.c0]
+      if (!cell.length) continue
+      const src = keepNotes ? cell : cell.map((s) => ({ ...s, notes: null }))
       items.push(...setCell(rows[r], days[c], byCell.get(cellKey(rows[r], days[c])) ?? [], src))
     }
   }
