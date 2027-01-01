@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OpeningHoursIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private static String week(String open, String close) {
         return "[" + String.join(",", Collections.nCopies(7, "{\"open\":\"%s\",\"close\":\"%s\"}".formatted(open, close))) + "]";
@@ -109,6 +110,41 @@ class OpeningHoursIntegrationTest {
         // Quitar el horario
         call(put("/api/branches/opening-hours"), mgr, apply("null", main)).andExpect(jsonPath("$[0].openingHours").isEmpty());
         shift(mgr, jun, y + "-06-10", "17:00", "01:00").andExpect(status().isCreated());
+    }
+
+    /** Cambiar el cierre de la 01:00 a las 22:00 vale desde hoy: lo ya trabajado hasta la 01:00 queda como estaba. */
+    @Test
+    void pastDaysKeepTheHoursTheyWereWorkedWith() throws Exception {
+        String mgr = register();
+        long main = body(call(get("/api/branches"), mgr, null)).get(0).get("id").asLong();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Argentina/Buenos_Aires")), past = today.minusDays(1);
+        long now = schedule(mgr, main, today.getYear(), today.getMonthValue());
+        long before = past.getMonth() == today.getMonth() ? now : schedule(mgr, main, past.getYear(), past.getMonthValue());
+        long worked = body(shift(mgr, before, past.toString(), "17:00", "01:00").andExpect(status().isCreated())).get("id").asLong();
+
+        // Como si el horario hasta la 01:00 viniera de antes
+        String until1 = "{\"week\":" + week("09:00", "01:00") + ",\"seasons\":[]}", until22 = until1.replace("01:00", "22:00");
+        jdbc.update("update branches set opening_hours = ?::jsonb where id = ?", until1, main);
+
+        // Dos cambios el mismo día: para ayer sigue contando el original
+        call(put("/api/branches/opening-hours"), mgr, apply(until1.replace("01:00", "23:00"), main)).andExpect(status().isOk());
+        call(put("/api/branches/opening-hours"), mgr, apply(until22, main)).andExpect(status().isOk());
+
+        call(get("/api/schedules/" + before), mgr, null)
+                .andExpect(jsonPath("$.shifts[?(@.id==" + worked + ")].endTime").value("01:00:00"))
+                .andExpect(jsonPath("$.shifts[?(@.id==" + worked + ")].hours").value(8.0))
+                .andExpect(jsonPath("$.openingHours.week[0].close").value("22:00"))
+                .andExpect(jsonPath("$.openingHistory.length()").value(1))
+                .andExpect(jsonPath("$.openingHistory[0].until").value(past.toString()))
+                .andExpect(jsonPath("$.openingHistory[0].plan.week[0].close").value("01:00"));
+        assertThat(body(call(get("/api/schedules/" + before + "/issues"), mgr, null)).findValuesAsString("code")).doesNotContain("OUT_OF_HOURS");
+
+        // Ayer se corrige y se completa con el horario de ayer; desde hoy, con el nuevo
+        call(put("/api/schedules/" + before + "/shifts/" + worked), mgr,
+                "{\"membershipId\":null,\"workDate\":\"" + past + "\",\"startTime\":\"18:00\",\"endTime\":\"01:00\"}").andExpect(status().isOk());
+        shift(mgr, before, past.toString(), "17:00", "02:00").andExpect(status().isConflict());
+        shift(mgr, now, today.toString(), "17:00", "01:00").andExpect(status().isConflict());
+        shift(mgr, now, today.toString(), "14:00", "22:00").andExpect(status().isCreated());
     }
 
     @Test

@@ -5,9 +5,12 @@ import com.shiftmanager.branch.BranchDtos.*;
 import com.shiftmanager.common.error.ConflictException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.security.CurrentUser;
+import com.shiftmanager.company.CompanyRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -18,23 +21,27 @@ public class OpeningHoursService {
     private final BranchService branches;
     private final OpeningTemplateRepository templates;
     private final AuditService audit;
+    private final CompanyRepository companies;
 
-    public OpeningHoursService(BranchService branches, OpeningTemplateRepository templates, AuditService audit) {
+    public OpeningHoursService(BranchService branches, OpeningTemplateRepository templates, AuditService audit,
+                               CompanyRepository companies) {
+        this.companies = companies;
         this.branches = branches;
         this.templates = templates;
         this.audit = audit;
     }
 
-    /** Pone el mismo horario en una o varias sucursales (plan null = quitarlo). */
+    /** Pone el mismo horario en una o varias sucursales (plan null = quitarlo). Vale desde hoy: los días pasados conservan el que tenían. */
     @Transactional
     public List<BranchResponse> apply(CurrentUser cu, OpeningHoursRequest req) {
         if (req.plan() != null) req.plan().check();
+        LocalDate today = LocalDate.now(ZoneId.of(companies.findById(cu.companyId()).orElseThrow().getTimeZone()));
         List<Long> ids = req.branchIds().stream().distinct().toList();
         for (Long id : ids) {
             Branch b = branches.find(cu.companyId(), id);
             if (Objects.equals(b.getOpeningHours(), req.plan())) continue;
             String before = b.getOpeningHours() == null ? "sin horario" : b.getOpeningHours().summary();
-            b.setOpeningHours(req.plan());
+            b.changeOpeningHours(req.plan(), today);
             audit.record(cu.companyId(), cu.userId(), "BRANCH_HOURS_UPDATED", BranchService.ENTITY, id,
                     Map.of("before", before, "after", req.plan() == null ? "sin horario" : req.plan().summary()));
         }
