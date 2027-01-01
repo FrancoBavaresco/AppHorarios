@@ -30,9 +30,12 @@ public class MailQuota {
     private final JdbcTemplate db;
     private final int perCompany;
     private final int perKind;
+    private final int noticesPerPerson;
 
     public MailQuota(JdbcTemplate db, @Value("${app.mail-limits.invites-per-company-day:50}") int perCompany,
-                     @Value("${app.mail-limits.per-kind-day:200}") int perKind) {
+                     @Value("${app.mail-limits.per-kind-day:200}") int perKind,
+                     @Value("${app.mail-limits.notices-per-person-day:20}") int noticesPerPerson) {
+        this.noticesPerPerson = noticesPerPerson;
         this.db = db;
         this.perCompany = perCompany;
         this.perKind = perKind;
@@ -51,6 +54,26 @@ public class MailQuota {
         db.update("delete from mail_log where created_at < now() - interval '2 days'");
         db.update("insert into mail_log (kind, company_id, recipient_hash) values (?, ?, ?)", kind.name(), companyId, recipient);
         return true;
+    }
+
+    /** NONE: llegó al tope del día. LAST: es el último, conviene avisarle que el resto queda en la app. */
+    public enum Notice { NONE, OK, LAST }
+
+    /**
+     * Copia por correo de un aviso de la app: alguien que repite una acción (avisar y retirar una ausencia) no puede
+     * llenar la casilla de los demás ni agotar el servicio de correo. 0 = sin tope.
+     */
+    @Transactional
+    public Notice takeNotice(String email) {
+        if (noticesPerPerson <= 0) return Notice.OK;
+        String recipient = hash(email);
+        int used = db.queryForObject("""
+                select count(*) from mail_log where kind = 'NOTICE' and recipient_hash = ? and created_at > now() - interval '1 day'
+                """, Integer.class, recipient);
+        if (used >= noticesPerPerson) return Notice.NONE;
+        db.update("delete from mail_log where created_at < now() - interval '2 days'");
+        db.update("insert into mail_log (kind, recipient_hash) values ('NOTICE', ?)", recipient);
+        return used + 1 == noticesPerPerson ? Notice.LAST : Notice.OK;
     }
 
     private static String hash(String email) {

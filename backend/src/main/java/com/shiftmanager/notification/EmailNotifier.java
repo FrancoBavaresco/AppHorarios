@@ -42,9 +42,11 @@ public class EmailNotifier {
     private final MembershipRepository memberships;
     private final CompanyRepository companies;
     private final AppProperties app;
+    private final MailQuota quota;
 
     public EmailNotifier(Mailer mailer, UserRepository users, MembershipRepository memberships, CompanyRepository companies,
-                         AppProperties app) {
+                         AppProperties app, MailQuota quota) {
+        this.quota = quota;
         this.mailer = mailer;
         this.users = users;
         this.memberships = memberships;
@@ -54,14 +56,21 @@ public class EmailNotifier {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void on(NotificationsCreated e) {
-        if (!mailer.enabled()) return;
+        mailer.runAsync(() -> send(e));
+    }
+
+    private void send(NotificationsCreated e) {
         String company = companies.findById(e.companyId()).map(Company::getName).orElse("Shift Manager");
         String link = base() + path(e.entityType());
         for (User u : users.findAllById(e.userIds())) {
             // Solo personas con cuenta creada y correo confirmado, que quieren avisos y siguen activas en esa empresa
             if (!u.isActive() || !u.hasAccount() || !u.isEmailVerified() || !u.isEmailNotifications()) continue;
             if (memberships.findActive(u.getId(), e.companyId()).isEmpty()) continue;
-            mailer.sendAsync(MailTemplates.notification(u.getEmail(), u.getFirstName(), company, e.title(), e.body(), link));
+            MailQuota.Notice left = quota.takeNotice(u.getEmail());
+            if (left == MailQuota.Notice.NONE) continue;
+            String body = left == MailQuota.Notice.OK ? e.body() : (e.body() == null ? "" : e.body() + " — ")
+                    + "Por hoy no te mandamos más avisos por correo: los demás los ves en la campana de la app.";
+            mailer.send(MailTemplates.notification(u.getEmail(), u.getFirstName(), company, e.title(), body, link));
         }
     }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { roleLabel, StatusBadge } from '../../components/EmployeeBadges'
 import EmployeeForm from '../../components/EmployeeForm'
@@ -68,6 +68,7 @@ export default function EmployeeDetailPage() {
   const [assignments, setAssignments] = useState<BranchAssignment[]>([])
   const [branches, setBranches] = useState<Branch[]>([])
   const [transferring, setTransferring] = useState(false)
+  const [fixingEmail, setFixingEmail] = useState(false)
   const [tab, setTab] = useState<'data' | 'branches' | 'history'>('data')
 
   const reload = useCallback(async () => {
@@ -178,6 +179,9 @@ export default function EmployeeDetailPage() {
             Generar nueva invitación
           </button>
         )}
+        {canAdmin && employee.status === 'INVITED' && (
+          <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => setFixingEmail(true)}>Corregir correo</button>
+        )}
         {canAdmin && employee.status !== 'INACTIVE' && branches.filter((b) => b.active).length > 1 && (
           <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => setTransferring(true)}>Trasladar de sucursal</button>
         )}
@@ -257,6 +261,16 @@ export default function EmployeeDetailPage() {
         )}
       </Card>}
 
+      {fixingEmail && (
+        <FixEmailDialog current={employee.email}
+                        onSave={async (email) => {
+                          setInvite(await employeesApi.changeInvitedEmail(id, email))
+                          await reload()
+                          setMessage({ ok: true, text: 'Correo corregido. El enlace anterior dejó de funcionar.' })
+                        }}
+                        onClose={() => setFixingEmail(false)} />
+      )}
+
       {transferring && (
         <TransferDialog current={employee.branchId} branches={branches.filter((b) => b.active)}
                         onTransfer={async (branchId, startDate) => {
@@ -267,6 +281,37 @@ export default function EmployeeDetailPage() {
                         onClose={() => setTransferring(false)} />
       )}
     </div>
+  )
+}
+
+/** Correo mal escrito al invitar: se corrige mientras la persona no aceptó y sale una invitación nueva. */
+function FixEmailDialog({ current, onSave, onClose }: { current: string; onSave: (email: string) => Promise<void>; onClose: () => void }) {
+  const [email, setEmail] = useState(current)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function go(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await onSave(email)
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.fieldErrors.email ?? err.message : 'No se pudo conectar con el servidor.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Corregir correo" onClose={onClose}>
+      <form onSubmit={go} className="space-y-4" noValidate>
+        {error && <Alert>{error}</Alert>}
+        <Field label="Correo" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <p className="text-sm text-slate-600">Se genera una invitación nueva y la anterior deja de funcionar. Sus turnos y datos no cambian.</p>
+        <Button type="submit" disabled={busy || !email.trim() || email.trim().toLowerCase() === current}>{busy ? 'Guardando…' : 'Guardar e invitar'}</Button>
+      </form>
+    </Modal>
   )
 }
 
