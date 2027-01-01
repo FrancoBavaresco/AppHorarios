@@ -88,6 +88,8 @@ export interface ScheduleDetail {
   absences?: import('./absence').AbsenceRange[]
   /** Horario de apertura de la sucursal (null = sin definir). */
   openingHours?: import('./branch').OpeningPlan | null
+  /** Horarios anteriores, del más viejo al más nuevo. */
+  openingHistory?: import('./branch').PastOpening[]
 }
 
 export interface ShiftInput {

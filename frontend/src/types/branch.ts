@@ -18,6 +18,8 @@ export type OpeningWeek = (OpeningHours | null)[]
 /** Se repite todos los años, del from al to inclusive (MM-dd; puede pasar de un año al otro). */
 export interface OpeningSeason { name: string; from: string; to: string; week: OpeningWeek }
 export interface OpeningPlan { week: OpeningWeek; seasons: OpeningSeason[] }
+/** Horario que rigió hasta ese día inclusive (plan null = sin definir). */
+export interface PastOpening { until: string; plan: OpeningPlan | null }
 export interface OpeningTemplate { id: number; name: string; plan: OpeningPlan; summary: string }
 
 export interface BranchInput {

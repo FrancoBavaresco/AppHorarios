@@ -385,7 +385,7 @@ public class ShiftService {
             boolean sameTimes = excludeId != null && date.equals(shift.getWorkDate()) && start.equals(shift.getStartsAt())
                     && end.equals(shift.getEndsAt()) && Objects.equals(breakStart, shift.getBreakStartsAt())
                     && Objects.equals(breakEnd, shift.getBreakEndsAt());
-            var opening = s.getBranch().getOpeningHours();
+            var opening = s.getBranch().openingOn(date); // el que regía ese día: lo ya trabajado se puede corregir
             if (!sameTimes && !SchedulingSupport.withinOpening(opening, zone, start, breakStart, breakEnd, end)) {
                 throw new ConflictException("Queda fuera del horario del local: el " + date.format(DAY) + " "
                         + s.getBranch().getName() + " " + opening.describe(date) + ".");

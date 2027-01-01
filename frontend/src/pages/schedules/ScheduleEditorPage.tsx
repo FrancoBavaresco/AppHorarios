@@ -278,7 +278,7 @@ export default function ScheduleEditorPage() {
       </div>
 
       <p className="text-sm text-slate-600">
-        {data.openingHours ? <>Local abierto: {periodSummary(data.openingHours, gridDays.filter((d) => d >= first && d <= last))}.</> : 'Sin horario de apertura: se puede cargar cualquier turno.'}
+        {data.openingHours || data.openingHistory?.length ? <>Local abierto: {periodSummary(data, gridDays.filter((d) => d >= first && d <= last))}.</> : 'Sin horario de apertura: se puede cargar cualquier turno.'}
         {' '}<button type="button" onClick={() => setHoursOpen(true)} className="link">{data.openingHours ? 'Cambiar' : 'Definirlo'}</button>
       </p>
 
@@ -344,7 +344,7 @@ export default function ScheduleEditorPage() {
             </div>
           )}
           <ScheduleGrid days={gridDays} employees={data.employees}
-                        shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere} vacations={data.vacations} absences={data.absences} openingHours={data.openingHours}
+                        shifts={data.shifts} shiftTypes={data.shiftTypes} issues={issues} editable elsewhere={data.elsewhere} vacations={data.vacations} absences={data.absences} opening={data}
                         editing={{ selection: sel, copied, onPointer, onOpen: open }} changes={changeIndex} />
           <GridToolbar selectionLabel={selectionLabel} single={single} clipLabel={clip?.label ?? null} templates={templates}
                        multi={multi} pasteMode={pasteMode} busy={busy} note={note}
@@ -423,7 +423,7 @@ export default function ScheduleEditorPage() {
       </Card>
 
       {dialog?.kind === 'shift' && (
-        <ShiftDialog employees={data.employees} candidates={data.candidates} shiftTypes={data.shiftTypes} shift={dialog.shift} published={published} openingHours={data.openingHours}
+        <ShiftDialog employees={data.employees} candidates={data.candidates} shiftTypes={data.shiftTypes} shift={dialog.shift} published={published} opening={data}
                      initial={{ membershipId: dialog.membershipId, workDate: dialog.workDate }}
                      onSave={(input) => saveShift(input, dialog.shift)}
                      onDelete={dialog.shift ? async () => { await schedulesApi.deleteShift(id, dialog.shift!.id); await reload() } : undefined}

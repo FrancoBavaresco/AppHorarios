@@ -47,6 +47,9 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
         }
     }
 
+    /** Horario que rigió hasta ese día inclusive (plan null = no había horario definido). */
+    public record Past(String until, OpeningPlan plan) {}
+
     /** Lo que Bean Validation no alcanza a ver: fechas que existen y al menos un día abierto en cada semana. */
     public void check() {
         open(week, "El horario habitual");

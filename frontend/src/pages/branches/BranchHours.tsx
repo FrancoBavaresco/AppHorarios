@@ -51,7 +51,7 @@ export default function BranchHours({ branch, onSaved }: { branch: Branch; onSav
   function submit() {
     const bad = planProblem(plan)
     if (bad) return tell(false, bad)
-    save([branch.id], plan, 'Horario guardado. Los turnos nuevos tienen que entrar en este horario; los ya cargados que queden afuera se ven en «Alertas».')
+    save([branch.id], plan, 'Horario guardado: vale desde hoy y los días pasados conservan el que tenían. Los turnos próximos que queden afuera se ven en «Alertas».')
   }
 
   function openDialog(d: NonNullable<typeof dialog>) {

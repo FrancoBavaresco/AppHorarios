@@ -107,7 +107,7 @@ export function BranchHoursDialog({ branchId, branchName, initial, onSaved, onCl
   return (
     <Modal wide title={`Horario de ${branchName}`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <p className="text-sm text-slate-600">Cambia solo esta sucursal. Los turnos ya cargados no se tocan: los que queden afuera se marcan como alerta.</p>
+        <p className="text-sm text-slate-600">Cambia solo esta sucursal y vale desde hoy: los días pasados conservan el horario y los turnos que tenían. Los turnos de hoy en adelante que queden afuera se marcan como alerta.</p>
         <PlanEditor id="dlg" plan={plan} onChange={setPlan} />
         {error && <Alert>{error}</Alert>}
         <Button type="submit" disabled={busy || samePlan(plan, initial)}>{busy ? 'Guardando…' : 'Guardar horario'}</Button>
