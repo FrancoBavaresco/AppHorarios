@@ -151,7 +151,7 @@ export default function EmployeeDetailPage() {
     }
   }
 
-  const btn = 'rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-50'
+  const btn = 'rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-50 max-sm:min-h-11'
 
   return (
     <div className="max-w-3xl space-y-4">

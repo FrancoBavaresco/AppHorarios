@@ -165,7 +165,7 @@ function NextShiftHero({ view, types, later, failed, onRetry }: {
               </span>
               {type && <span className="text-white/75">· {type.name}</span>}
             </p>
-            {!working && <p className="mt-3 text-sm"><Link to={`/absences?day=${shift.workDate}`} className="font-semibold underline underline-offset-2">¿No podés ir? Avisá</Link></p>}
+            {!working && <p className="mt-1 text-sm"><Link to={`/absences?day=${shift.workDate}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">¿No podés ir? Avisá</Link></p>}
           </>
         )}
       </div>

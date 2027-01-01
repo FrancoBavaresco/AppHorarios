@@ -52,7 +52,7 @@ tailscale funnel --https=443 off                                  # dejar de pub
 
 ## Cómo funciona
 
-Funnel recibe el tráfico HTTPS en los servidores de Tailscale y lo manda cifrado a tu PC, a `http://localhost:80`, donde Caddy sirve la app. En `deploy\.env` eso se configura con `DOMAIN=:80` (Caddy sin certificado propio) y `PUBLIC_URL=https://...ts.net` (orígenes permitidos y enlaces de invitación).
+Funnel recibe el tráfico HTTPS en los servidores de Tailscale y lo manda cifrado a tu PC, a `http://localhost:80`, donde Caddy sirve la app. En `deploy\.env` eso se configura con `DOMAIN=:80` (Caddy sin certificado propio) y `PUBLIC_URL=https://...ts.net` (orígenes permitidos y enlaces de invitación). `PUBLISH_ON=127.0.0.1:` hace que solo esta PC llegue a ese puerto: desde la red local se entra por la dirección pública, igual que desde afuera.
 
 ## Problemas comunes
 

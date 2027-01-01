@@ -7,6 +7,7 @@ import { todayIso } from '../../utils/dates'
 import { fullName } from '../../utils/format'
 import { Alert, Button, Modal, SelectField } from '../ui'
 import AbsenceFields from './AbsenceFields'
+import { savingOverVacation } from './overVacation'
 
 /** El encargado registra una falta o licencia, o corrige una ya confirmada. */
 export default function AbsenceDialog({ absence, person, day, onDone, onClose }: {
@@ -43,8 +44,9 @@ export default function AbsenceDialog({ absence, person, day, onDone, onClose }:
     if (!value.startsOn || !value.endsOn) return setError('Indicá desde y hasta qué día.')
     setBusy(true)
     try {
-      if (absence) await absencesApi.update(absence.id, value, freeShifts)
-      else await absencesApi.record(who as number, value, freeShifts)
+      const saved = await savingOverVacation((over) => absence
+        ? absencesApi.update(absence.id, value, freeShifts, over) : absencesApi.record(who as number, value, freeShifts, over))
+      if (!saved) return
       await onDone()
       onClose()
     } catch (err) {

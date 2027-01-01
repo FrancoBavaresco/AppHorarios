@@ -1,4 +1,4 @@
-import type { OpeningPlan, OpeningSeason, OpeningWeek, PastOpening } from '../types/branch'
+import type { EffectivePlan, OpeningPlan, OpeningSeason, OpeningWeek, PastOpening } from '../types/branch'
 import { parseIso, pad, shortDate, WEEKDAY_HEADERS } from './dates'
 
 /** Horario de apertura: mismas reglas que OpeningPlan en el backend (un cierre manda; si no, la temporada más corta gana). */
@@ -11,15 +11,17 @@ const covers = (s: OpeningSeason, date: string) => {
   return s.from > s.to ? md >= s.from || md <= s.to : md >= s.from && md <= s.to
 }
 
-export function openingOn(plan: OpeningPlan, date: string) {
+export function openingOn(plan: EffectivePlan, date: string) {
   let season: OpeningSeason | null = null
   for (const s of plan.seasons) {
     if (!covers(s, date)) continue
     // Un cierre manda siempre; si no, la más corta
     if (!season || (closed(s) === closed(season) ? length(s) < length(season) : closed(s))) season = s
   }
-  const hours = (season?.week ?? plan.week)[(parseIso(date).getDay() + 6) % 7]
-  return { hours, season: season?.name ?? null, week: season?.week ?? plan.week }
+  const week = season?.week ?? plan.week
+  if (!week) return null // sin horario definido y sin cierre ese día
+  const hours = week[(parseIso(date).getDay() + 6) % 7]
+  return { hours, season: season?.name ?? null, week }
 }
 
 /** Horario de una sucursal en el tiempo: el actual y los anteriores. */
@@ -32,7 +34,9 @@ export const withSpecials = (plan: OpeningPlan, specials: OpeningSeason[] = []):
 /** Lo que regía ese día (los días pasados conservan el horario con el que se trabajó); null = sin horario definido. */
 export function openingAt(o: Opening, date: string) {
   const past = o.openingHistory?.find((p) => p.until >= date)
-  const plan = past ? past.plan : o.openingHours && withSpecials(o.openingHours, o.specialSeasons)
+  // Sin horario habitual, de lo cargado en «Plantillas» solo rigen los cierres
+  const plan = past ? past.plan : o.openingHours ? withSpecials(o.openingHours, o.specialSeasons)
+    : { week: null, seasons: (o.specialSeasons ?? []).filter(closed) }
   return plan ? openingOn(plan, date) : null
 }
 

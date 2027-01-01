@@ -92,12 +92,15 @@ public class SpecialHoursService {
             if (next.equals(b.getSpecialSeasons())) continue;
             OpeningPlan before = b.effectiveOpening();
             b.changeSpecialSeasons(next, today);
-            if (before != null) {
+            OpeningPlan after = b.effectiveOpening();
+            if (!java.util.Objects.equals(before, after)) {
                 audit.record(cu.companyId(), cu.userId(), "BRANCH_HOURS_UPDATED", BranchService.ENTITY, b.getId(),
-                        Map.of("before", before.summary(), "after", b.effectiveOpening().summary()));
+                        Map.of("before", summary(before), "after", summary(after)));
             }
         }
     }
+
+    private static String summary(OpeningPlan p) { return p == null ? "sin horario" : p.summary(); }
 
     private void record(CurrentUser cu, String action, SpecialHours x) {
         audit.record(cu.companyId(), cu.userId(), action, "SpecialHours", x.getId(), Map.of("name", x.getName()));

@@ -50,7 +50,7 @@ export default function ShiftTypesCard() {
                   id: t.id, input: inputOf(t),
                 })}>Editar</button>
                 <button className="link" onClick={() => setEditing({ input: { ...inputOf(t), name: `${t.name} (copia)`, active: true } })}>Duplicar</button>
-                <button className="text-slate-500 hover:underline" onClick={() => toggle(t)}>{t.active ? 'Desactivar' : 'Activar'}</button>
+                <button className="text-slate-600 hover:underline max-sm:min-h-11" onClick={() => toggle(t)}>{t.active ? 'Desactivar' : 'Activar'}</button>
               </span>
             </li>
           ))}

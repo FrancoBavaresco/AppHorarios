@@ -9,7 +9,7 @@ export function IssueFilter({ issues, value, onChange }: { issues: Issue[]; valu
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar alertas por causa">
       <button type="button" onClick={() => onChange(null)} aria-pressed={value === null}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${value === null ? 'bg-indigo-600 text-white ring-indigo-600' : 'text-slate-600 ring-slate-300 hover:bg-slate-50'}`}>
+              className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 max-sm:min-h-10 max-sm:px-3 ${value === null ? 'bg-indigo-600 text-white ring-indigo-600' : 'text-slate-600 ring-slate-300 hover:bg-slate-50'}`}>
         Todas ({issues.length})
       </button>
       {issueCounts(issues).map(([code, n]) => {
@@ -17,7 +17,7 @@ export function IssueFilter({ issues, value, onChange }: { issues: Issue[]; valu
         const on = value === code
         return (
           <button key={code} type="button" onClick={() => onChange(on ? null : code)} aria-pressed={on}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${k.tag} ${on ? 'ring-2 ring-offset-1 ring-offset-surface' : value ? 'opacity-50' : ''}`}>
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 max-sm:min-h-10 max-sm:px-3 ${k.tag} ${on ? 'ring-2 ring-offset-1 ring-offset-surface' : value ? 'opacity-50' : ''}`}>
             <span aria-hidden className={`h-2 w-2 rounded-full ${k.dot}`} />{k.label} ({n})
           </button>
         )

@@ -119,7 +119,7 @@ export default function MySchedulePage() {
         <div className="flex rounded-lg border border-slate-300 bg-surface p-0.5 text-sm" role="tablist" aria-label="Vista">
           {(['month', 'week'] as const).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-                    className={`rounded-md px-3 py-1 ${view === v ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
+                    className={`rounded-md px-3 py-1 max-sm:min-h-11 ${view === v ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
               {v === 'month' ? 'Mes' : 'Semana'}
             </button>
           ))}

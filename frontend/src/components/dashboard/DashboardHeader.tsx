@@ -38,7 +38,7 @@ export default function DashboardHeader({ firstName, companyName, roleName, peri
         <div role="group" aria-label="Período" className="inline-flex rounded-lg border border-slate-300 bg-surface p-0.5">
           {PERIODS.map(([p, label]) => (
             <button key={p} type="button" aria-pressed={period === p} onClick={() => onPeriod(p)}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium ${period === p ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
+                    className={`rounded-md px-3 py-1.5 text-sm font-medium max-sm:min-h-11 ${period === p ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
               {label}
             </button>
           ))}

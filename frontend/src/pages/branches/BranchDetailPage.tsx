@@ -74,13 +74,13 @@ export default function BranchDetailPage() {
               <h1 className="text-2xl font-bold">{branch.name}</h1>
               {!branch.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Inactiva</span>}
             </div>
-            <p className="text-sm text-slate-500">{branch.address ?? 'Sin dirección'} · {branch.employees} empleados · mínimo {branch.minStaff} {branch.minStaff === 1 ? 'persona' : 'personas a la vez'}{branch.openingHours ? ` · hoy ${hoursLabel(openingAt(branch, todayIso())!.hours)}` : ''}</p>
+            <p className="text-sm text-slate-500">{branch.address ?? 'Sin dirección'} · {branch.employees} empleados · mínimo {branch.minStaff} {branch.minStaff === 1 ? 'persona' : 'personas a la vez'}{openingAt(branch, todayIso()) ? ` · hoy ${hoursLabel(openingAt(branch, todayIso())!.hours)}` : ''}</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setEditing(true)}
-                    className="rounded-lg border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium hover:bg-slate-50">Editar</button>
+                    className="rounded-lg border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium max-sm:min-h-11 hover:bg-slate-50">Editar</button>
             <button onClick={toggleActive}
-                    className={`rounded-lg border bg-surface px-3 py-1.5 text-sm font-medium ${branch.active ? 'border-red-300 text-red-700 hover:bg-red-50' : 'border-green-300 text-green-700 hover:bg-green-50'}`}>
+                    className={`rounded-lg border bg-surface px-3 py-1.5 text-sm font-medium max-sm:min-h-11 ${branch.active ? 'border-red-300 text-red-700 hover:bg-red-50' : 'border-green-300 text-green-700 hover:bg-green-50'}`}>
               {branch.active ? <span className="flex items-center gap-1.5"><Icon name="trash" className="h-4 w-4" />Desactivar</span> : 'Reactivar'}
             </button>
           </div>

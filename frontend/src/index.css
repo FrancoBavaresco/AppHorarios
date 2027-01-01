@@ -166,6 +166,7 @@ body { @apply bg-page text-slate-900 antialiased; }
 
 /* Con el dedo: los enlaces de texto sueltos se pueden tocar en unos 44 px de alto, sin cambiar cómo se ven. */
 @layer base {
+  @media (width < 40rem) { :where(select) { min-height: 2.75rem; } }
   @media (pointer: coarse) {
     :where(a, button).link { position: relative; }
     :where(a, button).link::after { content: ''; position: absolute; inset: -12px -4px; }

@@ -33,7 +33,7 @@ function Item({ o, showName, onChange }: { o: Overtime; showName: boolean; onCha
     }
   }
 
-  const btn = 'rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-50'
+  const btn = 'rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-50 max-sm:min-h-11'
   return (
     <li className="space-y-2 px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">

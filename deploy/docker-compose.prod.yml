@@ -31,6 +31,7 @@ services:
       DB_USER: ${POSTGRES_USER:-shiftmanager}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
       JWT_SECRET: ${JWT_SECRET:?Definí JWT_SECRET en .env (al menos 32 caracteres)}
+      CLOCK_ENABLED: ${CLOCK_ENABLED:-false}
       JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-480}
       JWT_REMEMBER_DAYS: ${JWT_REMEMBER_DAYS:-30}
       CORS_ORIGINS: ${PUBLIC_URL:-https://${DOMAIN:?Definí DOMAIN en .env}}
@@ -65,9 +66,10 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      # PUBLISH_ON=127.0.0.1: (modo túnel) = solo esta máquina, sin acceso sin cifrar desde la red local
+      - "${PUBLISH_ON:-}80:80"
+      - "${PUBLISH_ON:-}443:443"
+      - "${PUBLISH_ON:-}443:443/udp"
     environment:
       DOMAIN: ${DOMAIN:?Falta DOMAIN en deploy/.env}
       ACME_EMAIL: ${ACME_EMAIL:?Falta ACME_EMAIL en deploy/.env (correo para Let's Encrypt)}
