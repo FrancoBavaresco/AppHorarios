@@ -14,13 +14,15 @@ import type { Employee, StaffType } from '../../types/employee'
 import { todayIso } from '../../utils/dates'
 import type { BranchHistoryEntry } from '../../types/schedule'
 import { formatDateTime, fullName } from '../../utils/format'
+import { hoursLabel, openingOn } from '../../utils/openingHours'
 import { actionLabels, describeChange } from '../../utils/history'
 import BranchSchedules from './BranchSchedules'
+import BranchHours from './BranchHours'
 import BranchStats from './BranchStats'
 import { BranchForm } from './BranchesPage'
 
-type Tab = 'schedules' | 'staff' | 'stats' | 'history'
-const tabs: [Tab, string][] = [['schedules', 'Horarios'], ['staff', 'Personal'], ['stats', 'Estadísticas'], ['history', 'Historial']]
+type Tab = 'schedules' | 'hours' | 'staff' | 'stats' | 'history'
+const tabs: [Tab, string][] = [['schedules', 'Horarios'], ['hours', 'Apertura y cierre'], ['staff', 'Personal'], ['stats', 'Estadísticas'], ['history', 'Historial']]
 
 /** Una sucursal: sus horarios (crear, copiar, exportar), su personal, estadísticas e historial. */
 export default function BranchDetailPage() {
@@ -72,7 +74,7 @@ export default function BranchDetailPage() {
               <h1 className="text-2xl font-bold">{branch.name}</h1>
               {!branch.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Inactiva</span>}
             </div>
-            <p className="text-sm text-slate-500">{branch.address ?? 'Sin dirección'} · {branch.employees} empleados · mínimo {branch.minStaff} {branch.minStaff === 1 ? 'persona' : 'personas a la vez'}</p>
+            <p className="text-sm text-slate-500">{branch.address ?? 'Sin dirección'} · {branch.employees} empleados · mínimo {branch.minStaff} {branch.minStaff === 1 ? 'persona' : 'personas a la vez'}{branch.openingHours ? ` · hoy ${hoursLabel(openingOn(branch.openingHours, todayIso()).hours)}` : ''}</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setEditing(true)}
@@ -97,6 +99,7 @@ export default function BranchDetailPage() {
       </div>
 
       {tab === 'schedules' && <BranchSchedules branch={branch} />}
+      {tab === 'hours' && <BranchHours key={branch.id} branch={branch} onSaved={reload} />}
       {tab === 'staff' && <Staff branch={branch} />}
       {tab === 'stats' && <BranchStats branch={branch} />}
       {tab === 'history' && <History branchId={branch.id} />}

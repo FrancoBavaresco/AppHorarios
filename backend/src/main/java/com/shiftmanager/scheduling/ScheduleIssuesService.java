@@ -193,6 +193,19 @@ public class ScheduleIssuesService {
                                 + " está ausente el " + x.getWorkDate().format(DAY) + " y tiene un turno (" + x.timeLabel(zone) + ").",
                         x.getMembership().getId(), x.getWorkDate())));
 
+        // Turnos desde hoy fuera del horario de apertura (estaban cargados cuando se definió o cambió el horario)
+        var opening = s.getBranch().getOpeningHours();
+        if (opening != null) {
+            own.stream().filter(x -> !x.isDayOff() && !x.getWorkDate().isBefore(now))
+                    .filter(x -> !SchedulingSupport.withinOpening(opening, zone, x.getStartsAt(), x.getBreakStartsAt(), x.getBreakEndsAt(), x.getEndsAt()))
+                    .forEach(x -> out.add(new Issue(Severity.WARNING, "OUT_OF_HOURS",
+                            (x.isVacant() ? "La vacante" : "El turno de " + x.getMembership().getUser().getFirstName() + " "
+                                    + x.getMembership().getUser().getLastName())
+                                    + " del " + x.getWorkDate().format(DAY) + " (" + x.timeLabel(zone) + ") queda fuera del horario del local: "
+                                    + opening.describe(x.getWorkDate()) + ".",
+                            x.isVacant() ? null : x.getMembership().getId(), x.getWorkDate())));
+        }
+
         // Franjas con menos gente que el mínimo de la sucursal, desde hoy
         out.addAll(understaffed(s, own, zone, now));
 
@@ -201,7 +214,7 @@ public class ScheduleIssuesService {
         LocalDate today = LocalDate.now(zone);
         if (!own.isEmpty()) {
             for (LocalDate d = first.isBefore(today) ? today : first; !d.isAfter(last); d = d.plusDays(1)) {
-                if (!covered.contains(d)) {
+                if (!covered.contains(d) && (opening == null || opening.on(d) != null)) { // cerrado: no hace falta nadie
                     out.add(new Issue(Severity.INFO, "NO_COVERAGE", "El " + d.format(DAY) + " no tiene personal asignado.", null, d));
                 }
             }

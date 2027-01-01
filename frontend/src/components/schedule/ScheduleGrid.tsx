@@ -1,12 +1,14 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type React from 'react'
 import { ABSENCE_KINDS, type AbsenceRange } from '../../types/absence'
+import type { OpeningPlan } from '../../types/branch'
 import type { VacationRange } from '../../types/vacation'
 import type { ExternalShift, Issue, PlanEmployee, Shift, ShiftType } from '../../types/schedule'
 import { StaffTag } from '../ui'
 import { bounds, cellKey, shiftsByCell, type Row, type Selection } from './gridEditing'
 import { changeTooltip, removedKey, type ChangeIndex } from './shiftChanges'
 import { issueKind } from './issueKinds'
+import { hoursLabel, openingOn } from '../../utils/openingHours'
 import { useHolidays } from '../../hooks/useHolidays'
 import { dayNum, hhmm, timeRange, isWeekend, todayIso, weekdayShort } from '../../utils/dates'
 
@@ -30,6 +32,8 @@ interface Props {
   vacations?: VacationRange[]
   /** Faltas y licencias confirmadas. */
   absences?: AbsenceRange[]
+  /** Horario de apertura: se ve al pasar por el día y marca los días cerrados. */
+  openingHours?: OpeningPlan | null
 }
 
 export interface GridEditing {
@@ -92,7 +96,7 @@ function chipEvents(editing: boolean, act: Actions, row: Row, d: string, s: Shif
 }
 
 /** Grilla empleados × días con cobertura diaria y total de horas del período visible. */
-export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = NONE, onCellClick, onShiftClick, editing, changes, vacations = NONE, absences = NONE }: Props) {
+export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issues, editable, elsewhere = NONE, onCellClick, onShiftClick, editing, changes, vacations = NONE, absences = NONE, openingHours }: Props) {
   const types = useMemo(() => new Map(shiftTypes.map((t) => [t.id, t])), [shiftTypes])
   const cells = useMemo(() => shiftsByCell(shifts), [shifts])
   const external = useMemo(() => groupBy(elsewhere, (x) => `${x.membershipId}|${x.workDate}`), [elsewhere])
@@ -124,6 +128,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
     cellClick: (row, date) => latest.current.onCellClick?.(row, date),
     shiftClick: (shift) => latest.current.onShiftClick?.(shift),
   }), [])
+  const opening = useMemo(() => (openingHours ? days.map((d) => openingOn(openingHours, d)) : null), [openingHours, days])
   const holidays = useHolidays(days[0], days[days.length - 1])
 
   // Arranca desplazada hasta hoy (la columna de nombres queda fija a la izquierda); recargar datos no la mueve
@@ -147,11 +152,12 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
             <th scope="col" className="sticky left-0 top-0 z-30 w-24 min-w-24 sm:min-w-36 border-b border-r border-white/15 bg-weekhead px-2 py-2 text-left font-semibold sm:px-3 text-weekhead-text">
               Empleado
             </th>
-            {days.map((d) => {
+            {days.map((d, i) => {
+              const open = opening?.[i]
               const isToday = d === todayIso()
               const holiday = holidays.get(d)
               return (
-                <th key={d} scope="col" data-day={d} aria-current={isToday ? 'date' : undefined} title={holiday ? `Feriado: ${holiday}` : undefined}
+                <th key={d} scope="col" data-day={d} aria-current={isToday ? 'date' : undefined} title={[holiday && `Feriado: ${holiday}`, open && `Local ${open.hours ? `abierto ${hoursLabel(open.hours)}` : 'cerrado'}${open.season ? ` (${open.season})` : ''}`].filter(Boolean).join('\n') || undefined}
                     className={`sticky top-0 z-20 min-w-12 border-b sm:min-w-14 border-slate-200 px-1 py-1 text-center font-medium ${isToday ? 'bg-surface text-indigo-600 font-bold' : holiday ? 'bg-emerald-100 text-emerald-800' : isWeekend(d) ? 'bg-weekhead-weekend text-weekhead-text' : 'bg-weekhead text-weekhead-text'} ${holiday ? 'border-t-4 border-t-emerald-500' : ''}`}>
                   <div className={`uppercase ${isToday ? 'text-indigo-600' : holiday ? 'text-emerald-700' : 'opacity-75'}`}>{isToday ? 'hoy' : weekdayShort(d)}</div>
                   {holiday && <span className="sr-only">Feriado: {holiday}</span>}
@@ -211,7 +217,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
           <tr>
             <th scope="row" className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-3 py-2 text-left">Cobertura</th>
             {coverage.map((c, i) => (
-              <td key={days[i]} className={`py-2 text-center font-semibold tabular-nums ${c === 0 ? 'bg-red-50 text-red-600' : 'bg-slate-50'}`}>{c}</td>
+              <td key={days[i]} className={`py-2 text-center font-semibold tabular-nums ${c > 0 ? 'bg-slate-50' : opening && !opening[i].hours ? 'bg-slate-50 font-normal text-slate-600' : 'bg-red-50 text-red-600'}`}>{c === 0 && opening && !opening[i].hours ? 'Cerrado' : c}</td>
             ))}
             <td className="border-l border-slate-200 bg-slate-50" />
           </tr>

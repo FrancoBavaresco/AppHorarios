@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../services/api'
 import type { PlanEmployee, Shift, ShiftInput, ShiftType } from '../../types/schedule'
+import type { OpeningPlan } from '../../types/branch'
+import { hoursLabel, openingOn } from '../../utils/openingHours'
 import { hhmm, shortDate, timeRange, weekdayShort } from '../../utils/dates'
 import { confirmAction } from '../confirm'
 import { Alert, Button, Field, Modal, SelectField, STAFF_LABEL } from '../ui'
@@ -22,11 +24,13 @@ interface Props {
   onClose: () => void
   /** Registrar que la persona de este turno faltó o no va a ir. */
   onAbsence?: () => void
+  /** Horario de apertura de la sucursal: el turno tiene que entrar ahí. */
+  openingHours?: OpeningPlan | null
   /** Cambios de este turno después de publicar (del más nuevo al más viejo). */
   history?: ShiftChange[]
 }
 
-export default function ShiftDialog({ employees, candidates = [], shiftTypes, shift, initial, published, onSave, onDelete, onClose, onAbsence, history = [] }: Props) {
+export default function ShiftDialog({ employees, candidates = [], shiftTypes, shift, initial, published, onSave, onDelete, onClose, onAbsence, openingHours, history = [] }: Props) {
   const usable = shiftTypes.filter((t) => t.active || t.id === shift?.shiftTypeId)
   const [membershipId, setMembershipId] = useState<number | null>(shift ? shift.membershipId : initial.membershipId)
   const vacant = membershipId == null
@@ -56,6 +60,7 @@ export default function ShiftDialog({ employees, candidates = [], shiftTypes, sh
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const opening = openingHours && workDate ? openingOn(openingHours, workDate) : null
   const overnight = !dayOff && start && end && (split ? [start, breakStart, breakEnd, end].some((t, i, a) => i > 0 && t && a[i - 1] && t <= a[i - 1]) : end <= start)
 
   function pickType(id: number | null) {
@@ -155,6 +160,11 @@ export default function ShiftDialog({ employees, candidates = [], shiftTypes, sh
             <input type="checkbox" checked={split} onChange={(e) => toggleSplit(e.target.checked)} />
             Horario cortado (dos tramos, con una pausa en el medio)
           </label>
+        )}
+        {!dayOff && opening && (
+          <p className="text-sm text-slate-600">
+            {opening.hours ? `Ese día el local abre ${hoursLabel(opening.hours)}` : 'Ese día el local está cerrado'}{opening.season ? ` (${opening.season})` : ''}.
+          </p>
         )}
         {!dayOff && !split && (
           <div className="grid grid-cols-2 gap-3">
