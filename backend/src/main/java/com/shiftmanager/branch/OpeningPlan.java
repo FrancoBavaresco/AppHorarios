@@ -1,7 +1,10 @@
 package com.shiftmanager.branch;
 
 import com.shiftmanager.common.error.InvalidRequestException;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -14,13 +17,13 @@ import java.util.Objects;
 
 /**
  * Horario de apertura de una sucursal: una semana tipo (lunes a domingo, null = cerrado) y temporadas que se repiten
- * todos los años y la reemplazan. Si dos temporadas se pisan gana la más corta (una fecha especial dentro del verano).
+ * todos los años y la reemplazan. Un cierre gana siempre; si no, entre dos temporadas que se pisan gana la más corta (una fecha especial dentro del verano).
  * Se guarda como JSON en {@code branches.opening_hours} y {@code opening_templates.plan}. Horas locales de la empresa.
  */
 public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> week,
-                          @NotNull @Size(max = 20) List<@NotNull @Valid Season> seasons) {
+                          @NotNull @Size(max = 40) List<@NotNull @Valid Season> seasons) {
     private static final String TIME = "([01]\\d|2[0-3]):[0-5]\\d";
-    private static final String MONTH_DAY = "\\d{2}-\\d{2}";
+    static final String MONTH_DAY = "\\d{2}-\\d{2}";
     private static final String[] DAYS = {"lu", "ma", "mi", "ju", "vi", "sá", "do"};
 
     /** Si el cierre es menor o igual que la apertura, cierra al día siguiente (iguales = abierto las 24 h). */
@@ -31,14 +34,41 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
         }
     }
 
-    /** Del {@code from} al {@code to} inclusive, en formato MM-dd; puede pasar de un año al otro (12-21 a 03-20). */
+    /**
+     * Del {@code from} al {@code to} inclusive, en formato MM-dd; puede pasar de un año al otro (12-21 a 03-20).
+     * {@code year} = solo ese año (el de {@code from}); null = todos los años.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Season(@NotBlank @Size(max = 60) String name,
                          @NotNull @Pattern(regexp = MONTH_DAY) String from,
                          @NotNull @Pattern(regexp = MONTH_DAY) String to,
-                         @NotNull @Size(min = 7, max = 7) List<@Valid Hours> week) {
+                         @NotNull @Size(min = 7, max = 7) List<@Valid Hours> week,
+                         @Min(2000) @Max(2100) Integer year) {
+        public Season(String name, String from, String to, List<Hours> week) { this(name, from, to, week, null); }
+
+        boolean closed() { return week.stream().allMatch(Objects::isNull); }
+
         boolean covers(LocalDate date) {
+            if (year != null) {
+                LocalDate start = monthDay(from).atYear(year), end = monthDay(to).atYear(year);
+                return !date.isBefore(start) && !date.isAfter(end.isBefore(start) ? end.plusYears(1) : end);
+            }
             MonthDay d = MonthDay.from(date), a = monthDay(from), b = monthDay(to);
             return a.isAfter(b) ? !d.isBefore(a) || !d.isAfter(b) : !d.isBefore(a) && !d.isAfter(b);
+        }
+
+        void check() {
+            checkDates();
+            if (length() > 1) open(week, "«" + name + "»"); // un solo día puede ser «cerrado»
+        }
+
+        void checkDates() {
+            try {
+                monthDay(from);
+                monthDay(to);
+            } catch (DateTimeException e) {
+                throw new InvalidRequestException("Revisá las fechas de «" + name + "».");
+            }
         }
 
         int length() {
@@ -53,15 +83,7 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
     /** Lo que Bean Validation no alcanza a ver: fechas que existen y al menos un día abierto en cada semana. */
     public void check() {
         open(week, "El horario habitual");
-        for (Season s : seasons) {
-            try {
-                monthDay(s.from());
-                monthDay(s.to());
-            } catch (DateTimeException e) {
-                throw new InvalidRequestException("Revisá las fechas de la temporada «" + s.name() + "».");
-            }
-            if (s.length() > 1) open(s.week(), "La temporada «" + s.name() + "»"); // un solo día puede ser «cerrado»
-        }
+        seasons.forEach(Season::check);
     }
 
     private static void open(List<Hours> week, String what) {
@@ -70,7 +92,11 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
 
     private Season seasonOn(LocalDate date) {
         Season best = null;
-        for (Season s : seasons) if (s.covers(date) && (best == null || s.length() < best.length())) best = s;
+        for (Season s : seasons) {
+            if (!s.covers(date)) continue;
+            // Un cierre manda siempre (un festivo de un día no abre un local cerrado por refacción); si no, la más corta
+            if (best == null || (s.closed() == best.closed() ? s.length() < best.length() : s.closed())) best = s;
+        }
         return best;
     }
 
@@ -113,13 +139,15 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
     public String summary() {
         StringBuilder out = new StringBuilder(summary(week));
         for (Season s : seasons) {
-            out.append(" · ").append(s.name()).append(" (").append(dayMonth(s.from())).append(" al ").append(dayMonth(s.to()))
+            out.append(" · ").append(s.name()).append(" (").append(dayMonth(s.from())).append(s.from().equals(s.to()) ? "" : " al " + dayMonth(s.to()))
+                    .append(s.year() == null ? "" : " de " + s.year())
                     .append("): ").append(summary(s.week()));
         }
         return out.toString();
     }
 
     private static String summary(List<Hours> week) {
+        if (week.stream().allMatch(Objects::isNull)) return "cerrado";
         List<String> parts = new ArrayList<>();
         for (int i = 0; i < 7; ) {
             int j = i;

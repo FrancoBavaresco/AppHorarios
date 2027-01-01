@@ -19,9 +19,25 @@ public final class BranchDtos {
                                 @Min(1) @Max(50) Integer minStaff) {}
 
     public record BranchResponse(Long id, String name, String address, boolean active, long employees, int minStaff,
-                                 OpeningPlan openingHours) {
+                                 OpeningPlan openingHours,
+                                 /** Temporadas y festivos de la empresa que rigen en esta sucursal. */
+                                 List<OpeningPlan.Season> specialSeasons) {
         static BranchResponse from(Branch b, long employees) {
-            return new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(), employees, b.getMinStaff(), b.getOpeningHours());
+            return new BranchResponse(b.getId(), b.getName(), b.getAddress(), b.isActive(), employees, b.getMinStaff(), b.getOpeningHours(), b.getSpecialSeasons());
+        }
+    }
+
+    /** branchIds null = todas las sucursales (también las que se creen después). */
+    public record SpecialHoursRequest(@NotBlank @Size(max = 60) String name, @NotNull SpecialHours.Kind kind,
+                                      @NotEmpty @Size(max = 15) List<SpecialHours.@NotNull @Valid Dates> dates,
+                                      @NotNull @Size(min = 7, max = 7) List<OpeningPlan.@Valid Hours> week,
+                                      @Size(min = 1, max = 200) List<@NotNull Long> branchIds,
+                                      @Min(2000) @Max(2100) Integer year) {}
+
+    public record SpecialHoursResponse(Long id, String name, SpecialHours.Kind kind, List<SpecialHours.Dates> dates,
+                                       List<OpeningPlan.Hours> week, List<Long> branchIds, Integer year) {
+        static SpecialHoursResponse from(SpecialHours x) {
+            return new SpecialHoursResponse(x.getId(), x.getName(), x.getKind(), x.getDates(), x.getWeek(), x.getBranchIds(), x.getYear());
         }
     }
 

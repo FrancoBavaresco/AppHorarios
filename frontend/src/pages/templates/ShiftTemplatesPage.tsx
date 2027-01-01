@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import SpecialHoursCard from '../../components/branch/SpecialHoursCard'
 import ShiftTypesCard from '../../components/schedule/ShiftTypesCard'
 import { useAuth } from '../../hooks/useAuth'
 import { markTemplatesSeen } from '../../utils/firstSteps'
@@ -17,6 +18,7 @@ export default function ShiftTemplatesPage() {
         </p>
       </div>
       <ShiftTypesCard />
+      <SpecialHoursCard />
     </div>
   )
 }
