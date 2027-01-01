@@ -40,6 +40,11 @@ public class ApiExceptionHandler {
     /** Dos envíos a la vez: el segundo choca con una restricción única o con un bloqueo de la base. */
     @ExceptionHandler({org.springframework.dao.DataIntegrityViolationException.class, org.springframework.dao.PessimisticLockingFailureException.class})
     ProblemDetail simultaneous(RuntimeException ex) {
+        // Clase 22 de SQL: el dato no entra en la columna (p. ej. una fecha del año 999999999), no es un choque
+        if (org.springframework.core.NestedExceptionUtils.getMostSpecificCause(ex) instanceof java.sql.SQLException sql
+                && sql.getSQLState() != null && sql.getSQLState().startsWith("22")) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Hay una fecha o un número fuera de rango.");
+        }
         log.warn("Conflicto en la base de datos: {}", ex.getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "Estos datos chocan con otros que se guardaron recién. Recargá e intentá de nuevo.");
@@ -81,6 +86,9 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     ProblemDetail unreadable(RuntimeException ex) {
+        if (ex.getCause() instanceof tools.jackson.databind.exc.InvalidFormatException bad && bad.getTargetType() == java.time.LocalDate.class) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Fecha inválida: revisá el día, el mes y el año.");
+        }
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "El cuerpo de la solicitud no tiene un formato válido.");
     }
 

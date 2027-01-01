@@ -313,6 +313,7 @@ public class VacationService {
     }
 
     private void fill(CurrentUser cu, VacationPeriod p, PeriodRequest req) {
+        if (req.endsOn().getYear() > 2100) throw new InvalidRequestException("Fecha inválida: revisá el año.");
         if (req.endsOn().isBefore(req.startsOn())) throw new InvalidRequestException("La fecha de fin no puede ser anterior a la de inicio.");
         if (req.minDays() != null && req.maxDays() != null && req.minDays() > req.maxDays()) {
             throw new InvalidRequestException("El mínimo de días no puede superar al máximo.");

@@ -189,6 +189,8 @@ public class ScheduleService {
         List<ShiftResponse> snapshot = shifts.findLiveBySchedule(s.getId()).stream()
                 .map(x -> ShiftResponse.from(x, zone)).toList();
         boolean firstTime = s.neverPublished();
+        // Vaciar uno ya publicado sí se puede publicar: es un cambio que el personal tiene que ver
+        if (firstTime && snapshot.isEmpty()) throw new ConflictException("El horario todavía no tiene turnos: cargá al menos uno antes de publicarlo.");
         String content = json.writeValueAsString(snapshot);
         if (!firstTime) {
             // Volver a publicar lo mismo crearía una versión idéntica y avisaría a todos otra vez.

@@ -13,7 +13,7 @@ import { periodSummary } from '../../utils/openingHours'
 import ShiftDialog from '../../components/schedule/ShiftDialog'
 import { indexChanges, when } from '../../components/schedule/shiftChanges'
 import { IssueFilter, IssueList } from '../../components/schedule/IssueList'
-import { Alert, Button, Card, Modal, Notice, StaffTag } from '../../components/ui'
+import { Alert, Button, Card, InfoNote, Modal, Notice, StaffTag } from '../../components/ui'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
 import { schedulesApi } from '../../services/schedules'
@@ -442,7 +442,7 @@ export default function ScheduleEditorPage() {
                     onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'publish' && (
-        <PublishDialog published={published} errors={counts.ERROR} warnings={counts.WARNING}
+        <PublishDialog published={published} empty={!published && data.shifts.length === 0} errors={counts.ERROR} warnings={counts.WARNING}
                        onPublish={async (summary) => {
                          const v = await schedulesApi.publish(id, summary)
                          await Promise.all([reload(), loadVersions()])
@@ -455,8 +455,8 @@ export default function ScheduleEditorPage() {
   )
 }
 
-function PublishDialog({ published, errors, warnings, onPublish, onClose }: {
-  published: boolean; errors: number; warnings: number; onPublish: (summary: string) => Promise<void>; onClose: () => void
+function PublishDialog({ published, empty, errors, warnings, onPublish, onClose }: {
+  published: boolean; empty: boolean; errors: number; warnings: number; onPublish: (summary: string) => Promise<void>; onClose: () => void
 }) {
   const [summary, setSummary] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -473,6 +473,13 @@ function PublishDialog({ published, errors, warnings, onPublish, onClose }: {
     }
   }
 
+  if (empty) {
+    return (
+      <Modal title="Publicar calendario" onClose={onClose}>
+        <InfoNote>Este horario todavía no tiene turnos. Cargá al menos uno y después publicalo.</InfoNote>
+      </Modal>
+    )
+  }
   return (
     <Modal title={published ? 'Publicar nueva versión' : 'Publicar calendario'} onClose={onClose}>
       <div className="space-y-4 text-sm">
