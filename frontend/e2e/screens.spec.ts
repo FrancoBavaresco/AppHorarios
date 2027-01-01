@@ -9,7 +9,7 @@ const FAKE = 'inventado'
 
 /** Cada ruta de App.tsx y dónde abrirla. Una pantalla nueva se agrega acá (la última prueba lo exige). */
 const PUBLIC: Record<string, string> = {
-  '/login': '/login', '/register': '/register', '/forgot': '/forgot', '/admin/*': '/admin',
+  '/login': '/login', '/register': '/register', '/forgot': '/forgot', '/privacy': '/privacy', '/admin/*': '/admin',
   '/invite/:token': `/invite/${FAKE}`, '/reset/:token': `/reset/${FAKE}`, '/verify/:token': `/verify/${FAKE}`, '/join/:code': `/join/${FAKE}`,
 }
 const EVERYONE: Record<string, string> = {

@@ -40,14 +40,17 @@ public final class AuthDtos {
             @NotBlank @ValidTimeZone String timeZone,
             @MaxBytes(72) @Size(max = 72) String password) {}
 
-    /** Configuración pública del inicio de sesión: googleClientId null = Google desactivado; passwordReset = hay correo para mandar el enlace. */
-    public record AuthConfig(String googleClientId, boolean passwordReset) {}
+    /** Configuración pública del inicio de sesión: googleClientId null = Google desactivado; passwordReset = hay correo para mandar el enlace; privacyContact = correo para consultas de privacidad (puede faltar). */
+    public record AuthConfig(String googleClientId, boolean passwordReset, String privacyContact) {}
 
     public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 254) String email) {}
 
     /** «Mi cuenta». phone es el de la empresa activa; hasPassword false = cuenta vieja que solo usa Google. */
     public record AccountResponse(String email, String firstName, String lastName, String phone, boolean hasPassword,
-                                  boolean emailEditable) {}
+                                  boolean emailEditable, java.time.Instant erasureRequestedAt) {}
+
+    /** Pedir que se borren los datos propios, con la contraseña. */
+    public record ErasureRequest(@NotBlank @Size(max = 200) String password) {}
 
     /** Corregir el correo propio mientras no esté confirmado, con la contraseña. */
     public record ChangeEmailRequest(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Size(max = 200) String password) {}

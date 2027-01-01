@@ -6,7 +6,7 @@ import InviteLinkBox from '../../components/InviteLinkBox'
 import { Icon } from '../../components/dashboard/icons'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { confirmAction } from '../../components/confirm'
-import { Alert, Button, Card, Field, Modal, SelectField, STAFF_LABEL, Tabs } from '../../components/ui'
+import { Alert, Button, Card, Field, InfoNote, Modal, SelectField, STAFF_LABEL, Tabs } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { addDays, todayIso } from '../../utils/dates'
 import { ApiError } from '../../services/api'
@@ -26,6 +26,9 @@ const actionLabels: Record<string, string> = {
   EMPLOYEE_TRANSFERRED: 'Traslado de sucursal',
   TRANSFER_CANCELLED: 'Traslado cancelado',
   OWNERSHIP_TRANSFERRED: 'Cambio de dueño',
+  ERASURE_REQUESTED: 'Pidió que se borren sus datos',
+  ERASURE_CANCELLED: 'Retiró el pedido de borrar sus datos',
+  PERSON_ERASED: 'Datos personales borrados',
 }
 
 const fieldLabels: Record<string, string> = {
@@ -86,7 +89,7 @@ export default function EmployeeDetailPage() {
   if (!employee) return message ? <Alert>{message.text}</Alert> : <p className="text-slate-500">Cargando…</p>
   const isSelf = employee.userId === me?.userId
   // El dueño no lo modifica nadie más; a los encargados solo los administra el dueño
-  const canAdmin = isSelf || (employee.role === 'EMPLOYEE') || (employee.role === 'MANAGER' && me?.role === 'OWNER')
+  const canAdmin = !employee.erased && (isSelf || (employee.role === 'EMPLOYEE') || (employee.role === 'MANAGER' && me?.role === 'OWNER'))
   const today = todayIso()
   // Con un traslado programado, hoy sigue en la sucursal anterior
   const [lastMove, before] = assignments
@@ -151,6 +154,15 @@ export default function EmployeeDetailPage() {
     }
   }
 
+  async function erase() {
+    if (!employee || !(await confirmAction({
+      title: `¿Borrar los datos de ${fullName(employee)}?`,
+      text: 'Se quitan su nombre, correo, teléfono, fecha de ingreso, notas y motivos de ausencias. Sus turnos y horas quedan como «Persona borrada». No se puede deshacer: si la empresa tiene que conservar registros con su nombre, descargá antes los informes.',
+      action: 'Borrar datos',
+    }))) return
+    run(() => employeesApi.erase(id), 'Datos personales borrados.')
+  }
+
   const btn = 'rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-50 max-sm:min-h-11'
 
   return (
@@ -168,7 +180,7 @@ export default function EmployeeDetailPage() {
 
       <div className="flex flex-wrap gap-2">
         {!editing && canAdmin && <button className={`${btn} border-slate-300 bg-surface hover:bg-slate-50`} onClick={() => { setTab('data'); setEditing(true) }}>Editar</button>}
-        {!canAdmin && (
+        {!canAdmin && !employee.erased && (
           <p className="self-center text-sm text-slate-500">
             {employee.role === 'OWNER' ? 'Es el dueño de la empresa: su cuenta no se modifica desde acá.' : 'Solo el dueño de la empresa puede modificar o dar de baja a un encargado.'}
           </p>
@@ -191,7 +203,19 @@ export default function EmployeeDetailPage() {
             {employee.status === 'INACTIVE' ? 'Reactivar' : <span className="flex items-center gap-1.5"><Icon name="trash" className="h-4 w-4" />Dar de baja</span>}
           </button>
         )}
+        {!isSelf && canAdmin && employee.status === 'INACTIVE' && (
+          <button disabled={busy} onClick={erase} className={`${btn} border-red-300 bg-surface text-red-700 hover:bg-red-50`}>
+            <span className="flex items-center gap-1.5"><Icon name="trash" className="h-4 w-4" />Borrar datos</span>
+          </button>
+        )}
       </div>
+
+      {employee.erased && <InfoNote>Los datos personales de esta persona se borraron. Quedan sus turnos y horas, sin nombre. Si vuelve a trabajar, cargala de nuevo.</InfoNote>}
+      {employee.erasureRequestedAt && !employee.erased && canAdmin && (
+        <InfoNote>
+          Pidió que se borren sus datos el {formatDateTime(employee.erasureRequestedAt)}. {employee.status === 'INACTIVE' ? 'Ya está de baja: podés borrarlos con «Borrar datos».' : 'Si corresponde, dale la baja y después tocá «Borrar datos».'}
+        </InfoNote>
+      )}
 
       {invite && <InviteLinkBox link={invite} />}
 
@@ -214,7 +238,7 @@ export default function EmployeeDetailPage() {
         ) : (
           <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             {([
-              ['Correo', employee.email],
+              ['Correo', employee.erased ? '—' : employee.email],
               ['Sucursal', scheduled && nowIn ? `${nowIn.branchName} (desde el ${formatDate(scheduled.startDate)}, ${scheduled.branchName})` : employee.branchName ?? '—'],
               ['Tipo', STAFF_LABEL[employee.staffType] ?? 'Común'],
               ['Código', employee.employeeCode ?? '—'],

@@ -81,7 +81,8 @@ jobs:
         env:
           HOLIDAYS_FETCH: "false"
         run: |
-          ./mvnw -B -q package -DskipTests
+          # Un reintento: bajar Maven o una dependencia puede fallar de paso
+          ./mvnw -B -q package -DskipTests || { sleep 10; ./mvnw -B -q package -DskipTests; }
           nohup java -jar target/shift-manager-*.jar > /tmp/backend.log 2>&1 &
       - name: Frontend
         working-directory: frontend

@@ -17,8 +17,12 @@ public class AuthController {
     private final PasswordResetService resets;
     private final EmailVerificationService verification;
 
+    private final String privacyContact;
+
     public AuthController(AuthService auth, CurrentUserProvider currentUser, LoginThrottle throttle, PasswordResetService resets,
-                          EmailVerificationService verification) {
+                          EmailVerificationService verification,
+                          @org.springframework.beans.factory.annotation.Value("${app.privacy-contact:}") String privacyContact) {
+        this.privacyContact = privacyContact.isBlank() ? null : privacyContact.trim();
         this.verification = verification;
         this.resets = resets;
         this.auth = auth;
@@ -39,7 +43,7 @@ public class AuthController {
 
     @GetMapping("/auth/config")
     public AuthConfig config() {
-        return new AuthConfig(auth.googleClientId(), resets.available());
+        return new AuthConfig(auth.googleClientId(), resets.available(), privacyContact);
     }
 
     @PostMapping("/auth/google")

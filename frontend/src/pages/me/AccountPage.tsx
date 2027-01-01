@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Alert, Button, Card, Field, InfoNote, Notice } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { api, ApiError } from '../../services/api'
 import { notificationsApi } from '../../services/schedules'
 import type { TokenResponse } from '../../types/auth'
+import { formatDateTime } from '../../utils/format'
 
-interface Account { email: string; firstName: string; lastName: string; phone: string | null; hasPassword: boolean; emailEditable: boolean }
+interface Account { email: string; firstName: string; lastName: string; phone: string | null; hasPassword: boolean; emailEditable: boolean; erasureRequestedAt: string | null }
 type Message = { ok: boolean; text: string } | null
 
 const NO_SERVER = 'No se pudo conectar con el servidor.'
@@ -27,6 +29,7 @@ export default function AccountPage() {
       {account.emailEditable && <FixEmailCard account={account} onChanged={(email) => setAccount({ ...account, email })} />}
       <PasswordCard hasPassword={account.hasPassword} email={account.email} />
       <EmailCard email={account.email} />
+      <PersonalDataCard account={account} onChanged={setAccount} />
     </div>
   )
 }
@@ -125,6 +128,56 @@ function FixEmailCard({ account, onChanged }: { account: Account; onChanged: (em
         </div>
         <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Cambiar correo'}</Button>
       </form>
+    </Card>
+  )
+}
+
+/** Qué se guarda y el pedido de borrado: lo resuelve la empresa, desde la ficha. */
+function PersonalDataCard({ account, onChanged }: { account: Account; onChanged: (a: Account) => void }) {
+  const { me } = useAuth()
+  const [asking, setAsking] = useState(false)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function send(init: RequestInit) {
+    setBusy(true)
+    setError(null)
+    try {
+      onChanged(await api<Account>('/account/erasure-request', init))
+      setAsking(false)
+      setPassword('')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : NO_SERVER)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card className="space-y-3">
+      <h2 className="text-lg font-semibold">Mis datos personales</h2>
+      <p className="text-sm text-slate-600"><Link to="/privacy" className="link">Qué datos se guardan y quién los ve</Link></p>
+      {error && <Alert>{error}</Alert>}
+      {me?.role === 'OWNER' ? (
+        <p className="text-sm text-slate-600">Como dueño no podés pedir el borrado: primero pasale el rol a un encargado desde «Empresa».</p>
+      ) : account.erasureRequestedAt ? (
+        <>
+          <InfoNote>Pediste que se borren tus datos en {me?.companyName} el {formatDateTime(account.erasureRequestedAt)}. Falta que te respondan; mientras tanto seguís entrando como siempre.</InfoNote>
+          <button type="button" disabled={busy} onClick={() => send({ method: 'DELETE' })} className="text-sm link">Retirar el pedido</button>
+        </>
+      ) : asking ? (
+        <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); if (password) send({ method: 'POST', body: JSON.stringify({ password }) }); else setError('Escribí tu contraseña.') }}>
+          <p className="text-sm text-slate-700">Le avisamos a quien administra {me?.companyName}. Si lo acepta, te da de baja y se borran tu nombre, correo, teléfono, notas y motivos de ausencias en esta empresa. Tus turnos y horas quedan sin nombre. No se puede deshacer.</p>
+          <Field label="Tu contraseña" name="erasurePassword" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <div className="flex flex-wrap items-center gap-4">
+            <Button type="submit" disabled={busy}>{busy ? 'Enviando…' : 'Enviar pedido'}</Button>
+            <button type="button" className="text-sm link" onClick={() => { setAsking(false); setPassword(''); setError(null) }}>Cancelar</button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setAsking(true)} className="rounded-lg border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium hover:bg-slate-50 max-sm:min-h-11">Pedir que se borren mis datos</button>
+      )}
     </Card>
   )
 }

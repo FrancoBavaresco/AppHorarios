@@ -31,6 +31,14 @@ public class Membership extends AuditedEntity {
     @Column(name = "accepted_at")
     private Instant acceptedAt;
 
+    /** Pidió que se borren sus datos en esta empresa. */
+    @Column(name = "erasure_requested_at")
+    private Instant erasureRequestedAt;
+
+    /** Sus datos personales ya se borraron (PersonalDataService): no se reactiva ni se edita. */
+    @Column(name = "erased_at")
+    private Instant erasedAt;
+
     protected Membership() {}
 
     public Membership(Company company, User user, Role role) {
@@ -52,5 +60,9 @@ public class Membership extends AuditedEntity {
     public void setActive(boolean active) { this.active = active; }
     public boolean isAccepted() { return acceptedAt != null; }
     public void accept(Instant now) { if (acceptedAt == null) acceptedAt = now; }
+    public Instant getErasureRequestedAt() { return erasureRequestedAt; }
+    public void setErasureRequestedAt(Instant at) { this.erasureRequestedAt = at; }
+    public boolean isErased() { return erasedAt != null; }
+    public void markErased(Instant now) { erasedAt = now; }
     public void setRole(Role role) { this.role = role; }
 }

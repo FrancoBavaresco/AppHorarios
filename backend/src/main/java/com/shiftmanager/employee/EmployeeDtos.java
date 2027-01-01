@@ -16,7 +16,8 @@ public final class EmployeeDtos {
             Long id, Long userId, String email, String firstName, String lastName, Role role, EmployeeStatus status,
             String employeeCode, String position, String phone, LocalDate hireDate, BigDecimal weeklyHours,
             String notes, Instant createdAt, boolean namesEditable,
-            Long branchId, String branchName, boolean floater, StaffType staffType) {}
+            Long branchId, String branchName, boolean floater, StaffType staffType,
+            Instant erasureRequestedAt, boolean erased) {}
 
     public record WorkData(
             @Size(max = 40) String employeeCode,

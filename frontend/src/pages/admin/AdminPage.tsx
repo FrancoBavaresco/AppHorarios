@@ -247,7 +247,7 @@ const ACTIVITY: Record<string, string> = {
   COMPANY_REGISTERED: 'Empresa registrada', COMPANY_UPDATED: 'Datos de la empresa modificados',
   EMPLOYEE_CREATED: 'Alta de empleado', EMPLOYEE_UPDATED: 'Datos de empleado modificados',
   EMPLOYEE_DEACTIVATED: 'Baja de empleado', EMPLOYEE_ACTIVATED: 'Empleado reactivado',
-  EMPLOYEE_TRANSFERRED: 'Traslado de sucursal', TRANSFER_CANCELLED: 'Traslado cancelado', OWNERSHIP_TRANSFERRED: 'Cambio de dueño', INVITATION_RESENT: 'Invitación reenviada',
+  EMPLOYEE_TRANSFERRED: 'Traslado de sucursal', TRANSFER_CANCELLED: 'Traslado cancelado', OWNERSHIP_TRANSFERRED: 'Cambio de dueño', ERASURE_REQUESTED: 'Pedido de borrado de datos', ERASURE_CANCELLED: 'Pedido de borrado retirado', PERSON_ERASED: 'Datos personales borrados', INVITATION_RESENT: 'Invitación reenviada',
   INVITATION_ACCEPTED: 'Invitación aceptada', JOIN_REQUESTED: 'Pedido para sumarse',
   JOIN_APPROVED: 'Pedido aprobado', JOIN_REJECTED: 'Pedido rechazado', JOIN_LINK_REGENERATED: 'Link para sumarse renovado',
   SHIFT_TYPE_CREATED: 'Plantilla de turno creada', SHIFT_TYPE_UPDATED: 'Plantilla de turno modificada',
