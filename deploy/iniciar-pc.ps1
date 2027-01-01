@@ -50,6 +50,8 @@ if (Test-Path $envFile) {
 $lines = Set-EnvValue $lines 'DOMAIN' ':80'
 $lines = Set-EnvValue $lines 'ACME_EMAIL' 'no-usado@localhost'
 $lines = Set-EnvValue $lines 'PUBLIC_URL' $publicUrl
+# Solo el túnel llega a la app: desde la red local se entraría sin cifrar
+$lines = Set-EnvValue $lines 'PUBLISH_ON' '127.0.0.1:'
 # Segunda copia de la base en la carpeta del usuario: suele estar en otro disco que el repositorio y los datos de Docker
 if (-not ($lines -match '^BACKUP_EXTRA_DIR=.')) {
     $extra = Join-Path $env:USERPROFILE 'ShiftManager-copias'

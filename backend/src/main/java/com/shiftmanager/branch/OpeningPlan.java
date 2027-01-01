@@ -18,12 +18,14 @@ import java.util.Objects;
 /**
  * Horario de apertura de una sucursal: una semana tipo (lunes a domingo, null = cerrado) y temporadas que se repiten
  * todos los años y la reemplazan. Un cierre gana siempre; si no, entre dos temporadas que se pisan gana la más corta (una fecha especial dentro del verano).
+ * {@code week} null = la sucursal no definió su horario: abierta siempre, salvo los cierres (lo arma {@link Branch}).
  * Se guarda como JSON en {@code branches.opening_hours} y {@code opening_templates.plan}. Horas locales de la empresa.
  */
 public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> week,
                           @NotNull @Size(max = 40) List<@NotNull @Valid Season> seasons) {
     private static final String TIME = "([01]\\d|2[0-3]):[0-5]\\d";
     static final String MONTH_DAY = "\\d{2}-\\d{2}";
+    private static final Hours ALL_DAY = new Hours("00:00", "00:00");
     private static final String[] DAYS = {"lu", "ma", "mi", "ju", "vi", "sá", "do"};
 
     /** Si el cierre es menor o igual que la apertura, cierra al día siguiente (iguales = abierto las 24 h). */
@@ -103,6 +105,7 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
     /** Horario de ese día, o null si está cerrado. */
     public Hours on(LocalDate date) {
         Season s = seasonOn(date);
+        if (s == null && week == null) return ALL_DAY;
         return (s == null ? week : s.week()).get(date.getDayOfWeek().getValue() - 1);
     }
 
@@ -132,12 +135,13 @@ public record OpeningPlan(@NotNull @Size(min = 7, max = 7) List<@Valid Hours> we
     public String describe(LocalDate date) {
         Season s = seasonOn(date);
         Hours h = on(date);
+        if (s == null && week == null) return "está cerrada al día siguiente"; // solo un cierre puede dejar afuera el turno
         return (h == null ? "está cerrada" : "abre " + h.label()) + (s == null ? "" : " (" + s.name() + ")");
     }
 
     /** Resumen para el historial y la lista de predefinidos. */
     public String summary() {
-        StringBuilder out = new StringBuilder(summary(week));
+        StringBuilder out = new StringBuilder(week == null ? "sin horario" : summary(week));
         for (Season s : seasons) {
             out.append(" · ").append(s.name()).append(" (").append(dayMonth(s.from())).append(s.from().equals(s.to()) ? "" : " al " + dayMonth(s.to()))
                     .append(s.year() == null ? "" : " de " + s.year())

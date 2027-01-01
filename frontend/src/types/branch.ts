@@ -21,7 +21,9 @@ export type OpeningWeek = (OpeningHours | null)[]
 export interface OpeningSeason { name: string; from: string; to: string; week: OpeningWeek; /** Solo ese año (el de from); sin él, todos los años. */ year?: number | null }
 export interface OpeningPlan { week: OpeningWeek; seasons: OpeningSeason[] }
 /** Horario que rigió hasta ese día inclusive (plan null = sin definir). */
-export interface PastOpening { until: string; plan: OpeningPlan | null }
+/** Lo que rige: sin semana, la sucursal no definió su horario y solo cuentan los cierres. */
+export interface EffectivePlan { week: OpeningWeek | null; seasons: OpeningSeason[] }
+export interface PastOpening { until: string; plan: EffectivePlan | null }
 /** Temporada (un período), festivo (días sueltos, from = to) o cierre (días o períodos sin abrir) de la empresa. branchIds null = todas. */
 export interface SpecialHoursInput { name: string; kind: 'SEASON' | 'HOLIDAY' | 'CLOSED'; dates: { from: string; to: string }[]; week: OpeningWeek; branchIds: number[] | null; year: number | null }
 export interface SpecialHours extends SpecialHoursInput { id: number }

@@ -150,6 +150,49 @@ class AbsenceIntegrationTest {
         call(post("/api/absences"), other, absence("\"membershipId\":" + id(luz) + ",", "SICK", day, day)).andExpect(status().isNotFound());
     }
 
+    /** Un día no es ausencia y vacaciones a la vez: se pregunta, y si se acepta esos días se descuentan de las vacaciones. */
+    @Test
+    void anAbsenceOverApprovedVacationTakesThoseDaysOut() throws Exception {
+        JsonNode luz = hire(owner, "Luz", main);
+        String luzT = accept(luz), who = "\"membershipId\":" + id(luz) + ",", over = who + "\"overVacation\":true,";
+        LocalDate d = today.plusMonths(2).withDayOfMonth(5);
+        long period = body(call(post("/api/vacations/periods"), owner, "{\"name\":\"Verano\",\"startsOn\":\"%s\",\"endsOn\":\"%s\"}"
+                .formatted(d, d.plusDays(40))).andExpect(status().isCreated())).get("id").asLong();
+        String ask = "{\"periodId\":%d,\"startsOn\":\"%s\",\"endsOn\":\"%s\"}";
+        long v = body(call(post("/api/vacations"), luzT, ask.formatted(period, d, d.plusDays(13))).andExpect(status().isCreated())).get("id").asLong();
+        call(post("/api/vacations/" + v + "/approve"), owner, "{}").andExpect(status().isOk());
+
+        call(post("/api/absences"), owner, absence(who, "SICK", d.plusDays(4), d.plusDays(5))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ON_VACATION"));
+        call(get("/api/vacations/mine"), luzT, null).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].days").value(14));
+        // En el medio: quedan dos tramos aprobados
+        call(post("/api/absences"), owner, absence(over, "SICK", d.plusDays(4), d.plusDays(5))).andExpect(status().isCreated());
+        call(get("/api/vacations/mine"), luzT, null).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].startsOn").value(d.plusDays(6).toString())).andExpect(jsonPath("$[0].endsOn").value(d.plusDays(13).toString()))
+                .andExpect(jsonPath("$[0].status").value("APPROVED"))
+                .andExpect(jsonPath("$[1].startsOn").value(d.toString())).andExpect(jsonPath("$[1].endsOn").value(d.plusDays(3).toString()));
+        // Avisada por la persona: se pregunta al confirmar. Tapa el primer tramo entero y el comienzo del segundo no
+        long rep = body(call(post("/api/absences/report"), luzT, absence("", "SICK", d, d.plusDays(3))).andExpect(status().isCreated())).get("id").asLong();
+        call(post("/api/absences/" + rep + "/confirm"), owner, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ON_VACATION"));
+        call(post("/api/absences/" + rep + "/confirm"), owner, "{\"overVacation\":true}").andExpect(status().isOk());
+        call(get("/api/vacations/mine"), luzT, null).andExpect(jsonPath("$[1].status").value("CANCELLED")).andExpect(jsonPath("$[0].status").value("APPROVED"));
+        call(post("/api/absences"), owner, absence(over, "SICK", d.plusDays(6), d.plusDays(6))).andExpect(status().isCreated());
+        call(get("/api/vacations/mine"), luzT, null).andExpect(jsonPath("$[0].startsOn").value(d.plusDays(7).toString()));
+
+        // Al revés: no se aprueban vacaciones sobre una ausencia confirmada
+        long w = body(call(post("/api/vacations"), luzT, ask.formatted(period, d.plusDays(20), d.plusDays(25))).andExpect(status().isCreated())).get("id").asLong();
+        call(post("/api/absences"), owner, absence(who, "LEAVE", d.plusDays(25), d.plusDays(26))).andExpect(status().isCreated());
+        call(post("/api/vacations/" + w + "/approve"), owner, "{}").andExpect(status().isConflict());
+    }
+
+    /** Fichar está en pausa: tampoco se puede llamando al servidor. */
+    @Test
+    void clockingInIsOffByDefault() throws Exception {
+        String luzT = accept(hire(owner, "Luz", main));
+        call(post("/api/clock/in"), luzT, null).andExpect(status().isNotFound());
+        call(get("/api/clock"), luzT, null).andExpect(status().isNotFound());
+    }
+
     @Test
     void keptShiftsRaiseAnAlertAndRejectingChangesNothing() throws Exception {
         JsonNode luz = hire(owner, "Luz", main);

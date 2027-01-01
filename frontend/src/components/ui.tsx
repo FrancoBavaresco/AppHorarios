@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from './dashboard/icons'
 import type { StaffType } from '../types/employee'
 import type React from 'react'
@@ -86,15 +86,44 @@ export function Tabs<K extends string>({ tabs, value, onChange, label }: { tabs:
 export function Modal({ title, onClose, children, wide = false }: {
   title: string; onClose: () => void; children: ReactNode; wide?: boolean
 }) {
+  const box = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  useEffect(() => { close.current = onClose })
+  const [opener] = useState(() => document.activeElement) // antes de que un autoFocus de adentro lo cambie
+
+  // Con teclado: el foco entra al abrir, no sale con Tab, y vuelve adonde estaba al cerrar. Escape cierra el de más arriba
+  useEffect(() => {
+    const el = box.current!
+    if (!el.contains(document.activeElement)) el.focus()
+    const onKey = (e: KeyboardEvent) => {
+      const all = document.querySelectorAll('[role="dialog"]')
+      if (all[all.length - 1] !== el) return
+      if (e.key === 'Escape') return close.current()
+      if (e.key !== 'Tab') return
+      const items = [...el.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex="0"]')]
+        .filter((x) => !x.matches(':disabled') && x.getClientRects().length > 0)
+      const edge = e.shiftKey ? items[0] : items[items.length - 1]
+      const active = document.activeElement
+      if (!active || active === edge || !el.contains(active) || (e.shiftKey && active === el)) {
+        e.preventDefault()
+        ;(e.shiftKey ? items[items.length - 1] : items[0])?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+    }
+  }, [opener])
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4"
-         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
-         onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label={title}
-           className={`max-h-[92svh] w-full overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-xl sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
+         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
+           className={`outline-none max-h-[92svh] w-full overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-xl sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-md px-2 text-xl leading-none text-slate-400 hover:text-slate-700">×</button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-md px-2 text-xl max-sm:-my-2 max-sm:-mr-2 max-sm:min-h-11 max-sm:min-w-11 leading-none text-slate-400 hover:text-slate-700">×</button>
         </div>
         {children}
       </div>

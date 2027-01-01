@@ -88,7 +88,7 @@ export default function SchedulesPage() {
                     : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200">Sin crear</span>}
                   {s ? (
                     <Link to={`/schedules/${s.id}`} aria-label={`Abrir ${monthLabel(s.year, s.month)} de ${b.name}`}
-                          className="rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm font-medium hover:bg-slate-50">Abrir</Link>
+                          className="rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm font-medium hover:bg-slate-50 max-sm:py-3">Abrir</Link>
                   ) : (
                     <Button disabled={creating != null} aria-label={`Crear ${monthLabel(ym.year, ym.month)} de ${b.name}`}
                             onClick={() => create(b.id, copyPrevious && !!previous)}>{creating === b.id ? 'Creando…' : 'Crear'}</Button>

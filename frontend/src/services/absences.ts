@@ -13,10 +13,10 @@ export const absencesApi = {
     if (f.branchId) p.set('branchId', String(f.branchId))
     return api<Absence[]>(`/absences?${p}`)
   },
-  record: (membershipId: number, input: AbsenceInput, freeShifts: boolean) => post('/absences', { membershipId, ...input, freeShifts }),
-  update: (id: number, input: AbsenceInput, freeShifts: boolean) =>
-    api<Absence>(`/absences/${id}`, { method: 'PUT', body: JSON.stringify({ ...input, freeShifts }) }),
-  confirm: (id: number, comment: string, freeShifts: boolean) => post(`/absences/${id}/confirm`, { comment, freeShifts }),
+  record: (membershipId: number, input: AbsenceInput, freeShifts: boolean, overVacation: boolean) => post('/absences', { membershipId, ...input, freeShifts, overVacation }),
+  update: (id: number, input: AbsenceInput, freeShifts: boolean, overVacation: boolean) =>
+    api<Absence>(`/absences/${id}`, { method: 'PUT', body: JSON.stringify({ ...input, freeShifts, overVacation }) }),
+  confirm: (id: number, comment: string, freeShifts: boolean, overVacation: boolean) => post(`/absences/${id}/confirm`, { comment, freeShifts, overVacation }),
   reject: (id: number, comment: string) => post(`/absences/${id}/reject`, { comment }),
   freeShifts: (id: number) => post(`/absences/${id}/free-shifts`),
 }

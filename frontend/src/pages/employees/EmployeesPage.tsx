@@ -42,7 +42,7 @@ export default function EmployeesPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Empleados</h1>
-        <Link to="/employees/new" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
+        <Link to="/employees/new" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 max-sm:py-3">
           Cargar empleado a mano
         </Link>
       </div>

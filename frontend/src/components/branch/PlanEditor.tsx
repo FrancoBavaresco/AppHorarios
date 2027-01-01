@@ -27,7 +27,7 @@ export function planProblem(plan: OpeningPlan): string | null {
 /** Horario habitual y temporadas. Lo usan la sucursal, los predefinidos y la planilla. */
 export function PlanEditor({ id, plan, specials, onChange }: { id: string; plan: OpeningPlan; specials?: OpeningSeason[]; onChange: (p: OpeningPlan) => void }) {
   const box = 'space-y-3 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm sm:p-6'
-  const current = openingOn(withSpecials(plan, specials), todayIso()).week // el horario que rige hoy, para no editar el equivocado
+  const current = openingOn(withSpecials(plan, specials), todayIso())?.week ?? plan.week // el horario que rige hoy, para no editar el equivocado
   const setSeason = (i: number, change: Partial<OpeningSeason>) =>
     onChange({ ...plan, seasons: plan.seasons.map((s, n) => (n === i ? { ...s, ...change } : s)) })
 

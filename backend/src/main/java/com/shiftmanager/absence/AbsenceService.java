@@ -48,10 +48,12 @@ public class AbsenceService {
     private final AuditService audit;
     private final NotificationService notifications;
     private final ApplicationEventPublisher events;
+    private final com.shiftmanager.vacation.VacationRequestRepository vacations;
 
     public AbsenceService(AbsenceRepository absences, MembershipRepository memberships, BranchService branches, ShiftRepository shifts,
                           UserRepository users, SchedulingSupport support, AuditService audit, NotificationService notifications,
-                          ApplicationEventPublisher events) {
+                          ApplicationEventPublisher events, com.shiftmanager.vacation.VacationRequestRepository vacations) {
+        this.vacations = vacations;
         this.absences = absences;
         this.memberships = memberships;
         this.branches = branches;
@@ -120,6 +122,7 @@ public class AbsenceService {
         if (m.getRole().manages()) throw new ConflictException("Los encargados no tienen horario: no se les registran ausencias.");
         checkNoShow(cu, req.kind(), req.endsOn());
         checkRange(m, req.startsOn(), req.endsOn(), null);
+        overVacation(cu, m, req.startsOn(), req.endsOn(), req.overVacation());
         Absence a = absences.save(new Absence(m, branches.branchOn(m.getId(), req.startsOn()), req.kind(), req.startsOn(), req.endsOn(),
                 blankToNull(req.note()), Status.CONFIRMED, cu.userId()));
         int freed = req.freeShifts() ? free(cu, a) : 0;
@@ -135,6 +138,7 @@ public class AbsenceService {
         if (a.getStatus() != Status.CONFIRMED) throw new ConflictException("Solo se corrigen ausencias confirmadas.");
         checkNoShow(cu, req.kind(), req.endsOn());
         checkRange(a.getMembership(), req.startsOn(), req.endsOn(), id);
+        overVacation(cu, a.getMembership(), req.startsOn(), req.endsOn(), req.overVacation());
         String before = when(a);
         a.update(branches.branchOn(a.getMembership().getId(), req.startsOn()), req.kind(), req.startsOn(), req.endsOn(), blankToNull(req.note()));
         absences.flush();
@@ -150,10 +154,11 @@ public class AbsenceService {
     }
 
     @Transactional
-    public AbsenceResponse review(CurrentUser cu, Long id, boolean confirm, String comment, boolean freeShifts) {
+    public AbsenceResponse review(CurrentUser cu, Long id, boolean confirm, String comment, boolean freeShifts, boolean overVacation) {
         Absence a = find(cu, id);
         if (a.getStatus() != Status.REPORTED) throw new ConflictException("El aviso ya fue resuelto.");
         if (confirm && !a.getMembership().isActive()) throw new ConflictException("La persona está dada de baja.");
+        if (confirm) overVacation(cu, a.getMembership(), a.getStartsOn(), a.getEndsOn(), overVacation);
         a.review(confirm, cu.userId(), blankToNull(comment));
         int freed = confirm && freeShifts ? free(cu, a) : 0;
         Map<String, Object> d = withFreed(details(a), freed);
@@ -204,6 +209,19 @@ public class AbsenceService {
             throw new ConflictException("Ya hay una ausencia " + (o.getStatus() == Status.REPORTED ? "avisada" : "registrada")
                     + " en esas fechas: " + when(o).toLowerCase(Locale.ROOT) + ".");
         });
+    }
+
+    /** Un día no puede ser ausencia y vacaciones a la vez: si el encargado lo acepta, esos días dejan de ser vacaciones. */
+    private void overVacation(CurrentUser cu, Membership m, LocalDate from, LocalDate to, boolean accepted) {
+        memberships.lock(m.getId());
+        var taken = vacations.findApproved(List.of(m.getId()), from, to);
+        if (taken.isEmpty()) return;
+        if (!accepted) {
+            var v = taken.getFirst();
+            throw new ConflictException(name(m) + " tiene vacaciones aprobadas del " + v.getStartsOn().format(D) + " al " + v.getEndsOn().format(D)
+                    + ". Si registrás la ausencia, los días que coinciden dejan de contar como vacaciones; el resto se mantiene.", "ON_VACATION");
+        }
+        events.publishEvent(new AbsenceOverVacation(cu, m.getId(), from, to));
     }
 
     private void checkNoShow(CurrentUser cu, Kind kind, LocalDate to) {

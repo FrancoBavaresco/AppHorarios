@@ -27,12 +27,15 @@ export class ApiError extends Error {
   fieldErrors: Record<string, string>
   /** Google identificó a la persona pero falta su contraseña (428). */
   passwordNeed: PasswordNeed | null
+  /** Motivo de un 409 al que la pantalla le ofrece una salida (p. ej. ON_VACATION). */
+  code: string | null
 
-  constructor(status: number, message: string, fieldErrors: Record<string, string> = {}, passwordNeed: PasswordNeed | null = null) {
+  constructor(status: number, message: string, fieldErrors: Record<string, string> = {}, passwordNeed: PasswordNeed | null = null, code: string | null = null) {
     super(message)
     this.status = status
     this.fieldErrors = fieldErrors
     this.passwordNeed = passwordNeed
+    this.code = code
   }
 }
 
@@ -54,13 +57,15 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
     let detail = res.status === 413 ? 'El archivo es demasiado grande.' : 'Ocurrió un error inesperado.'
     let errors: Record<string, string> = {}
     let need: PasswordNeed | null = null
+    let code: string | null = null
     try {
       const body = await res.json()
       detail = body.detail ?? detail
       errors = body.errors ?? {}
+      code = body.code ?? null
       if (body.passwordStep) need = { step: body.passwordStep, email: body.email }
     } catch { /* respuesta sin cuerpo JSON */ }
-    throw new ApiError(res.status, detail, errors, need)
+    throw new ApiError(res.status, detail, errors, need, code)
   }
   return res
 }

@@ -51,7 +51,7 @@ export default function SwapCard({ swap: w, onChange }: { swap: Swap; onChange: 
     }
   }
 
-  const btn = 'rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-50'
+  const btn = 'rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-50 max-sm:min-h-11'
   return (
     <div className="space-y-3 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">

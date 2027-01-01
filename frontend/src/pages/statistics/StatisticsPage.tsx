@@ -128,7 +128,7 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
                  className={`${selectCls} max-sm:w-full`} />
         )}
         <button onClick={exportExcel} disabled={exporting}
-                className="ml-auto rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
+                className="ml-auto rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium hover:bg-slate-50 max-sm:min-h-11 disabled:opacity-50">
           {exporting ? 'Exportando…' : 'Informe mensual (Excel)'}
         </button>
         <DownloadButton label="Informe mensual (PDF)" download={() => statisticsApi.exportCompanyPdf(month.year, month.month, branchId || undefined)} />

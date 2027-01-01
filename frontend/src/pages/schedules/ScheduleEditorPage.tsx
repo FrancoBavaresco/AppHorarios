@@ -286,17 +286,17 @@ export default function ScheduleEditorPage() {
         <div className="flex rounded-lg border border-slate-300 bg-surface p-0.5 text-sm" role="tablist" aria-label="Vista">
           {(['month', 'week'] as const).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-                    className={`rounded-md px-3 py-2 sm:py-1 ${view === v ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
+                    className={`rounded-md px-3 py-2 sm:py-1 max-sm:min-h-11 ${view === v ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
               {v === 'month' ? 'Mes' : 'Semana'}
             </button>
           ))}
         </div>
         {view === 'week' && (
           <div className="flex items-center gap-1 text-sm">
-            <button className="rounded-md border border-slate-300 bg-surface px-3 py-2 sm:px-2 sm:py-1 disabled:opacity-40" aria-label="Semana anterior"
+            <button className="rounded-md border border-slate-300 bg-surface px-3 py-2 sm:px-2 sm:py-1 max-sm:min-h-11 max-sm:min-w-11 disabled:opacity-40" aria-label="Semana anterior"
                     disabled={week <= first} onClick={() => setWeekStart(addDays(week, -7))}>‹</button>
             <span className="px-1">{shortDate(week)} – {shortDate(addDays(week, 6))}</span>
-            <button className="rounded-md border border-slate-300 bg-surface px-3 py-2 sm:px-2 sm:py-1 disabled:opacity-40" aria-label="Semana siguiente"
+            <button className="rounded-md border border-slate-300 bg-surface px-3 py-2 sm:px-2 sm:py-1 max-sm:min-h-11 max-sm:min-w-11 disabled:opacity-40" aria-label="Semana siguiente"
                     disabled={addDays(week, 7) > last} onClick={() => setWeekStart(addDays(week, 7))}>›</button>
           </div>
         )}

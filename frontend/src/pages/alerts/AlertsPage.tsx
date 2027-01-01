@@ -44,10 +44,10 @@ export default function AlertsPage() {
         </div>
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Mes anterior" onClick={() => setYm(shiftMonth(ym.year, ym.month, -1))}
-                  className="rounded-md border border-slate-300 px-2.5 py-1 text-slate-600 hover:bg-slate-100">‹</button>
+                  className="rounded-md border border-slate-300 px-2.5 py-1 text-slate-600 hover:bg-slate-100 max-sm:min-h-11 max-sm:min-w-11">‹</button>
           <span className="min-w-36 text-center font-semibold">{monthLabel(ym.year, ym.month)}</span>
           <button type="button" aria-label="Mes siguiente" onClick={() => setYm(shiftMonth(ym.year, ym.month, 1))}
-                  className="rounded-md border border-slate-300 px-2.5 py-1 text-slate-600 hover:bg-slate-100">›</button>
+                  className="rounded-md border border-slate-300 px-2.5 py-1 text-slate-600 hover:bg-slate-100 max-sm:min-h-11 max-sm:min-w-11">›</button>
           {!isCurrent && <button type="button" onClick={() => setYm(current)} className="text-sm font-medium link">Este mes</button>}
         </div>
       </div>
@@ -76,7 +76,7 @@ export default function AlertsPage() {
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por sucursal">
                   {[{ id: null as number | null, name: 'Todas', n: total }, ...branches.map((b) => ({ id: b.branchId as number | null, name: b.branchName, n: b.issues.length }))].map((o) => (
                     <button key={o.id ?? 'all'} type="button" onClick={() => setBranch(o.id)} aria-pressed={branch === o.id}
-                            className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${branch === o.id ? 'bg-indigo-600 text-white ring-indigo-600' : 'text-slate-600 ring-slate-300 hover:bg-slate-50'}`}>
+                            className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 max-sm:min-h-10 max-sm:px-3 ${branch === o.id ? 'bg-indigo-600 text-white ring-indigo-600' : 'text-slate-600 ring-slate-300 hover:bg-slate-50'}`}>
                       {o.name} ({o.n})
                     </button>
                   ))}

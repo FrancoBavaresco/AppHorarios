@@ -6,6 +6,7 @@ import { formatDate, formatDateTime } from '../../utils/format'
 import { confirmAction } from '../confirm'
 import { Alert } from '../ui'
 import AbsenceDialog from './AbsenceDialog'
+import { savingOverVacation } from './overVacation'
 
 const STATUS: Record<AbsenceStatus, { label: string; cls: string }> = {
   REPORTED: { label: 'Sin confirmar', cls: 'bg-amber-50 text-amber-800 ring-amber-200' },
@@ -83,7 +84,7 @@ export default function AbsenceItem({ a, manager, onChange }: { a: Absence; mana
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder="Comentario (opcional)" aria-label="Comentario (opcional)"
                  className="min-w-48 flex-1 rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm max-sm:min-h-11" />
-          <button type="button" disabled={busy} onClick={() => run(() => absencesApi.confirm(a.id, comment, freeShifts && a.shiftsInRange > 0))}
+          <button type="button" disabled={busy} onClick={() => run(() => savingOverVacation((over) => absencesApi.confirm(a.id, comment, freeShifts && a.shiftsInRange > 0, over)))}
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 max-sm:min-h-11">Confirmar</button>
           <button type="button" disabled={busy} onClick={() => run(() => absencesApi.reject(a.id, comment))}
                   className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 max-sm:min-h-11">No aceptar</button>
