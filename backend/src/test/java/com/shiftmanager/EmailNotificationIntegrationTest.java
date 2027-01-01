@@ -239,7 +239,11 @@ class EmailNotificationIntegrationTest {
     void shiftRemindersAreSentOnceBeforeTheShiftAndAgainIfItChanges() throws Exception {
         long s = shift(anaId, 3, "06:00", "14:00");
         shift(betoId, 4, "06:00", "14:00");
+        shift(betoId, 3, "06:00", "14:00");
         call(post("/api/schedules/" + schedule + "/publish"), mgr, "{}").andExpect(status().isOk());
+        // Beto no va el 3 pero conserva el turno: no se le recuerda
+        call(post("/api/absences"), mgr, "{\"membershipId\":%d,\"kind\":\"SICK\",\"startsOn\":\"%s\",\"endsOn\":\"%s\"}"
+                .formatted(betoId, prev.atDay(3), prev.atDay(3))).andExpect(status().isCreated());
 
         Instant evening = prev.atDay(2).atTime(20, 0).atZone(ZONE).toInstant();
         int sent = reminders.sendDue(evening);

@@ -92,12 +92,16 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             """)
     LocalDate lastPublishedWorkDate(Long membershipId, LocalDate before);
 
-    /** Turnos publicados de personas activas que empiezan en (from, to] y todavía no se recordaron. */
+    /** Turnos publicados de personas activas que empiezan en (from, to] y todavía no se recordaron (sin ausentes ni de vacaciones). */
     @Query("""
             select s from Shift s join fetch s.membership m join fetch m.user u
             where s.dayOff = false and s.reminderSentAt is null
               and s.status <> com.shiftmanager.scheduling.Shift.Status.CANCELLED
               and s.startsAt > :from and s.startsAt <= :to and m.active = true and u.active = true
+              and not exists (select 1 from Absence a where a.membership = m and s.workDate between a.startsOn and a.endsOn
+                  and a.status = com.shiftmanager.absence.Absence.Status.CONFIRMED)
+              and not exists (select 1 from VacationRequest v where v.membership = m and s.workDate between v.startsOn and v.endsOn
+                  and v.status = com.shiftmanager.vacation.VacationRequest.Status.APPROVED)
               and s.scheduleId in (select sc.id from Schedule sc where sc.status = com.shiftmanager.scheduling.Schedule.Status.PUBLISHED)
             order by s.startsAt
             """)
