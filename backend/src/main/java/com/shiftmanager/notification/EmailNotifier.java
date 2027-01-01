@@ -32,6 +32,9 @@ public class EmailNotifier {
     /** Enlace para restablecer la contraseña (lo pide el soporte de la plataforma). */
     public record PasswordResetIssued(String email, String firstName, String url, long minutes) {}
 
+    /** Enlace para confirmar que el correo es de la persona. */
+    public record EmailVerificationIssued(String email, String url) {}
+
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final Mailer mailer;
@@ -55,8 +58,8 @@ public class EmailNotifier {
         String company = companies.findById(e.companyId()).map(Company::getName).orElse("Shift Manager");
         String link = base() + path(e.entityType());
         for (User u : users.findAllById(e.userIds())) {
-            // Solo personas con cuenta creada, que quieren avisos y siguen activas en esa empresa
-            if (!u.isActive() || !u.hasAccount() || !u.isEmailNotifications()) continue;
+            // Solo personas con cuenta creada y correo confirmado, que quieren avisos y siguen activas en esa empresa
+            if (!u.isActive() || !u.hasAccount() || !u.isEmailVerified() || !u.isEmailNotifications()) continue;
             if (memberships.findActive(u.getId(), e.companyId()).isEmpty()) continue;
             mailer.sendAsync(MailTemplates.notification(u.getEmail(), u.getFirstName(), company, e.title(), e.body(), link));
         }
@@ -71,6 +74,11 @@ public class EmailNotifier {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void on(PasswordResetIssued e) {
         mailer.sendAsync(MailTemplates.passwordReset(e.email(), e.firstName(), e.url(), e.minutes()));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void on(EmailVerificationIssued e) {
+        mailer.sendAsync(MailTemplates.verifyEmail(e.email(), e.url()));
     }
 
     private String base() {

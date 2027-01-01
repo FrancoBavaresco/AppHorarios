@@ -64,7 +64,7 @@ public class AdminSupportService {
         requireMail();
         int count = employees.resendExpiredInvitations(companyId, adminUserId);
         audit.record(null, adminUserId, "ADMIN_INVITATIONS_RESENT", "Company", companyId, Map.of("company", name, "count", count));
-        return new ActionResult(count, count == 0 ? "No había invitaciones vencidas."
+        return new ActionResult(count, count == 0 ? "No se reenvió ninguna: no hay vencidas, el dueño todavía no confirmó su correo o se llegó al tope de hoy."
                 : count == 1 ? "Se reenvió 1 invitación por correo." : "Se reenviaron " + count + " invitaciones por correo.");
     }
 

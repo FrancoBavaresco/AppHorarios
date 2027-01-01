@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Notificaciones por correo: invitaciones, copia de las notificaciones de la app, preferencia y recordatorios. */
-@SpringBootTest
+@SpringBootTest(properties = "app.mail-limits.invites-per-company-day=4")
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, EmailNotificationIntegrationTest.MailConfig.class})
 class EmailNotificationIntegrationTest {
@@ -113,22 +113,93 @@ class EmailNotificationIntegrationTest {
         JsonNode c = body(call(post("/api/employees"), mgr, """
             {"firstName":"%s","lastName":"Test","email":"%s","work":{"weeklyHours":40}}""".formatted(first, mail))
                 .andExpect(jsonPath("$.invitation.emailed").value(true)));
-        String url = c.get("invitation").get("inviteUrl").asString();
+        String shared = c.get("invitation").get("inviteUrl").asString();
         assertThat(mailsTo(mail, 1)).singleElement().satisfies(m -> {
             assertThat(m.subject()).isEqualTo("Invitación de " + company + " a Shift Manager");
-            assertThat(m.text()).contains("Hola " + first, "Eva Encargada te invitó", url);
+            assertThat(m.text()).contains("Hola " + first, "Eva Encargada te invitó").doesNotContain(shared); // el del correo es otro
         });
+        String url = link(mailsTo(mail, 1).getFirst(), "invite");
         String token = body(call(post("/api/invitations/" + url.substring(url.lastIndexOf('/') + 1) + "/accept"), null,
                 "{\"password\":\"empleado123\"}")).get("accessToken").asString();
         return new String[]{token, c.get("employee").get("id").asString(), mail};
     }
 
+    private static String link(Sent m, String page) {
+        var x = java.util.regex.Pattern.compile("\\S+/" + page + "/[A-Za-z0-9_-]+").matcher(m.text());
+        assertThat(x.find()).isTrue();
+        return x.group();
+    }
+
+    private static String token(String url) { return url.substring(url.lastIndexOf('/') + 1); }
+
+    private String register(String name, String mail) throws Exception {
+        return body(call(post("/api/auth/register"), null, """
+            {"companyName":"%s","timeZone":"America/Argentina/Buenos_Aires","firstName":"Eva","lastName":"Encargada",
+             "email":"%s","password":"secreta123"}""".formatted(name, mail)).andExpect(status().isCreated())).get("accessToken").asString();
+    }
+
+    private void confirm(String mail) throws Exception {
+        call(post("/api/auth/verify-email/" + token(link(mailsTo(mail, 1).getFirst(), "verify"))), null, null).andExpect(status().isNoContent());
+    }
+
+    private String invite(String who, String mail) throws Exception {
+        return body(call(post("/api/employees"), who, "{\"firstName\":\"Zoe\",\"lastName\":\"T\",\"email\":\"%s\"}".formatted(mail))
+                .andExpect(status().isCreated())).get("invitation").toString();
+    }
+
+    @Test
+    void invitationsAreNotEmailedUntilTheOwnerConfirmsTheirAddress() throws Exception {
+        String mail = email("nueva"), zoe = email("zoe"), yan = email("yan");
+        String who = register("Nueva", mail);
+        call(get("/api/me"), who, null).andExpect(jsonPath("$.verifyEmail").value(true));
+        Sent verify = mailsTo(mail, 1).getFirst();
+        assertThat(verify.text()).doesNotContain("Eva"); // el nombre lo escribió alguien que puede no ser quien lo recibe
+        String shared = json.readTree(invite(who, zoe)).get("inviteUrl").asString();
+        assertThat(invite(who, email("otra"))).contains("\"emailed\":false", "OWNER_UNVERIFIED");
+        call(post("/api/account/verify-email"), who, null).andExpect(jsonPath("$.sent").value(false)); // recién se mandó
+
+        call(post("/api/auth/verify-email/inventado"), null, null).andExpect(status().isNotFound());
+        confirm(mail);
+        call(get("/api/me"), who, null).andExpect(jsonPath("$.verifyEmail").value(false));
+        assertThat(invite(who, yan)).contains("\"emailed\":true");
+        assertThat(mailsTo(yan, 1)).hasSize(1);
+
+        // Aceptar con el enlace compartido a mano no prueba el correo: recibe el pedido de confirmarlo y ningún aviso hasta hacerlo
+        String zoeT = body(call(post("/api/invitations/" + token(shared) + "/accept"), null, "{\"password\":\"empleado123\"}"))
+                .get("accessToken").asString();
+        assertThat(mailsTo(zoe, 1)).singleElement().satisfies(m -> assertThat(m.subject()).startsWith("Confirmá tu correo"));
+        call(get("/api/me"), zoeT, null).andExpect(jsonPath("$.verifyEmail").value(true));
+        confirm(zoe);
+        call(get("/api/me"), zoeT, null).andExpect(jsonPath("$.verifyEmail").value(false));
+        call(get("/api/me"), ana, null).andExpect(jsonPath("$.verifyEmail").value(false)); // aceptó con el enlace del correo
+    }
+
+    @Test
+    void emailsToUnconfirmedAddressesHaveDailyLimits() throws Exception {
+        // Tope por empresa (4 en esta clase; Ana y Beto ya usaron 2), aunque lleguen a la vez
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            var all = new java.util.ArrayList<java.util.concurrent.Future<String>>();
+            for (int i = 0; i < 5; i++) all.add(pool.submit(() -> invite(mgr, email("lote"))));
+            int sent = 0, limited = 0;
+            for (var f : all) { if (f.get().contains("\"emailed\":true")) sent++; else if (f.get().contains("DAILY_LIMIT")) limited++; }
+            assertThat(sent).isEqualTo(2);
+            assertThat(limited).isEqualTo(3);
+        }
+        // Tope por dirección, aunque la inviten empresas distintas
+        String victim = email("victima");
+        for (int i = 0; i < 4; i++) {
+            String mail = email("emp" + i), who = register("Empresa " + i, mail);
+            confirm(mail);
+            assertThat(invite(who, victim)).contains(i < 3 ? "\"emailed\":true" : "DAILY_LIMIT");
+        }
+    }
+
     @BeforeEach
     void setUp() throws Exception {
         company = "Correo " + UUID.randomUUID().toString().substring(0, 6);
-        mgr = body(call(post("/api/auth/register"), null, """
-            {"companyName":"%s","timeZone":"America/Argentina/Buenos_Aires","firstName":"Eva","lastName":"Encargada",
-             "email":"%s","password":"secreta123"}""".formatted(company, email("mgr")))).get("accessToken").asString();
+        String mgrEmail = email("mgr");
+        mgr = register(company, mgrEmail);
+        confirm(mgrEmail);
         String[] a = hire("Ana"), b = hire("Beto");
         ana = a[0]; anaId = Long.parseLong(a[1]); anaEmail = a[2];
         beto = b[0]; betoId = Long.parseLong(b[1]); betoEmail = b[2];

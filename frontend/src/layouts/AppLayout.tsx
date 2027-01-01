@@ -5,6 +5,7 @@ import { Icon } from '../components/dashboard/icons'
 import ErrorBoundary from '../components/ErrorBoundary'
 import NotificationBell from '../components/NotificationBell'
 import ThemeToggle from '../components/ThemeToggle'
+import VerifyEmailNote from '../components/VerifyEmailNote'
 import { Modal } from '../components/ui'
 import { manages } from '../types/auth'
 import { useInstall } from '../utils/install'
@@ -184,6 +185,7 @@ export default function AppLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
+        <VerifyEmailNote />
         {/* Al cambiar de empresa se monta todo de nuevo: ninguna pantalla queda con datos de la anterior */}
         <Fragment key={me.companyId}><ErrorBoundary key={pathname}><Outlet /></ErrorBoundary></Fragment>
       </main>

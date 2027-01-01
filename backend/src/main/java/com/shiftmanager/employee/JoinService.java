@@ -71,11 +71,13 @@ public class JoinService {
     private final AuditService audit;
     private final PasswordEncoder encoder;
     private final AppProperties props;
+    private final com.shiftmanager.auth.EmailVerificationService verification;
 
     public JoinService(CompanyRepository companies, UserRepository users, MembershipRepository memberships,
                        JoinRequestRepository requests, EmployeeService employees, AuthService auth,
                        GoogleTokenVerifier google, NotificationService notifications, AuditService audit,
-                       PasswordEncoder encoder, AppProperties props) {
+                       PasswordEncoder encoder, AppProperties props, com.shiftmanager.auth.EmailVerificationService verification) {
+        this.verification = verification;
         this.companies = companies;
         this.users = users;
         this.memberships = memberships;
@@ -130,6 +132,7 @@ public class JoinService {
         User user = users.findByEmail(email).orElse(null);
         if (user == null) {
             user = users.save(new User(email, encoder.encode(req.password()), req.firstName(), req.lastName()));
+            verification.send(user);
         } else if (!user.hasAccount()) {
             // Invitada a mano y todavía sin cuenta: no se puede reclamar el correo sin probar que es suyo.
             throw new ConflictException("Ese correo tiene una invitación pendiente: usá el enlace que te mandó tu encargado"

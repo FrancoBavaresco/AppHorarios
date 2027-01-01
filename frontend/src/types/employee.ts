@@ -35,6 +35,7 @@ export interface InvitationLink {
   inviteUrl: string
   /** Además se envió por correo (el servidor tiene el correo configurado). */
   emailed: boolean
+  notEmailed: 'MAIL_OFF' | 'OWNER_UNVERIFIED' | 'DAILY_LIMIT' | null
   expiresAt: string
 }
 

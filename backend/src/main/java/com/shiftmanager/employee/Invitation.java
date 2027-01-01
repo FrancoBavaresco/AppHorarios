@@ -21,6 +21,10 @@ public class Invitation {
     @Column(name = "token_hash", nullable = false, unique = true)
     private String tokenHash;
 
+    /** Del enlace que va por correo (NULL = no se mandó): aceptar con ese prueba que el correo es de la persona. */
+    @Column(name = "mail_token_hash", unique = true)
+    private String mailTokenHash;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -46,6 +50,9 @@ public class Invitation {
         this.expiresAt = expiresAt;
         this.createdBy = createdBy;
     }
+
+    public void setMailTokenHash(String hash) { this.mailTokenHash = hash; }
+    public boolean isMailToken(String hash) { return hash.equals(mailTokenHash); }
 
     public boolean isUsable(Instant now) {
         return acceptedAt == null && revokedAt == null && now.isBefore(expiresAt);

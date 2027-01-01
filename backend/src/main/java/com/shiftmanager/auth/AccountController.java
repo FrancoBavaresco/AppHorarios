@@ -20,8 +20,11 @@ public class AccountController {
     private final AccountService account;
     private final CurrentUserProvider currentUser;
     private final LoginThrottle throttle;
+    private final EmailVerificationService verification;
 
-    public AccountController(AccountService account, CurrentUserProvider currentUser, LoginThrottle throttle) {
+    public AccountController(AccountService account, CurrentUserProvider currentUser, LoginThrottle throttle,
+                             EmailVerificationService verification) {
+        this.verification = verification;
         this.account = account;
         this.currentUser = currentUser;
         this.throttle = throttle;
@@ -35,6 +38,12 @@ public class AccountController {
     @PutMapping
     public AccountResponse update(@Valid @RequestBody AccountRequest req) {
         return account.update(currentUser.get(), req);
+    }
+
+    /** Otro enlace para confirmar el correo propio. */
+    @PostMapping("/verify-email")
+    public VerificationSent verifyEmail() {
+        return new VerificationSent(verification.resend(currentUser.get()));
     }
 
     /** Devuelve una sesión nueva: las anteriores, incluida la de este dispositivo, dejan de valer. */

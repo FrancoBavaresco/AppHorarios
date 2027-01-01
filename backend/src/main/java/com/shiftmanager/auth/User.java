@@ -39,6 +39,16 @@ public class User extends AuditedEntity {
     @Column(name = "sessions_valid_from")
     private Instant sessionsValidFrom;
 
+    /** NULL = nadie probó que el correo sea de esta persona (ver EmailVerificationService). */
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
+    @Column(name = "email_token_hash")
+    private String emailTokenHash;
+
+    @Column(name = "email_token_sent_at")
+    private Instant emailTokenSentAt;
+
     protected User() {}
 
     public User(String email, String passwordHash, String firstName, String lastName) {
@@ -66,6 +76,13 @@ public class User extends AuditedEntity {
     public boolean hasAccount() { return passwordHash != null || googleSubject != null; }
     public String getGoogleSubject() { return googleSubject; }
     public void linkGoogle(String subject) { this.googleSubject = subject; }
+    public boolean isEmailVerified() { return emailVerifiedAt != null; }
+    public void verifyEmail(Instant now) { if (emailVerifiedAt == null) this.emailVerifiedAt = now; }
+    public boolean emailTokenSentAfter(Instant t) { return emailTokenSentAt != null && emailTokenSentAt.isAfter(t); }
+    public void issueEmailToken(String hash, Instant now) {
+        this.emailTokenHash = hash;
+        this.emailTokenSentAt = now;
+    }
     public boolean isEmailNotifications() { return emailNotifications; }
     public void setEmailNotifications(boolean emailNotifications) { this.emailNotifications = emailNotifications; }
     public void setName(String firstName, String lastName) {

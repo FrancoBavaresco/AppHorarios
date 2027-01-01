@@ -9,6 +9,11 @@ La app manda por correo:
 Cada persona puede apagar los avisos por correo desde la campana de notificaciones. Sin correo configurado,
 todo sigue funcionando con las notificaciones dentro de la app.
 
+**Confirmar el correo y topes.** Quien se registra con contraseña recibe un enlace para confirmar su correo (con Google ya
+queda confirmado). Mientras el dueño no lo confirme, las invitaciones de su empresa no salen por correo: la app muestra el
+enlace para compartirlo a mano. Los avisos solo van a correos confirmados. Además hay topes diarios (`MAIL_*` y
+`REGISTER_MAX_PER_HOUR` en `.env.example`).
+
 ## 1. Conseguir un SMTP gratuito
 
 **Opción A — Brevo (recomendada, sin tarjeta, 300 correos por día)**

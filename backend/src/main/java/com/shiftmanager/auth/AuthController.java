@@ -15,8 +15,11 @@ public class AuthController {
     private final CurrentUserProvider currentUser;
     private final LoginThrottle throttle;
     private final PasswordResetService resets;
+    private final EmailVerificationService verification;
 
-    public AuthController(AuthService auth, CurrentUserProvider currentUser, LoginThrottle throttle, PasswordResetService resets) {
+    public AuthController(AuthService auth, CurrentUserProvider currentUser, LoginThrottle throttle, PasswordResetService resets,
+                          EmailVerificationService verification) {
+        this.verification = verification;
         this.resets = resets;
         this.auth = auth;
         this.currentUser = currentUser;
@@ -61,6 +64,13 @@ public class AuthController {
     @PostMapping("/auth/refresh")
     public TokenResponse refresh() {
         return auth.refresh(currentUser.get(), currentUser.remembered());
+    }
+
+    /** Confirmar el correo con el enlace que llegó (su token es la credencial; no abre sesión). */
+    @PostMapping("/auth/verify-email/{token}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyEmail(@PathVariable String token) {
+        verification.confirm(token);
     }
 
     @GetMapping("/me")

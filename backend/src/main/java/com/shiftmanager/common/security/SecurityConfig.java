@@ -41,7 +41,7 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/google",
-                        "/api/auth/register/google").permitAll()
+                        "/api/auth/register/google", "/api/auth/verify-email/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/admin/auth/login").permitAll()
                 .requestMatchers("/api/auth/password-reset", "/api/auth/password-reset/*").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("PLATFORM_ADMIN")
