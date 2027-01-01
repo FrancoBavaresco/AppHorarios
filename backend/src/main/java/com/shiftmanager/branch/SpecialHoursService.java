@@ -61,9 +61,13 @@ public class SpecialHoursService {
     private SpecialHoursResponse save(CurrentUser cu, SpecialHours x, SpecialHoursRequest req, String action) {
         specials.findByCompanyIdAndNameIgnoreCase(cu.companyId(), req.name().trim())
                 .filter(o -> !o.getId().equals(x.getId()))
-                .ifPresent(o -> { throw new ConflictException("Ya existe una temporada o festivo con ese nombre."); });
-        if (req.kind() == SpecialHours.Kind.SEASON ? req.dates().size() != 1 : req.dates().stream().anyMatch(d -> !d.from().equals(d.to()))) {
+                .ifPresent(o -> { throw new ConflictException("Ya hay una temporada, festivo o cierre con ese nombre."); });
+        boolean closed = req.kind() == SpecialHours.Kind.CLOSED;
+        if (!closed && (req.kind() == SpecialHours.Kind.SEASON ? req.dates().size() != 1 : req.dates().stream().anyMatch(d -> !d.from().equals(d.to())))) {
             throw new InvalidRequestException("Una temporada lleva un período; un festivo, días sueltos.");
+        }
+        if (closed && req.week().stream().anyMatch(java.util.Objects::nonNull)) {
+            throw new InvalidRequestException("Un cierre no lleva horario.");
         }
         List<Long> ids = req.branchIds() == null ? null : req.branchIds().stream().distinct().toList();
         if (ids != null) {
@@ -71,8 +75,8 @@ public class SpecialHoursService {
                 branches.findByIdAndCompanyId(id, cu.companyId()).orElseThrow(() -> new NotFoundException("Sucursal no encontrada"));
             }
         }
-        x.update(req.name(), req.kind(), req.dates(), req.week(), ids);
-        x.seasons().forEach(Season::check);
+        x.update(req.name(), req.kind(), req.dates(), req.week(), ids, req.year());
+        x.seasons().forEach(closed ? Season::checkDates : Season::check);
         specials.save(x);
         record(cu, action, x);
         refresh(cu);

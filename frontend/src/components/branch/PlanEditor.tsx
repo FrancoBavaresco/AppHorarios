@@ -88,9 +88,9 @@ export function SpecialsNote({ specials = [] }: { specials?: OpeningSeason[] }) 
     <p className="text-sm text-slate-600">
       {specials.length > 0 && <>Además rige: {[...new Set(specials.map((s) => s.name))].map((name) => {
         const same = specials.filter((s) => s.name === name)
-        return `${name} (${datesLabel(same)}), ${weekSummary(same[0].week).replace('todos los días ', '')}`
+        return `${name} (${datesLabel(same)}${same[0].year ? `, solo ${same[0].year}` : ''}), ${weekSummary(same[0].week).replace('todos los días ', '')}`
       }).join(' · ')}. </>}
-      Las temporadas y los festivos de toda la empresa se cargan en <Link to="/templates" className="link">Plantillas</Link>.
+      Las temporadas, los festivos y los días cerrados de toda la empresa se cargan en <Link to="/templates" className="link">Plantillas</Link>.
     </p>
   )
 }

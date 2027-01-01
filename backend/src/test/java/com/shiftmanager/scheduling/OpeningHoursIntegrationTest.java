@@ -191,6 +191,40 @@ class OpeningHoursIntegrationTest {
         shift(mgr, b, y + "-12-31", "13:00", "21:00").andExpect(status().isCreated());
     }
 
+    /** Días cerrados: varios seguidos, de un solo año, y mandan aunque haya un festivo en el medio. */
+    @Test
+    void closedDays() throws Exception {
+        String mgr = register();
+        long main = body(call(get("/api/branches"), mgr, null)).get(0).get("id").asLong();
+        call(put("/api/branches/opening-hours"), mgr, apply(PLAN, main)).andExpect(status().isOk());
+        int y = LocalDate.now().getYear() + 1;
+        long s = schedule(mgr, main, y, 8), later = schedule(mgr, main, y + 1, 8);
+        shift(mgr, s, y + "-08-11", "09:00", "17:00").andExpect(status().isCreated());
+
+        String none = "[null,null,null,null,null,null,null]";
+        String closed = "{\"name\":\"Refacción\",\"kind\":\"CLOSED\",\"dates\":[{\"from\":\"08-10\",\"to\":\"08-15\"}],\"week\":%s,\"branchIds\":null,\"year\":" + y + "}";
+        call(post("/api/special-hours"), mgr, closed.formatted(none)).andExpect(status().isCreated()).andExpect(jsonPath("$.year").value(y));
+        call(post("/api/special-hours"), mgr, "{\"name\":\"Feriado\",\"kind\":\"HOLIDAY\",\"dates\":[{\"from\":\"08-12\",\"to\":\"08-12\"}],\"week\":" + week("09:00", "18:00") + "}")
+                .andExpect(status().isCreated());
+        call(post("/api/special-hours"), mgr, closed.formatted(week("09:00", "18:00")).replace("Refacción", "Otro")).andExpect(status().isBadRequest());
+
+        shift(mgr, s, y + "-08-10", "10:00", "14:00").andExpect(status().isConflict()).andExpect(jsonPath("$.detail")
+                .value("Queda fuera del horario del local: el 10/08 Sucursal principal está cerrada (Refacción)."));
+        shift(mgr, s, y + "-08-12", "10:00", "14:00").andExpect(status().isConflict()); // el festivo no abre un local cerrado
+        shift(mgr, s, y + "-08-16", "10:00", "14:00").andExpect(status().isCreated());
+        shift(mgr, later, (y + 1) + "-08-10", "10:00", "14:00").andExpect(status().isCreated()); // era solo ese año
+
+        // El turno que ya estaba se avisa; los días cerrados no piden personal
+        JsonNode issues = body(call(get("/api/schedules/" + s + "/issues"), mgr, null));
+        List<String> out = new java.util.ArrayList<>(), empty = new java.util.ArrayList<>();
+        issues.forEach(i -> {
+            if (i.get("code").asString().equals("OUT_OF_HOURS")) out.add(i.get("date").asString());
+            if (i.get("code").asString().equals("NO_COVERAGE")) empty.add(i.get("date").asString());
+        });
+        assertThat(out).containsExactly(y + "-08-11");
+        assertThat(empty).doesNotContain(y + "-08-10", y + "-08-12", y + "-08-15").contains(y + "-08-17");
+    }
+
     @Test
     void templatesAndPermissions() throws Exception {
         String mgr = register(), other = register();
