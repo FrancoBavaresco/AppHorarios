@@ -16,7 +16,11 @@
 	}
 
 	# API: solo /api/* llega al backend (Actuator y Swagger quedan internos)
+	# Nada legítimo pasa de 3 MB (logo: 512 KB; fichajes en CSV: 1 millón de letras)
 	handle /api/* {
+		request_body {
+			max_size 3MB
+		}
 		reverse_proxy backend:8080
 	}
 

@@ -22,13 +22,21 @@ export default function PersonalPanel() {
   const [mine, setMine] = useState<Swap[]>([])
   // Próximo turno publicado sin límite de días (para cuando no hay nada en los próximos 30)
   const [later, setLater] = useState<{ next: string | null } | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const navigate = useNavigate()
 
   useEffect(() => {
-    calendarApi.view({ from: today, to: addDays(today, 30), mine: true }).then(setNext).catch(() => {})
+    const fail = () => setFailed(true)
+    calendarApi.view({ from: today, to: addDays(today, 30), mine: true }).then(setNext).catch(fail)
     swapsApi.mine().then(setMine).catch(() => {})
-    calendarApi.around(addDays(today, 1)).then(setLater).catch(() => {})
-  }, [today])
+    calendarApi.around(addDays(today, 1)).then(setLater).catch(fail)
+  }, [today, attempt])
+
+  function retry() {
+    setFailed(false)
+    setAttempt((n) => n + 1)
+  }
 
   const types = new Map((next?.shiftTypes ?? []).map((t) => [t.id, t]))
   const now = new Date()
@@ -40,7 +48,7 @@ export default function PersonalPanel() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <div className="lg:col-span-3"><NextShiftHero view={next} types={types} later={later?.next ?? null} /></div>
+      <div className="lg:col-span-3"><NextShiftHero view={next} types={types} later={later} failed={failed} onRetry={retry} /></div>
       {toAnswer.length > 0 && (
         <Link to="/swaps" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 lg:col-span-3">
           <p className="min-w-0 flex-1 font-semibold">{toAnswer.length === 1 ? 'Un compañero te propone cambiar un turno' : `Te proponen ${toAnswer.length} cambios de turno`}</p>
@@ -49,13 +57,13 @@ export default function PersonalPanel() {
       )}
       <CurrentAbsence />
       <UpcomingVacation />
-      {/* Sin ningún turno publicado, la tarjeta de arriba ya lo dice */}
-      {!(next && later && upcoming.length === 0 && !later.next) && <Card className="lg:col-span-3">
+      {/* Sin ningún turno publicado, o si no se pudo leer, la tarjeta de arriba ya lo dice */}
+      {!(next && later && upcoming.length === 0 && !later.next) && !(failed && upcoming.length === 0) && <Card className="lg:col-span-3">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-semibold">Tus próximos turnos</h2>
           <Link to="/my-schedule" className="text-sm font-medium link">Ver todo mi horario</Link>
         </div>
-        {!next ? <p className="text-sm text-slate-500">Cargando…</p> : upcoming.length === 0 ? (
+        {!next || (upcoming.length === 0 && !later) ? <p className="text-sm text-slate-500">Cargando…</p> : upcoming.length === 0 ? (
           later?.next ? (
             <InfoNote action="Ver en mi horario" onAction={() => navigate('/my-schedule')}>
               No tenés turnos en las próximas dos semanas. El próximo es <strong>{dayPhrase(later.next)}</strong>.
@@ -114,7 +122,9 @@ function dayLabel(iso: string, today: string) {
 }
 
 /** Lo primero que ve el empleado: «Hola, nombre» y su próximo turno publicado (o el que está en curso), con la sucursal. */
-function NextShiftHero({ view, types, later }: { view: CalendarView | null; types: Map<number, ShiftType>; later: string | null }) {
+function NextShiftHero({ view, types, later, failed, onRetry }: {
+  view: CalendarView | null; types: Map<number, ShiftType>; later: { next: string | null } | null; failed: boolean; onRetry: () => void
+}) {
   const { me } = useAuth()
   const now = new Date()
   const today = todayIso()
@@ -127,11 +137,16 @@ function NextShiftHero({ view, types, later }: { view: CalendarView | null; type
       <h1 id="hello" className="text-3xl font-bold sm:text-4xl">Hola, {me?.firstName}</h1>
       <p className="mt-1 text-sm text-white/80">{me?.companyName}</p>
       <div className="mt-5 rounded-xl bg-white/10 p-4">
-        {!view ? <p className="text-white/80">Buscando tu próximo turno…</p> : !shift ? (
-          later && later > addDays(today, 30) ? (
+        {!shift && failed ? (
+          <div role="alert">
+            <p className="text-white/90">No pudimos leer tus turnos. Revisá tu conexión.</p>
+            <button type="button" onClick={onRetry} className="mt-3 min-h-11 rounded-lg bg-white px-4 text-sm font-semibold text-black hover:bg-white/90">Reintentar</button>
+          </div>
+        ) : !view || (!shift && !later) ? <p className="text-white/80">Buscando tu próximo turno…</p> : !shift ? (
+          later?.next && later.next > addDays(today, 30) ? (
             <>
               <p className="text-xs font-semibold uppercase tracking-wide text-white/75">Tu próximo turno</p>
-              <p className="mt-1 text-lg font-semibold">{dayPhrase(later).replace(/^el /, '').replace(/^./, (c) => c.toUpperCase())}</p>
+              <p className="mt-1 text-lg font-semibold">{dayPhrase(later.next).replace(/^el /, '').replace(/^./, (c) => c.toUpperCase())}</p>
               <p className="text-sm text-white/80">No tenés turnos en el próximo mes. <Link to="/my-schedule" className="font-semibold underline">Ver en mi horario</Link></p>
             </>
           ) : (

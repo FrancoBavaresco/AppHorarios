@@ -51,7 +51,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   const res = await fetch(`/api${path}`, { ...init, headers })
   if (res.status === 401 && token) onUnauthorized?.()
   if (!res.ok) {
-    let detail = 'Ocurrió un error inesperado.'
+    let detail = res.status === 413 ? 'El archivo es demasiado grande.' : 'Ocurrió un error inesperado.'
     let errors: Record<string, string> = {}
     let need: PasswordNeed | null = null
     try {

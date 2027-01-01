@@ -140,6 +140,32 @@ class AuditFixesIntegrationTest {
         call(post("/api/overtime/" + own + "/approve"), owner, null).andExpect(status().isOk());
     }
 
+    /** Publicar un horario sin turnos avisaba a todos por nada; vaciar uno ya publicado sí se publica. */
+    @Test
+    void anEmptyScheduleIsNotPublished() throws Exception {
+        Person luz = hire("Luz", "EMPLOYEE");
+        LocalDate month = today.plusMonths(3).withDayOfMonth(1);
+        long sch = schedule(month);
+        call(post("/api/schedules/" + sch + "/publish"), owner, "{}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("no tiene turnos")));
+        call(get("/api/notifications/unread-count"), luz.token(), null).andExpect(jsonPath("$.count").value(0));
+        long id = body(shift(sch, luz.id(), month, "08:00", "12:00").andExpect(status().isCreated())).get("id").asLong();
+        publish(sch);
+        call(delete("/api/schedules/" + sch + "/shifts/" + id), owner, null).andExpect(status().isNoContent());
+        publish(sch);
+    }
+
+    @Test
+    void absurdDatesAreInvalidNotConflicts() throws Exception {
+        String period = "{\"name\":\"Verano\",\"startsOn\":\"%s\",\"endsOn\":\"%s\"}";
+        for (String end : List.of("+99999-01-31", "+999999999-01-31", "2201-01-01", "2027-02-31")) {
+            call(post("/api/vacations/periods"), owner, period.formatted("2027-01-01", end)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("Fecha inválida")));
+        }
+        call(post("/api/vacations/periods"), owner, period.formatted("2027-01-01", "2027-01-31")).andExpect(status().is2xxSuccessful());
+        call(get("/api/overtime?from=-999999999-01-01&to=+999999999-12-31".replace("+", "%2B")), owner, null).andExpect(status().isBadRequest());
+    }
+
     @Test
     void deactivatingFreesFutureShiftsAndVacations() throws Exception {
         Person luz = hire("Luz", "EMPLOYEE"), beto = hire("Beto", "EMPLOYEE");
