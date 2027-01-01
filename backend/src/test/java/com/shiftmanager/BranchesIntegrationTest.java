@@ -252,7 +252,8 @@ class BranchesIntegrationTest {
     @Test
     void copyingFromAnotherBranchCreatesVacantShifts() throws Exception {
         long sMain = schedule(main, 2027, 4), sCentro = schedule(centro, 2027, 4);
-        shift(sMain, ana, "2027-04-05", morning).andExpect(status().isCreated());
+        call(post("/api/schedules/" + sMain + "/shifts"), mgr, "{\"membershipId\":%d,\"workDate\":\"2027-04-05\",\"shiftTypeId\":%d,\"notes\":\"Privada\"}"
+                .formatted(ana, morning)).andExpect(status().isCreated());
         shift(sMain, floater, "2027-04-05", afternoon).andExpect(status().isCreated());
         // a un encargado no se le asignan turnos
         shift(sMain, mgrMember, "2027-04-05", afternoon).andExpect(status().isConflict())
@@ -266,7 +267,7 @@ class BranchesIntegrationTest {
 
         JsonNode detail = body(call(get("/api/schedules/" + sCentro), mgr, null));
         assertThat(detail.get("shifts").size()).isEqualTo(2);
-        detail.get("shifts").forEach(s -> assertThat(s.get("membershipId").isNull()).isTrue());
+        detail.get("shifts").forEach(s -> assertThat(s.get("membershipId").isNull() && s.get("notes").isNull()).isTrue());
         assertThat(codes(body(call(get("/api/schedules/" + sCentro + "/issues"), mgr, null)))).contains("VACANT_SHIFT");
 
         // Asignar la vacante a Beto

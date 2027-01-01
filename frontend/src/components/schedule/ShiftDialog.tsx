@@ -62,6 +62,16 @@ export default function ShiftDialog({ employees, candidates = [], shiftTypes, sh
   const opening = branchOpening && workDate ? openingAt(branchOpening, workDate) : null
   const overnight = !dayOff && start && end && (split ? [start, breakStart, breakEnd, end].some((t, i, a) => i > 0 && t && a[i - 1] && t <= a[i - 1]) : end <= start)
 
+  /** La observación es de quien tiene el turno: al pasarlo a otra persona se quita, y vuelve si se la elige de nuevo. */
+  function pickPerson(id: number | null) {
+    setMembershipId(id)
+    if (id == null) setDayOff(false)
+    const owner = shift?.membershipId
+    if (owner == null || !shift?.notes) return
+    if (id === owner) { if (!notes) setNotes(shift.notes) } else if (notes === shift.notes) setNotes('')
+  }
+  const noteRemoved = !!shift?.notes && shift.membershipId != null && membershipId !== shift.membershipId && !notes
+
   function pickType(id: number | null) {
     setTypeId(id)
     const t = usable.find((x) => x.id === id)
@@ -127,7 +137,7 @@ export default function ShiftDialog({ employees, candidates = [], shiftTypes, sh
           </p>
         )}
         <SelectField label="Empleado" name="membershipId" value={membershipId ?? ''}
-                     onChange={(e) => { const v = e.target.value ? Number(e.target.value) : null; setMembershipId(v); if (v == null) setDayOff(false) }}>
+                     onChange={(e) => { const v = e.target.value ? Number(e.target.value) : null; pickPerson(v) }}>
           <option value="">— Vacante (sin asignar) —</option>
           {groups.map(([label, list]) => list.length > 0 && (
             <optgroup key={label} label={label}>
@@ -192,6 +202,7 @@ export default function ShiftDialog({ employees, candidates = [], shiftTypes, sh
           <label htmlFor="notes" className="block text-sm font-medium text-slate-700">Observaciones</label>
           <textarea id="notes" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)}
                     className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          {noteRemoved && <p className="text-sm text-slate-600">Se quitó la observación porque era de {shift?.employeeName}.</p>}
         </div>
         {history.length > 0 && <ShiftChangeLog list={history} />}
         <div className="flex flex-wrap items-center gap-3">

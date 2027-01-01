@@ -53,5 +53,6 @@ export const joinAdminApi = {
   pending: () => api<JoinRequestItem[]>('/join-requests'),
   approve: (id: number, input: { role: Role; branchId?: number; weeklyHours?: number }) =>
     api<Employee>(`/join-requests/${id}/approve`, { method: 'POST', body: JSON.stringify(input) }),
+  rejectAll: () => api<void>('/join-requests/reject-all', { method: 'POST' }),
   reject: (id: number) => api<void>(`/join-requests/${id}/reject`, { method: 'POST' }),
 }

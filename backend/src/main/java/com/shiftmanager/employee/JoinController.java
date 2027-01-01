@@ -70,6 +70,13 @@ public class JoinController {
         return service.pending(currentUser.get());
     }
 
+    @PostMapping("/join-requests/reject-all")
+    @PreAuthorize("hasRole('MANAGER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void rejectAll() {
+        service.rejectAll(currentUser.get());
+    }
+
     @PostMapping("/join-requests/{id}/approve")
     @PreAuthorize("hasRole('MANAGER')")
     public EmployeeResponse approve(@PathVariable Long id, @Valid @RequestBody(required = false) ApproveRequest req) {

@@ -51,7 +51,17 @@ export default function JoinPanel({ branches, companyName, onApproved }: {
       {error && <Alert>{error}</Alert>}
       {requests.length > 0 && (
         <Card className="space-y-3">
-          <h2 className="font-semibold">Pedidos para sumarse ({requests.length})</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Pedidos para sumarse ({requests.length})</h2>
+            {requests.length > 4 && (
+              <button type="button" className="text-sm link"
+                      onClick={async () => {
+                        if (await confirmAction({ title: `¿Rechazar los ${requests.length} pedidos?`, text: 'Si no conocés a estas personas, generá también un link nuevo en «Opciones».', action: 'Rechazar todos' })) run(async () => { await joinAdminApi.rejectAll(); load() })
+                      }}>
+                Rechazar todos
+              </button>
+            )}
+          </div>
           <ul className="divide-y divide-slate-100 rounded-lg border border-amber-200 bg-amber-50/40">
             {requests.map((r) => (
               <RequestRow key={r.id} request={r} branches={branches.filter((b) => b.active)}
