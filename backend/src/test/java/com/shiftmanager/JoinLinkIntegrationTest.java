@@ -136,6 +136,37 @@ class JoinLinkIntegrationTest {
                 .andExpect(jsonPath("$.token.accessToken").exists());
     }
 
+    /** El link es público: una ráfaga de pedidos tiene tope y un solo aviso; el encargado los rechaza juntos. */
+    @Test
+    void joinRequestsAreCappedAndNotifiedOnce() throws Exception {
+        String join = "{\"firstName\":\"F\",\"lastName\":\"Falso\",\"email\":\"%s\",\"password\":\"falsaclave1\"}";
+        String first = email("f");
+        call(post("/api/join/" + code), null, join.formatted(first)).andExpect(status().isOk());
+        call(post("/api/join/" + code), null, join.formatted(email("f"))).andExpect(status().isOk());
+        Long company = jdbc.queryForObject("select company_id from join_requests r join users u on u.id = r.user_id where u.email = ?", Long.class, first);
+        String notices = "select count(*) from notifications where company_id = ? and type = 'JOIN_REQUESTED'";
+        assertThat(jdbc.queryForObject(notices, Integer.class, company)).isEqualTo(1);
+
+        // Completar hasta el tope directo en la base (cada alta cifra una contraseña)
+        jdbc.update("""
+                with u as (insert into users (email, first_name, last_name)
+                           select 'lleno-' || ? || '-' || g || '@test.com', 'F', 'F' from generate_series(1, 48) g returning id)
+                insert into join_requests (company_id, user_id, via) select ?, id, 'PASSWORD' from u""", company, company);
+        String late = email("tarde");
+        call(post("/api/join/" + code), null, join.formatted(late)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("muchos pedidos")));
+        assertThat(jdbc.queryForObject("select count(*) from users where email = ?", Integer.class, late)).isZero();
+        // Quien ya había pedido no choca con el tope
+        call(post("/api/join/" + code), null, join.formatted(first)).andExpect(jsonPath("$.status").value("PENDING"));
+
+        call(post("/api/join-requests/reject-all"), null, null).andExpect(status().isUnauthorized());
+        call(post("/api/join-requests/reject-all"), mgr, null).andExpect(status().isNoContent());
+        assertThat(body(call(get("/api/join-requests"), mgr, null)).size()).isZero();
+        // Sin nada pendiente, el próximo pedido vuelve a avisar
+        call(post("/api/join/" + code), null, join.formatted(late)).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject(notices, Integer.class, company)).isEqualTo(2);
+    }
+
     @Test
     void googleJoinRejectAndLogin() throws Exception {
         String beto = email("beto");

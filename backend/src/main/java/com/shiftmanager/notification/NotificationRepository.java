@@ -14,6 +14,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     long countByCompanyIdAndUserIdAndReadAtIsNull(Long companyId, Long userId);
 
+    @Query("select distinct n.userId from Notification n where n.companyId = :companyId and n.type = :type and n.readAt is null and n.createdAt > :since")
+    List<Long> findUsersWithUnread(Long companyId, String type, Instant since);
+
     Optional<Notification> findByIdAndCompanyIdAndUserId(Long id, Long companyId, Long userId);
 
     @Modifying

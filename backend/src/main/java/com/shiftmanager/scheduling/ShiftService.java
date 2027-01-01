@@ -245,8 +245,9 @@ public class ShiftService {
             }
             if (!shift.getStartsAt().isAfter(now)) continue;
             String before = describe(shift, zone);
+            // La nota era para esa persona: no queda en la vacante (está en el historial, que ven solo los encargados)
             shift.assign(null, shift.getShiftType(), shift.getWorkDate(), shift.getStartsAt(), shift.getEndsAt(),
-                    shift.getBreakStartsAt(), shift.getBreakEndsAt(), false, shift.getNotes(), cu.userId());
+                    shift.getBreakStartsAt(), shift.getBreakEndsAt(), false, null, cu.userId());
             if (!s.isPublished()) continue;
             shift.markModified();
             events.publishEvent(new ShiftChangedEvent(cu.companyId(), shift.getId(), reason));
@@ -318,7 +319,8 @@ public class ShiftService {
                 LocalTime st = src.isDayOff() ? null : src.getStartsAt().atZone(zone).toLocalTime();
                 LocalTime et = src.isDayOff() ? null : src.getEndsAt().atZone(zone).toLocalTime();
                 ShiftRequest req = new ShiftRequest(m == null ? null : m.getId(), date,
-                        src.getShiftType() == null ? null : src.getShiftType().getId(), st, et, src.isDayOff(), src.getNotes(),
+                        src.getShiftType() == null ? null : src.getShiftType().getId(), st, et, src.isDayOff(),
+                        asVacant && src.getMembership() != null ? null : src.getNotes(), // la nota de una persona no pasa a la vacante
                         SplitTimes.local(src.getBreakStartsAt(), zone), SplitTimes.local(src.getBreakEndsAt(), zone));
                 try {
                     if (m != null && !m.isActive()) throw new ConflictException("está dado de baja");

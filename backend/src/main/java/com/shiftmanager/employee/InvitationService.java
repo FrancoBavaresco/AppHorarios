@@ -70,7 +70,7 @@ public class InvitationService {
         inv.accept(now);
         // Con el enlace que llegó por correo queda confirmado; con el que se compartió a mano, hay que confirmarlo
         if (inv.isMailToken(InvitationTokens.hash(token))) user.verifyEmail(now);
-        else verification.send(user);
+        else verification.send(user, inv.getCompanyId());
         audit.record(inv.getCompanyId(), user.getId(), "INVITATION_ACCEPTED", EmployeeService.ENTITY, m.getId(), null);
         return auth.issueFor(m);
     }

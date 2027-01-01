@@ -46,10 +46,14 @@ public class EmailVerificationService {
 
     /** Manda el enlace (uno cada 5 minutos, el último es el que vale). Devuelve si salió. */
     @Transactional
-    public boolean send(User user) {
+    public boolean send(User user) { return send(user, null); }
+
+    /** Con empresa (alguien que ella sumó) cuenta también para el tope diario de esa empresa: una sola no agota el de todas. */
+    @Transactional
+    public boolean send(User user, Long companyId) {
         Instant now = Instant.now();
         if (!needed(user) || user.emailTokenSentAfter(now.minus(COOLDOWN))) return false;
-        if (!quota.take(MailQuota.Kind.VERIFICATION, null, user.getEmail())) return false;
+        if (!quota.take(MailQuota.Kind.VERIFICATION, companyId, user.getEmail())) return false;
         String token = InvitationTokens.newToken();
         user.issueEmailToken(InvitationTokens.hash(token), now);
         events.publishEvent(new EmailVerificationIssued(user.getEmail(), props.frontendUrl().replaceAll("/+$", "") + "/verify/" + token));

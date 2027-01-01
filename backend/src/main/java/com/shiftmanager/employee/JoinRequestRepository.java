@@ -23,5 +23,7 @@ public interface JoinRequestRepository extends JpaRepository<JoinRequest, Long> 
             """)
     List<JoinRequest> findPendingByUser(Long userId);
 
+    long countByCompanyIdAndStatus(Long companyId, JoinRequest.Status status);
+
     boolean existsByCompanyIdAndUserIdAndStatus(Long companyId, Long userId, JoinRequest.Status status);
 }

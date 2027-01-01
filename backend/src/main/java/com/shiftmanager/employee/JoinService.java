@@ -59,6 +59,10 @@ public class JoinService {
 
     private static final String INVALID = "El link para unirse no es válido o fue desactivado. Pedile uno nuevo a tu encargado.";
     static final String ENTITY = "JoinRequest";
+    /** Pedidos sin responder por empresa: el link es público y sin tope cualquiera la llenaría de pedidos falsos. */
+    static final int MAX_PENDING = 50;
+    /** Con pedidos ya pendientes no se repite el aviso a quien tiene uno sin leer de las últimas 24 horas. */
+    private static final java.time.Duration NOTICE_EVERY = java.time.Duration.ofDays(1);
 
     private final CompanyRepository companies;
     private final UserRepository users;
@@ -132,7 +136,6 @@ public class JoinService {
         User user = users.findByEmail(email).orElse(null);
         if (user == null) {
             user = users.save(new User(email, encoder.encode(req.password()), req.firstName(), req.lastName()));
-            verification.send(user);
         } else if (!user.hasAccount()) {
             // Invitada a mano y todavía sin cuenta: no se puede reclamar el correo sin probar que es suyo.
             throw new ConflictException("Ese correo tiene una invitación pendiente: usá el enlace que te mandó tu encargado"
@@ -169,12 +172,19 @@ public class JoinService {
             return new JoinResult("MEMBER", c.getName(), user.getEmail(), auth.issueFor(existing.get()));
         }
         if (!requests.existsByCompanyIdAndUserIdAndStatus(c.getId(), user.getId(), JoinRequest.Status.PENDING)) {
+            companies.lock(c.getId()); // de a uno: una ráfaga no pasa el tope
+            long waiting = requests.countByCompanyIdAndStatus(c.getId(), JoinRequest.Status.PENDING);
+            if (waiting >= MAX_PENDING) {
+                throw new ConflictException(c.getName() + " tiene muchos pedidos sin responder. Avisale a tu encargado y probá más tarde.");
+            }
             JoinRequest r = requests.save(new JoinRequest(c, user, via));
             audit.record(c.getId(), user.getId(), "JOIN_REQUESTED", ENTITY, r.getId(),
                     Map.of("email", user.getEmail(), "via", via.name()));
-            notifications.notify(c.getId(), managerIds(c.getId()), NotificationType.JOIN_REQUESTED,
+            List<Long> managers = managerIds(c.getId());
+            if (waiting > 0) managers = notifications.withoutUnread(c.getId(), managers, NotificationType.JOIN_REQUESTED, NOTICE_EVERY);
+            notifications.notify(c.getId(), managers, NotificationType.JOIN_REQUESTED,
                     user.getFirstName() + " " + user.getLastName() + " pidió unirse a la empresa",
-                    user.getEmail() + " · Revisalo en Empleados para aprobarlo y asignarle sucursal.", ENTITY, r.getId());
+                    user.getEmail() + " · Revisalo en Empleados para aprobarlo y asignarle sucursal. Si se suman más personas, las vas a ver ahí.", ENTITY, r.getId());
         }
         return new JoinResult("PENDING", c.getName(), user.getEmail(), null);
     }
@@ -199,6 +209,8 @@ public class JoinService {
         EmployeeResponse created = employees.createAccepted(cu, new CreateEmployeeRequest(u.getFirstName(), u.getLastName(),
                 u.getEmail(), req == null ? null : req.role(), work, req == null ? null : req.branchId())).employee();
         r.review(true, cu.userId(), Instant.now());
+        // Recién ahora se le pide confirmar el correo: con el link solo, cualquiera haría escribir a direcciones ajenas
+        verification.send(u, cu.companyId());
         audit.record(cu.companyId(), cu.userId(), "JOIN_APPROVED", ENTITY, r.getId(), Map.of("email", u.getEmail()));
         notifications.notify(cu.companyId(), List.of(u.getId()), NotificationType.JOIN_APPROVED,
                 "Ya sos parte de " + r.getCompany().getName(),
@@ -211,6 +223,14 @@ public class JoinService {
         JoinRequest r = pendingRequest(cu, id);
         r.review(false, cu.userId(), Instant.now());
         audit.record(cu.companyId(), cu.userId(), "JOIN_REJECTED", ENTITY, r.getId(), Map.of("email", r.getUser().getEmail()));
+    }
+
+    /** Rechaza todos los pendientes de una vez (p. ej. si el link cayó en malas manos). Devuelve cuántos. */
+    @Transactional
+    public int rejectAll(CurrentUser cu) {
+        List<JoinRequest> list = requests.findPending(cu.companyId());
+        list.forEach(r -> reject(cu, r.getId()));
+        return list.size();
     }
 
     // ------------------------------------------------------------------ apoyo
