@@ -1,6 +1,8 @@
 ﻿# Levanta Shift Manager en esta PC y lo publica en internet con Tailscale Funnel (HTTPS, dirección fija).
 # Uso (PowerShell, desde la carpeta del repositorio):  powershell -ExecutionPolicy Bypass -File deploy\iniciar-pc.ps1
 # Se puede volver a ejecutar: conserva las contraseñas de deploy\.env.
+# -SinCopia: arrancar aunque no se pueda hacer la copia previa de la base.
+param([switch]$SinCopia)
 $ErrorActionPreference = 'Stop'
 $deploy = $PSScriptRoot
 $envFile = Join-Path $deploy '.env'
@@ -48,8 +50,23 @@ if (Test-Path $envFile) {
 $lines = Set-EnvValue $lines 'DOMAIN' ':80'
 $lines = Set-EnvValue $lines 'ACME_EMAIL' 'no-usado@localhost'
 $lines = Set-EnvValue $lines 'PUBLIC_URL' $publicUrl
+# Segunda copia de la base en la carpeta del usuario: suele estar en otro disco que el repositorio y los datos de Docker
+if (-not ($lines -match '^BACKUP_EXTRA_DIR=.')) {
+    $extra = Join-Path $env:USERPROFILE 'ShiftManager-copias'
+    $lines = Set-EnvValue $lines 'BACKUP_EXTRA_DIR' ($extra -replace '\\', '/')
+}
+$extraDir = ($lines -match '^BACKUP_EXTRA_DIR=.')[0] -replace '^BACKUP_EXTRA_DIR=', ''
+New-Item -ItemType Directory -Force -Path $extraDir | Out-Null
 [IO.File]::WriteAllLines($envFile, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
 
+# Copia antes de actualizar: las migraciones se aplican solas al arrancar el backend
+docker compose -f $compose up -d --wait db
+if ($LASTEXITCODE -ne 0) { throw 'La base no arrancó: revisá el mensaje de arriba.' }
+docker compose -f $compose run --rm --no-deps backup una-vez
+if ($LASTEXITCODE -ne 0) {
+    if (-not $SinCopia) { throw 'No se pudo hacer la copia previa de la base, así que no se actualizó nada. Para arrancar igual: agregá -SinCopia.' }
+    Write-Host '    sin copia previa (pedido con -SinCopia)' -ForegroundColor Yellow
+}
 docker compose -f $compose up -d --build
 if ($LASTEXITCODE -ne 0) { throw 'docker compose falló: revisá el mensaje de arriba.' }
 

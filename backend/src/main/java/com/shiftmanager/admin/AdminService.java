@@ -29,7 +29,8 @@ import java.util.TreeMap;
 @Service
 public class AdminService {
 
-    public record Overview(long companies, long activeCompanies, long users, long activeMemberships, boolean mailEnabled) {}
+    public record Overview(long companies, long activeCompanies, long users, long activeMemberships, boolean mailEnabled,
+                           Instant lastBackupAt, Instant lastBackupErrorAt) {}
 
     public record CompanyRow(Long id, String name, Instant createdAt, String timeZone, boolean active, boolean joinEnabled,
                              long branches, long employees, long managers, Instant lastActivity) {}
@@ -84,8 +85,11 @@ public class AdminService {
                 select (select count(*) from companies),
                        (select count(*) from companies where active),
                        (select count(*) from users where active),
-                       (select count(*) from memberships where active)
-                """, (rs, i) -> new Overview(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), mailer.enabled()));
+                       (select count(*) from memberships where active),
+                       (select last_ok_at from backup_status),
+                       (select last_error_at from backup_status)
+                """, (rs, i) -> new Overview(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), mailer.enabled(),
+                        instant(rs, 5), instant(rs, 6)));
     }
 
     @Transactional(readOnly = true)

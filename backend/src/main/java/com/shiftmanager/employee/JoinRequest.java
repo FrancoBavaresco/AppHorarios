@@ -17,6 +17,11 @@ public class JoinRequest extends AuditedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Dos respuestas a la vez: la segunda choca y recibe 409. */
+    @Version
+    @Column(nullable = false)
+    private long version;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "company_id", updatable = false)
     private Company company;

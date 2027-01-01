@@ -177,7 +177,9 @@ public class EmployeeService {
                 throw new ConflictException("No podés cambiar tu propio rol.");
             }
             changes.put("role", m.getRole() + " → " + req.role());
+            boolean promoted = !m.getRole().manages() && req.role().manages();
             m.setRole(req.role());
+            if (promoted) events.publishEvent(new EmployeePromoted(cu, id));
         }
         diff(changes, "employeeCode", profile.getEmployeeCode(), work.employeeCode());
         diff(changes, "position", profile.getPosition(), work.position());
