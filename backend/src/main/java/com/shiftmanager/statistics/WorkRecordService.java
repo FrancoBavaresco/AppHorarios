@@ -193,6 +193,7 @@ public class WorkRecordService {
         ZoneId zone = support.zone(cu.companyId());
         Map<String, Object> before = details(w, zone);
         LocalRange r = LocalRange.of(w.getWorkDate(), req.startTime(), req.endTime(), zone);
+        memberships.lock(w.getMembership().getId());
         if (repo.overlaps(w.getMembership().getId(), r.start(), r.end(), w.getId())) {
             throw new ConflictException(name(w.getMembership()) + " ya tiene horas registradas en esa franja.");
         }

@@ -73,6 +73,7 @@ public class ClockService {
     public WorkRecordResponse clockIn(CurrentUser cu) {
         ZoneId zone = support.zone(cu.companyId());
         Instant now = now();
+        memberships.lock(cu.membershipId());
         if (repo.findOpen(cu.membershipId()).isPresent()) throw new ConflictException("Ya fichaste la entrada: marcá la salida primero.");
         Membership m = memberships.findInCompany(cu.membershipId(), cu.companyId()).orElseThrow(() -> new NotFoundException("Membresía no encontrada"));
         if (repo.overlaps(m.getId(), now, now.plus(1, ChronoUnit.MINUTES), null)) {

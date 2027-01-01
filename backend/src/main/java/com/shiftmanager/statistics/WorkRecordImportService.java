@@ -103,6 +103,8 @@ public class WorkRecordImportService {
                     .forEach(sc -> branchOfSchedule.put(sc.getId(), sc.getBranch()));
         }
 
+        // Siempre en el mismo orden, para que dos importaciones no se traben entre sí
+        rows.stream().map(r -> r.member().getId()).distinct().sorted().forEach(memberships::lock);
         int created = 0, linked = 0;
         Set<String> usedShifts = new HashSet<>(); // "turno:tramo"
         List<WorkRecord> saved = new ArrayList<>();
