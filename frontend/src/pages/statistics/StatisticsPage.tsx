@@ -3,9 +3,9 @@ import { useSearchParams } from 'react-router-dom'
 import MonthNav, { currentMonth, type YearMonth } from '../../components/MonthNav'
 import { ComparisonChart, TrendChart, TypeBars } from '../../components/stats/charts'
 import IndividualStatsView from '../../components/stats/IndividualStatsView'
-import StatTiles from '../../components/stats/StatTiles'
+import StatTiles, { StatCounts } from '../../components/stats/StatTiles'
 import { differenceTone, notRecorded } from '../../utils/stats'
-import { Alert, Card } from '../../components/ui'
+import { Alert, Card, Tabs } from '../../components/ui'
 import { useAuth } from '../../hooks/useAuth'
 import { ApiError } from '../../services/api'
 import { branchesApi } from '../../services/branches'
@@ -35,10 +35,14 @@ export default function StatisticsPage() {
         <h1 className="text-2xl font-bold">Estadísticas</h1>
         <MonthNav value={month} onChange={setMonth} />
       </div>
-      <p className="text-sm text-slate-600">
-        Horas programadas: turnos de calendarios publicados. Horas registradas: fichajes, importaciones y carga del encargado.
-        Horas extras: solo las aprobadas.
-      </p>
+      <details className="text-sm text-slate-600">
+        <summary className="w-fit cursor-pointer font-medium link">¿Qué significa cada número?</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>Programadas: los turnos de calendarios publicados.</li>
+          <li>Registradas: fichajes, importaciones y lo que carga el encargado.</li>
+          <li>Extras: solo las aprobadas.</li>
+        </ul>
+      </details>
       {view === 'me' && <Personal month={month} />}
       {view === 'company' && <Company month={month} onPick={(id) => setParams({ employee: String(id) })} />}
       {view === 'employee' && person && <Employee id={person} month={month} onBack={() => setParams({})} />}
@@ -103,6 +107,7 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
     try { await statisticsApi.exportCompany(month.year, month.month, branchId || undefined) } finally { setExporting(false) }
   }
 
+  const [tab, setTab] = useState<'summary' | 'people' | 'shifts' | 'trend'>('summary')
   const [search, setSearch] = useState('')
   const matches = (name: string) => plain(name).includes(plain(search.trim()))
   const listed = (data?.employees ?? []).filter((e) => matches(e.name))
@@ -131,25 +136,29 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
       {error && <Alert>{error}</Alert>}
       {!data ? !error && <p className="text-slate-500">Cargando…</p> : (
         <>
+          <Tabs label="Estadísticas" value={tab} onChange={setTab}
+                tabs={[['summary', 'Resumen'], ['people', 'Por empleado'], ['shifts', 'Turnos y sucursales'], ['trend', 'Últimos 6 meses']]} />
+          {tab === 'summary' && <>
           <StatTiles s={data.totals} pendingOvertime={data.pendingOvertime ? `Aprobadas · ${data.pendingOvertime} pedido(s) por aprobar` : 'Aprobadas'} />
-          <div className="grid gap-4 lg:grid-cols-5">
-            <Card className="lg:col-span-3">
+            <Card>
               <h2 className="mb-2 font-semibold">Comparación entre empleados</h2>
               {active.length > TOP && (
                 <p className="mb-2 text-sm text-slate-600">
                   {compared.some((e) => gap(e) > 0) ? `Los ${TOP} con mayor diferencia entre lo programado y lo registrado.` : `Los ${TOP} con más horas programadas.`}
-                  {' '}Los {active.length} están en la tabla de abajo.
+                  {' '}Los {active.length} están en «Por empleado».
                 </p>
               )}
               {active.length === 0 ? <p className="text-sm text-slate-500">{search ? 'Nadie con ese nombre tiene horas en el período.' : `Sin horas en ${data.periodLabel}.`}</p> : (
                 <ComparisonChart rows={compared.map((e) => ({ name: e.name, ...e.summary }))} />
               )}
             </Card>
-            <div className="space-y-4 lg:col-span-2">
+          </>}
+          {tab === 'shifts' && <>
+            <StatCounts s={data.totals} />
+            <div className="grid items-start gap-4 lg:grid-cols-2">
               <Card>
                 <h2 className="mb-3 font-semibold">Distribución de turnos</h2>
                 <TypeBars items={data.types} />
-                <p className="mt-3 text-sm text-slate-600">Francos: <span className="font-semibold">{data.totals.daysOff}</span></p>
               </Card>
               {data.branches.length > 1 && (
                 <Card>
@@ -165,9 +174,9 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
                 </Card>
               )}
             </div>
-          </div>
+          </>}
 
-          <Card className="p-0">
+          {tab === 'people' && <Card className="p-0">
             <h2 className="px-4 pt-4 font-semibold">Empleados — {data.periodLabel}{data.branchName && ` · ${data.branchName}`}</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -199,12 +208,12 @@ function Company({ month, onPick }: { month: YearMonth; onPick: (id: number) => 
                 </tbody>
               </table>
             </div>
-          </Card>
+          </Card>}
 
-          <Card>
-            <h2 className="mb-2 font-semibold">Totales mensuales — últimos 6 meses</h2>
+          {tab === 'trend' && <Card>
+            <h2 className="mb-2 font-semibold">Totales por mes</h2>
             <TrendChart data={data.trend} />
-          </Card>
+          </Card>}
         </>
       )}
     </div>

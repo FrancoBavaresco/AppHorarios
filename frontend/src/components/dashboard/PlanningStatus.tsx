@@ -16,11 +16,11 @@ function MonthChip({ m }: { m: MonthStatus }) {
 function BranchRow({ p }: { p: BranchPlan }) {
   const target = p.months.find((m) => m.status !== 'PUBLISHED') ?? p.months[0]
   return (
-    <li className="py-3 first:pt-0 last:pb-0">
+    <li className="rounded-lg border border-slate-200 p-4">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <Link to={`/branches/${p.branchId}`} className="font-medium text-slate-900 hover:link">{p.name}</Link>
         <span className="text-sm tabular-nums text-slate-600">
-          {p.staff ? <>{p.withPublished}/{p.staff} <span className="text-slate-400">·</span> {pct(p.withPublished, p.staff)}%</> : 'Sin personal'}
+          {p.staff ? `${p.withPublished} de ${p.staff} con horario` : 'Sin personal'}
         </span>
       </div>
       {p.staff > 0 && (
@@ -45,35 +45,18 @@ function BranchRow({ p }: { p: BranchPlan }) {
 /** Estado de planificación: cuánta gente tiene horario publicado en el período, en total y por sucursal. */
 export default function PlanningStatus({ k, planning, unscheduled }: { k: DashboardKpis; planning: BranchPlan[]; unscheduled: DashboardPerson[] }) {
   const [showMissing, setShowMissing] = useState(false)
-  const done = pct(k.staffWithPublished, k.staffToPlan)
-  const without = k.staffToPlan - k.staffWithPublished - k.staffWithDraftOnly
 
   return (
-    <Panel title="Estado de planificación" subtitle="Personal con turnos publicados en el período" link="/schedules" linkLabel="Ir a horarios">
+    <Panel title="Horarios por sucursal" subtitle="Cada persona ve sus turnos recién cuando publicás" link="/schedules" linkLabel="Ir a horarios">
+      {planning.length > 0 && <ul className="mb-4 grid gap-3 md:grid-cols-2">{planning.map((p) => <BranchRow key={p.branchId} p={p} />)}</ul>}
       {k.staffToPlan === 0 ? (
         k.activeEmployees + k.invited > 0
           ? <p className="text-sm text-slate-500">Nadie con horario fijo para planificar en este período. Quien rota (franqueros, refuerzos, a prueba) se cuenta cuando tiene turnos.</p>
           : <p className="text-sm text-slate-500">No hay empleados para planificar. <Link to="/employees/new" className="font-medium link">Invitá a tu equipo</Link>.</p>
       ) : (
         <>
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-3xl font-bold tabular-nums text-slate-900">{done}%</p>
-            <p className="text-sm text-slate-500">{k.staffWithPublished} de {k.staffToPlan} personas</p>
-          </div>
-          <div className="mt-2">
-            <ProgressBar label={`${done}% del personal con horario publicado`}
-                         parts={[{ pct: done, cls: 'bg-indigo-600' }, { pct: pct(k.staffWithDraftOnly, k.staffToPlan), cls: 'bg-indigo-300' }]} />
-          </div>
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
-            {([['Con horario', k.staffWithPublished, 'bg-indigo-600'], ['En borrador', k.staffWithDraftOnly, 'bg-indigo-300'], ['Sin horario', without, 'bg-slate-300']] as const).map(([label, n, dot]) => (
-              <div key={label} className="rounded-lg bg-slate-50 px-2 py-2">
-                <dt className="flex items-center justify-center gap-1.5 text-xs text-slate-500"><span aria-hidden className={`h-2 w-2 rounded-full ${dot}`} />{label}</dt>
-                <dd className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">{n}</dd>
-              </div>
-            ))}
-          </dl>
           {unscheduled.length > 0 && (
-            <div className="mt-3">
+            <div>
               <button type="button" onClick={() => setShowMissing((v) => !v)} aria-expanded={showMissing}
                       className="text-sm font-medium link">
                 {showMissing ? 'Ocultar' : 'Ver'} quiénes no tienen horario publicado ({unscheduled.length})
@@ -91,12 +74,6 @@ export default function PlanningStatus({ k, planning, unscheduled }: { k: Dashbo
             </div>
           )}
         </>
-      )}
-      {planning.length > 0 && (
-        <div className="mt-4 border-t border-slate-200 pt-4">
-          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Por sucursal</h3>
-          <ul className="divide-y divide-slate-100">{planning.map((p) => <BranchRow key={p.branchId} p={p} />)}</ul>
-        </div>
       )}
     </Panel>
   )

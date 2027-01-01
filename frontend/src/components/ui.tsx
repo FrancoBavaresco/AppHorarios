@@ -68,6 +68,20 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <div className={`rounded-xl border border-slate-200 bg-surface p-6 shadow-sm ${className}`}>{children}</div>
 }
 
+/** Pestañas de una página: una sección a la vez. */
+export function Tabs<K extends string>({ tabs, value, onChange, label }: { tabs: readonly (readonly [K, string])[]; value: K; onChange: (k: K) => void; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-slate-200 text-sm">
+      {tabs.map(([k, text]) => (
+        <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)}
+                className={`whitespace-nowrap px-4 py-2.5 font-medium max-sm:min-h-11 ${value === k ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-600 hover:text-slate-900'}`}>
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** Diálogo modal accesible (cierra con Escape o clic fuera). */
 export function Modal({ title, onClose, children, wide = false }: {
   title: string; onClose: () => void; children: ReactNode; wide?: boolean
