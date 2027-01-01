@@ -90,6 +90,7 @@ class AdminSupportActionsIntegrationTest {
         String ownerEmail = "cliente-" + suffix + "@test.com";
         String owner = register("Cliente " + suffix, ownerEmail);
         long companyId = body(call(get("/api/me"), owner, null)).get("companyId").asLong();
+        db.update("update users set email_verified_at = now() where email = ?", ownerEmail); // si no, no salen invitaciones
         String zoe = "zoe-" + suffix + "@test.com";
         call(post("/api/employees"), owner, """
             {"firstName":"Zoe","lastName":"Privada","email":"%s"}""".formatted(zoe)).andExpect(status().isCreated());

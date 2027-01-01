@@ -17,7 +17,11 @@ export default function InviteLinkBox({ link }: { link: InvitationLink }) {
       <p className="text-sm text-indigo-900">
         {link.emailed
           ? <>Le enviamos la invitación por correo. Si no le llega, compartí este enlace para que la acepte. </>
-          : <>Compartí este enlace con la persona para que acepte la invitación. </>}
+          : <>
+              {link.notEmailed === 'OWNER_UNVERIFIED' && <>No salió por correo porque el dueño todavía no confirmó el suyo. </>}
+              {link.notEmailed === 'DAILY_LIMIT' && <>No salió por correo porque se llegó al tope de envíos de hoy. </>}
+              Compartí este enlace con la persona para que acepte la invitación.{' '}
+            </>}
         Vence el {formatDateTime(link.expiresAt)}. Guardalo ahora: no se vuelve a mostrar (podés generar uno nuevo).
       </p>
       <div className="flex gap-2">

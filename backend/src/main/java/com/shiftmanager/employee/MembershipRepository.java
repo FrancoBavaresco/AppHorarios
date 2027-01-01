@@ -38,6 +38,14 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
     @Query(value = "select id from memberships where id = :id for no key update", nativeQuery = true)
     Long lock(Long id);
 
+    /** ¿El dueño confirmó su correo? Sin eso la empresa no manda invitaciones por correo. */
+    @Query("""
+            select count(m) > 0 from Membership m join m.user u
+            where m.company.id = :companyId and m.role = com.shiftmanager.employee.Role.OWNER and m.active = true
+              and u.emailVerifiedAt is not null
+            """)
+    boolean ownerEmailVerified(Long companyId);
+
     /** Incluye invitaciones sin aceptar. */
     boolean existsByUserIdAndCompanyIdAndActiveTrueAndCompanyActiveTrue(Long userId, Long companyId);
 

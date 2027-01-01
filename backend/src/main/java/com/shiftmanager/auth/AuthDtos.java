@@ -64,5 +64,10 @@ public final class AuthDtos {
     public record CompanyOption(Long companyId, String name, Role role) {}
 
     public record MeResponse(Long userId, String email, String firstName, String lastName,
-                             Long companyId, String companyName, Role role, List<CompanyOption> companies) {}
+                             Long companyId, String companyName, Role role, List<CompanyOption> companies,
+                             /** Falta confirmar el correo (solo si el servidor puede mandar el enlace). */
+                             boolean verifyEmail) {}
+
+    /** sent false = ya se mandó hace un rato, se llegó al tope de hoy o el correo ya estaba confirmado. */
+    public record VerificationSent(boolean sent) {}
 }

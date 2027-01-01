@@ -8,6 +8,7 @@ import com.shiftmanager.common.error.ForbiddenException;
 import com.shiftmanager.common.error.InvalidRequestException;
 import com.shiftmanager.common.error.NotFoundException;
 import com.shiftmanager.common.error.PasswordNeededException;
+import com.shiftmanager.common.error.TooManyAttemptsException;
 import com.shiftmanager.common.security.CurrentUser;
 import com.shiftmanager.common.security.JwtService;
 import com.shiftmanager.company.Company;
@@ -45,13 +46,20 @@ public class AuthService {
     private final GoogleTokenVerifier google;
     private final JoinRequestRepository joinRequests;
     private final InvitationRepository invitations;
+    private final EmailVerificationService verification;
+    /** Empresas nuevas por hora en todo el servidor (0 = sin tope). */
+    private final int maxRegistrations;
     // Hash ficticio para igualar tiempos de respuesta cuando el usuario no existe
     private final String dummyHash;
 
     public AuthService(UserRepository users, CompanyRepository companies, MembershipRepository memberships,
                        EmployeeProfileRepository profiles, PasswordEncoder encoder, JwtService jwt, AuditService audit,
                        ShiftTypeService shiftTypes, BranchService branches, GoogleTokenVerifier google,
-                       JoinRequestRepository joinRequests, InvitationRepository invitations) {
+                       JoinRequestRepository joinRequests, InvitationRepository invitations,
+                       EmailVerificationService verification,
+                       @org.springframework.beans.factory.annotation.Value("${app.security.register-max-per-hour:20}") int maxRegistrations) {
+        this.verification = verification;
+        this.maxRegistrations = maxRegistrations;
         this.invitations = invitations;
         this.google = google;
         this.joinRequests = joinRequests;
@@ -74,6 +82,7 @@ public class AuthService {
             throw new ConflictException("Ya existe una cuenta con ese correo.");
         }
         User user = users.save(new User(req.email(), encoder.encode(req.password()), req.firstName(), req.lastName()));
+        verification.send(user);
         return createCompany(user, req.companyName(), req.timeZone());
     }
 
@@ -85,11 +94,17 @@ public class AuthService {
             throw new ConflictException("Ya existe una cuenta con " + id.email() + ": iniciá sesión con Google.");
         }
         User user = users.save(new User(id.email(), newPassword(id.email(), req.password()), id.firstName(), id.lastName()));
-        user.linkGoogle(id.subject());
+        linkVerified(user, id);
         return createCompany(user, req.companyName(), req.timeZone());
     }
 
     private TokenResponse createCompany(User user, String companyName, String timeZone) {
+        if (maxRegistrations > 0) {
+            companies.lockRegistrations();
+            if (companies.countByCreatedAtAfter(java.time.Instant.now().minusSeconds(3600)) >= maxRegistrations) {
+                throw new TooManyAttemptsException("Se registraron muchas empresas en poco tiempo. Probá de nuevo en una hora.", 3600);
+            }
+        }
         Company company = companies.save(new Company(companyName, timeZone));
         Membership m = memberships.save(new Membership(company, user, Role.OWNER));
         m.accept(java.time.Instant.now());
@@ -143,7 +158,7 @@ public class AuthService {
         User user = users.findByGoogleSubject(id.subject()).or(() -> users.findByEmail(id.email())).orElse(null);
         if (user == null) {
             user = users.save(new User(id.email(), newPassword(id.email(), password), id.firstName(), id.lastName()));
-            user.linkGoogle(id.subject());
+            linkVerified(user, id);
             return user;
         }
         if (!user.isActive()) throw new BadCredentialsException("La cuenta está desactivada.");
@@ -182,10 +197,14 @@ public class AuthService {
             }
             if (!encoder.matches(password, user.getPasswordHash())) throw new BadCredentialsException("La contraseña no es correcta.");
         }
-        if (!linked) {
-            user.linkGoogle(id.subject());
-            audit.record(null, user.getId(), "GOOGLE_LINKED", "User", user.getId(), null);
-        }
+        linkVerified(user, id);
+        if (!linked) audit.record(null, user.getId(), "GOOGLE_LINKED", "User", user.getId(), null);
+    }
+
+    /** Google ya verificó el correo de su cuenta; vale para la nuestra si es el mismo. */
+    private static void linkVerified(User user, GoogleIdentity id) {
+        user.linkGoogle(id.subject());
+        if (user.getEmail().equalsIgnoreCase(id.email())) user.verifyEmail(java.time.Instant.now());
     }
 
     /** Hash de la contraseña elegida al entrar con Google; si no la mandó, se la pide. */
@@ -259,6 +278,6 @@ public class AuthService {
                 .map(x -> new CompanyOption(x.getCompany().getId(), x.getCompany().getName(), x.getRole()))
                 .toList();
         return new MeResponse(u.getId(), u.getEmail(), u.getFirstName(), u.getLastName(),
-                m.getCompany().getId(), m.getCompany().getName(), m.getRole(), options);
+                m.getCompany().getId(), m.getCompany().getName(), m.getRole(), options, verification.needed(u));
     }
 }

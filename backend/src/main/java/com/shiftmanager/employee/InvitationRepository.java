@@ -11,7 +11,7 @@ public interface InvitationRepository extends JpaRepository<Invitation, Long> {
 
     @Query("""
             select i from Invitation i join fetch i.membership m join fetch m.user join fetch m.company
-            where i.tokenHash = :tokenHash
+            where i.tokenHash = :tokenHash or i.mailTokenHash = :tokenHash
             """)
     Optional<Invitation> findByTokenHash(String tokenHash);
 

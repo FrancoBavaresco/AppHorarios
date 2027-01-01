@@ -51,7 +51,10 @@ public final class EmployeeDtos {
 
     /** inviteUrl solo se devuelve en el momento de generarla: el token no se puede recuperar después. */
     /** emailed: además del enlace, se envió por correo (el servidor tiene el correo configurado). */
-    public record InvitationLink(String inviteUrl, Instant expiresAt, boolean emailed) {}
+    /** Por qué la invitación no salió por correo: sin correo en el servidor, el dueño no confirmó el suyo, o tope del día. */
+    public enum NotEmailed { MAIL_OFF, OWNER_UNVERIFIED, DAILY_LIMIT }
+
+    public record InvitationLink(String inviteUrl, Instant expiresAt, boolean emailed, NotEmailed notEmailed) {}
 
     public record CreateEmployeeResponse(EmployeeResponse employee, InvitationLink invitation) {}
 
