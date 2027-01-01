@@ -15,8 +15,8 @@ import java.util.List;
 @Entity
 @Table(name = "special_hours")
 public class SpecialHours extends AuditedEntity {
-    /** SEASON: un período. HOLIDAY: uno o más días sueltos. */
-    public enum Kind { SEASON, HOLIDAY }
+    /** SEASON: un período. HOLIDAY: uno o más días sueltos. CLOSED: días o períodos en que no se abre. */
+    public enum Kind { SEASON, HOLIDAY, CLOSED }
 
     /** MM-dd, inclusive; en un festivo from = to. */
     public record Dates(@NotNull @Pattern(regexp = OpeningPlan.MONTH_DAY) String from,
@@ -47,11 +47,15 @@ public class SpecialHours extends AuditedEntity {
     @Column(name = "branch_ids", columnDefinition = "jsonb")
     private List<Long> branchIds;
 
+    /** Solo ese año; null = todos los años. */
+    private Integer year;
+
     protected SpecialHours() {}
 
     public SpecialHours(Long companyId) { this.companyId = companyId; }
 
-    public void update(String name, Kind kind, List<Dates> dates, List<Hours> week, List<Long> branchIds) {
+    public void update(String name, Kind kind, List<Dates> dates, List<Hours> week, List<Long> branchIds, Integer year) {
+        this.year = year;
         this.name = name.trim();
         this.kind = kind;
         this.dates = dates;
@@ -62,7 +66,7 @@ public class SpecialHours extends AuditedEntity {
     public boolean appliesTo(Long branchId) { return branchIds == null || branchIds.contains(branchId); }
 
     public List<Season> seasons() {
-        return dates.stream().map(d -> new Season(name, d.from(), d.to(), week)).toList();
+        return dates.stream().map(d -> new Season(name, d.from(), d.to(), week, year)).toList();
     }
 
     /** Las que rigen en una sucursal, listas para guardar en ella. */
@@ -73,6 +77,7 @@ public class SpecialHours extends AuditedEntity {
     public Long getId() { return id; }
     public String getName() { return name; }
     public Kind getKind() { return kind; }
+    public Integer getYear() { return year; }
     public List<Dates> getDates() { return dates; }
     public List<Hours> getWeek() { return week; }
     public List<Long> getBranchIds() { return branchIds; }

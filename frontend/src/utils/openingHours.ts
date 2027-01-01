@@ -1,15 +1,23 @@
 import type { OpeningPlan, OpeningSeason, OpeningWeek, PastOpening } from '../types/branch'
 import { parseIso, pad, shortDate, WEEKDAY_HEADERS } from './dates'
 
-/** Horario de apertura: mismas reglas que OpeningPlan en el backend (la temporada más corta gana). */
+/** Horario de apertura: mismas reglas que OpeningPlan en el backend (un cierre manda; si no, la temporada más corta gana). */
 const dayOfYear = (md: string) => Math.round((Date.UTC(2000, Number(md.slice(0, 2)) - 1, Number(md.slice(3))) - Date.UTC(2000, 0, 1)) / 864e5)
 const length = (s: OpeningSeason) => (dayOfYear(s.to) - dayOfYear(s.from) + 366) % 366
-const covers = (s: OpeningSeason, md: string) => (s.from > s.to ? md >= s.from || md <= s.to : md >= s.from && md <= s.to)
+const closed = (s: OpeningSeason) => s.week.every((h) => !h)
+const covers = (s: OpeningSeason, date: string) => {
+  if (s.year) return date >= `${s.year}-${s.from}` && date <= `${s.from > s.to ? s.year + 1 : s.year}-${s.to}`
+  const md = date.slice(5)
+  return s.from > s.to ? md >= s.from || md <= s.to : md >= s.from && md <= s.to
+}
 
 export function openingOn(plan: OpeningPlan, date: string) {
-  const md = date.slice(5)
   let season: OpeningSeason | null = null
-  for (const s of plan.seasons) if (covers(s, md) && (!season || length(s) < length(season))) season = s
+  for (const s of plan.seasons) {
+    if (!covers(s, date)) continue
+    // Un cierre manda siempre; si no, la más corta
+    if (!season || (closed(s) === closed(season) ? length(s) < length(season) : closed(s))) season = s
+  }
   const hours = (season?.week ?? plan.week)[(parseIso(date).getDay() + 6) % 7]
   return { hours, season: season?.name ?? null, week: season?.week ?? plan.week }
 }
@@ -32,6 +40,7 @@ export const hoursLabel = (h: OpeningWeek[number]) => (!h ? 'cerrado' : h.open =
 
 /** «todos los días de 09:00 a 21:00» o «lu a sá de 09:00 a 21:00, do cerrado». */
 export function weekSummary(week: OpeningWeek): string {
+  if (week.every((h) => !h)) return 'cerrado'
   const parts: string[] = []
   for (let i = 0; i < 7;) {
     let j = i

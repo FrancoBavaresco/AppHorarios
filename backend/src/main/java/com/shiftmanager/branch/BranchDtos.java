@@ -31,12 +31,13 @@ public final class BranchDtos {
     public record SpecialHoursRequest(@NotBlank @Size(max = 60) String name, @NotNull SpecialHours.Kind kind,
                                       @NotEmpty @Size(max = 15) List<SpecialHours.@NotNull @Valid Dates> dates,
                                       @NotNull @Size(min = 7, max = 7) List<OpeningPlan.@Valid Hours> week,
-                                      @Size(min = 1, max = 200) List<@NotNull Long> branchIds) {}
+                                      @Size(min = 1, max = 200) List<@NotNull Long> branchIds,
+                                      @Min(2000) @Max(2100) Integer year) {}
 
     public record SpecialHoursResponse(Long id, String name, SpecialHours.Kind kind, List<SpecialHours.Dates> dates,
-                                       List<OpeningPlan.Hours> week, List<Long> branchIds) {
+                                       List<OpeningPlan.Hours> week, List<Long> branchIds, Integer year) {
         static SpecialHoursResponse from(SpecialHours x) {
-            return new SpecialHoursResponse(x.getId(), x.getName(), x.getKind(), x.getDates(), x.getWeek(), x.getBranchIds());
+            return new SpecialHoursResponse(x.getId(), x.getName(), x.getKind(), x.getDates(), x.getWeek(), x.getBranchIds(), x.getYear());
         }
     }
 

@@ -72,7 +72,7 @@ function rowSelection(sel: Selection | null, r: number) {
   return { selFrom: inside ? b.c0 : -1, selTo: inside ? b.c1 : -1, cursor: sel?.focus.r === r ? sel.focus.c : -1 }
 }
 
-const dayBg = (holidays: Map<string, string>, d: string) => (holidays.has(d) ? 'bg-emerald-50' : isWeekend(d) ? 'bg-slate-50' : '')
+const dayBg = (holidays: Map<string, string>, closed: Set<string>, d: string) => (closed.has(d) ? 'bg-slate-200' : holidays.has(d) ? 'bg-emerald-50' : isWeekend(d) ? 'bg-slate-50' : '')
 
 /** Clases y eventos de una celda en modo edición (selección, cursor y celdas copiadas). act null = solo lectura. */
 function cellProps(act: Actions | null, row: Row, d: string, base: string, selected: boolean, cursor: boolean, copied?: Set<string>) {
@@ -128,6 +128,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
     shiftClick: (shift) => latest.current.onShiftClick?.(shift),
   }), [])
   const opening = useMemo(() => days.map((d) => (branchOpening ? openingAt(branchOpening, d) : null)), [branchOpening, days])
+  const closed = useMemo(() => new Set(days.filter((_, i) => opening[i] && !opening[i].hours)), [opening, days])
   const holidays = useHolidays(days[0], days[days.length - 1])
 
   // Arranca desplazada hasta hoy (la columna de nombres queda fija a la izquierda); recargar datos no la mueve
@@ -161,6 +162,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
                   <div className={`uppercase ${isToday ? 'text-indigo-600' : holiday ? 'text-emerald-700' : 'opacity-75'}`}>{isToday ? 'hoy' : weekdayShort(d)}</div>
                   {holiday && <span className="sr-only">Feriado: {holiday}</span>}
                   <div className="text-sm">{dayNum(d)}</div>
+                  {closed.has(d) && <div className="text-[10px] font-semibold leading-tight">Cerrado</div>}
                 </th>
               )
             })}
@@ -169,7 +171,7 @@ export default function ScheduleGrid({ days, employees, shifts, shiftTypes, issu
         </thead>
         <tbody>
           {employees.map((e, r) => (
-            <EmployeeRow key={e.membershipId} e={e} days={days} types={types} cells={cells} external={external} issueAt={issueAt} holidays={holidays}
+            <EmployeeRow key={e.membershipId} e={e} days={days} types={types} cells={cells} external={external} issueAt={issueAt} holidays={holidays} closed={closed}
                          vacations={vacations} absences={absences} changes={changes} editable={editable} canOpen={!!onShiftClick} editing={!!editing} act={act}
                          copied={editing?.copied} {...rowSelection(sel, r)} hours={hours.get(e.membershipId) ?? 0} />
           ))}
@@ -234,6 +236,8 @@ interface RowProps {
   external: Map<string, ExternalShift[]>
   issueAt: Map<string, Issue[]>
   holidays: Map<string, string>
+  /** Días en que el local no abre. */
+  closed: Set<string>
   vacations: VacationRange[]
   absences: AbsenceRange[]
   changes?: ChangeIndex
@@ -249,7 +253,7 @@ interface RowProps {
 }
 
 /** Fila de una persona. Memorizada: todo lo que recibe conserva su identidad si no cambió. */
-const EmployeeRow = memo(function EmployeeRow({ e, days, types, cells, external, issueAt, holidays, vacations, absences, changes, editable, canOpen, editing, act, copied,
+const EmployeeRow = memo(function EmployeeRow({ e, days, types, cells, external, issueAt, holidays, closed, vacations, absences, changes, editable, canOpen, editing, act, copied,
   selFrom, selTo, cursor, hours }: RowProps) {
   return (
     <tr>
@@ -268,7 +272,7 @@ const EmployeeRow = memo(function EmployeeRow({ e, days, types, cells, external,
         const vacation = vacations.some((v) => v.membershipId === e.membershipId && d >= v.startsOn && d <= v.endsOn)
         const absence = absences.find((a) => a.membershipId === e.membershipId && d >= a.startsOn && d <= a.endsOn)
         return (
-          <td key={d} {...cellProps(editing ? act : null, e.membershipId, d, `relative h-12 border-b border-slate-100 p-0.5 align-top ${absence ? 'bg-absence' : vacation ? 'bg-vacation' : dayBg(holidays, d)}`,
+          <td key={d} {...cellProps(editing ? act : null, e.membershipId, d, `relative h-12 border-b border-slate-100 p-0.5 align-top ${absence ? 'bg-absence' : vacation ? 'bg-vacation' : dayBg(holidays, closed, d)}`,
                                                       ci >= selFrom && ci <= selTo, ci === cursor, copied)}
               title={absence ? `${e.firstName} está ausente: ${ABSENCE_KINDS[absence.kind]}` : vacation ? `${e.firstName} está de vacaciones` : undefined}>
             {warn && (
